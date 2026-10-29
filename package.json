@@ -1,0 +1,27 @@
+{
+  "name": "contest-configurator",
+  "private": true,
+  "description": "Contest Configurator: build contest configurations and rules that the Databricks pipeline runs.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run migrate -w @cc/api",
+    "db:seed": "npm run seed -w @cc/api",
+    "db:reset": "npm run reset -w @cc/api",
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w @cc/api\" \"npm run dev -w @cc/web\"",
+    "build": "npm run build -w @cc/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

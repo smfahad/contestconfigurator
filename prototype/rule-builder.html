@@ -1,0 +1,1583 @@
+<meta charset="utf-8">
+<title>Contest Rule Builder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: the product's own form page. Contest bar on top; rule list (grouped by pipeline stage) | rule editor | live output. Collapses to two columns, then one. */
+:root {
+  --bg: #f2f3f5;
+  --surface: #ffffff;
+  --g1: #f8f8fa;
+  --g2: #f1f2f5;
+  --g3: #e9ebef;
+  --line: #d6d9df;
+  --line-soft: #e6e8ec;
+  --fg: #1c1e23;
+  --muted: #5e6370;
+  --accent: #b3262e;
+  --accent-fg: #ffffff;
+  --accent-soft: #f9e9ea;
+  --ok: #1c7a4d;
+  --ok-soft: #e3f3ea;
+  --warn: #9a5f00;
+  --warn-soft: #fcf1dc;
+  --code-bg: #f6f7f9;
+  --t-kw: #a3242c;
+  --t-str: #1d6b47;
+  --t-num: #6f45b0;
+  --t-key: #285aa6;
+  --t-cm: #858a95;
+  --font-ui: "Open Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-code: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131418; --surface: #1b1c21; --g1: #202127; --g2: #25272e; --g3: #2b2d35;
+    --line: #3a3d46; --line-soft: #2e3038; --fg: #eceef2; --muted: #a2a7b3;
+    --accent: #ee6b73; --accent-fg: #1b1c21; --accent-soft: #3b2023;
+    --ok: #62c79a; --ok-soft: #1c3329; --warn: #e5b14e; --warn-soft: #382c14;
+    --code-bg: #16171b; --t-kw: #f08a90; --t-str: #7fd1a8; --t-num: #c3a2f2; --t-key: #8db6f2; --t-cm: #7d828d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131418; --surface: #1b1c21; --g1: #202127; --g2: #25272e; --g3: #2b2d35;
+  --line: #3a3d46; --line-soft: #2e3038; --fg: #eceef2; --muted: #a2a7b3;
+  --accent: #ee6b73; --accent-fg: #1b1c21; --accent-soft: #3b2023;
+  --ok: #62c79a; --ok-soft: #1c3329; --warn: #e5b14e; --warn-soft: #382c14;
+  --code-bg: #16171b; --t-kw: #f08a90; --t-str: #7fd1a8; --t-num: #c3a2f2; --t-key: #8db6f2; --t-cm: #7d828d;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-ui); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page { max-width: 1600px; margin: 0 auto; padding-block: 20px 0; display: flex; flex-direction: column; gap: 16px; }
+
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 18px; font-weight: 700; }
+h3 { font-size: 14px; font-weight: 700; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+code { font-family: var(--font-code); }
+
+.topbar-title { display: flex; flex-direction: column; gap: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+
+/* Form controls */
+input, select, textarea, button { font: inherit; color: inherit; }
+input, select, textarea {
+  background: var(--surface); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 10px; min-height: 36px; max-width: 100%;
+}
+textarea { resize: vertical; min-height: 56px; width: 100%; line-height: 1.5; }
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 30px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23878c97' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center;
+}
+select:disabled, input:disabled { opacity: 0.6; cursor: not-allowed; }
+input[type="number"] { width: 120px; }
+input[type="date"] { width: 160px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mono { font-family: var(--font-code); font-size: 13px; }
+.fl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fl > label, .fl > .lbl { font-weight: 600; font-size: 13px; }
+.req { color: var(--accent); }
+.help { font-size: 12px; color: var(--muted); }
+
+/* Contest bar */
+.contest { display: grid; grid-template-columns: minmax(0, 1.2fr) auto auto minmax(0, 1.6fr); gap: 12px 16px; align-items: end; background: var(--g1); }
+.set-meta { font-size: 13px; color: var(--muted); padding-bottom: 8px; }
+.set-meta b { color: var(--fg); font-weight: 600; }
+
+/* Workspace */
+.workspace { display: grid; grid-template-columns: 260px minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.rules-nav { padding: 14px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 110px); overflow: auto; }
+.nav-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.stage + .stage { margin-top: 14px; }
+.stage-h { margin: 0 0 6px; display: flex; flex-direction: column; }
+.stage-h b { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+.stage-h span { font-size: 11.5px; color: var(--muted); }
+.rule-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.rule-item { width: 100%; text-align: left; border: 1px solid transparent; background: none; border-radius: 8px; padding: 6px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.rule-item:hover { background: var(--g1); }
+.rule-item[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.ri-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.ri-no { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; width: 2.4em; }
+.ri-top code { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.ri-sub { font-size: 11.5px; color: var(--muted); padding-left: calc(2.4em + 6px); overflow-wrap: anywhere; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-left: auto; flex: none; align-self: center; }
+
+.editor-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.editor-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#rule-title { font-family: var(--font-code); font-size: 18px; overflow-wrap: anywhere; }
+.btn-ghost { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 12px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.btn-ghost:hover:not(:disabled) { border-color: var(--fg); }
+.btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+.details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; background: var(--g1); border: 1px solid var(--line-soft); border-radius: 10px; padding: 14px; }
+.span-2 { grid-column: 1 / -1; }
+.deps { font-size: 12.5px; color: var(--muted); margin: 12px 0 18px; }
+.deps code { color: var(--fg); font-size: 12px; }
+.builder-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+
+.out-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-weight: 600; }
+.out-line code { font-size: 13px; background: var(--g2); padding: 3px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.yn { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 6px; font-family: var(--font-code); font-weight: 600; font-size: 12px; background: var(--ok-soft); color: var(--ok); }
+.yn.n { background: var(--g2); color: var(--muted); }
+.otherwise { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.filter-block { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.filter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; flex-wrap: wrap; }
+
+/* Condition builder */
+.group { border: 1px solid var(--line-soft); border-radius: 10px; background: var(--g1); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.group.d1 { background: var(--g2); }
+.group.d2 { background: var(--g3); }
+.group-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.group-head select { font-weight: 600; min-height: 32px; }
+.group-body { display: flex; flex-direction: column; gap: 6px; }
+.group-foot { display: flex; gap: 8px; flex-wrap: wrap; }
+.joiner { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-left: 14px; }
+.empty-note { color: var(--muted); font-size: 13px; padding: 4px 2px; }
+.cond { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.cond.incomplete { border-style: dashed; border-color: var(--warn); }
+.cond-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cond-row select, .cond-row input { min-height: 34px; }
+.sel-field { min-width: 180px; }
+.word { color: var(--muted); font-size: 13px; }
+.num-s { width: 72px !important; }
+.hint { margin: 6px 2px 0; font-size: 12px; color: var(--muted); }
+.hint b { color: var(--fg); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 10px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--line); font-weight: 500; }
+.chip button { border: 0; background: none; cursor: pointer; width: 24px; height: 24px; border-radius: 999px; color: var(--muted); line-height: 1; font-size: 16px; }
+.chip button:hover { color: var(--accent); }
+.sel-add { min-height: 30px !important; border-style: dashed; color: var(--muted); }
+.icon-btn { margin-left: auto; border: 1px solid transparent; background: none; border-radius: 6px; width: 32px; height: 32px; display: inline-grid; place-items: center; color: var(--muted); cursor: pointer; flex: none; }
+.icon-btn:hover { color: var(--accent); border-color: var(--line); }
+.icon-btn:disabled { opacity: 0.35; cursor: default; }
+.icon-btn svg { width: 16px; height: 16px; }
+.add-btn { background: none; border: 1px dashed var(--line); border-radius: 6px; padding: 5px 12px; font-weight: 600; font-size: 13px; cursor: pointer; text-align: left; }
+.add-btn:hover { border-color: var(--accent); color: var(--accent); }
+.kw { font-weight: 700; }
+
+/* Expression builder */
+.type-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--g2); color: var(--muted); }
+.col-expr { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; min-width: 0; }
+.formula { font-family: var(--font-code); font-size: 12px; color: var(--muted); background: var(--code-bg); border-radius: 6px; padding: 6px 10px; margin-top: 10px; overflow-wrap: anywhere; }
+.blk { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 2px 2px 8px; background: var(--surface); min-height: 34px; max-width: 100%; }
+.blk-field { background: var(--accent-soft); font-weight: 600; }
+.blk-missing { background: var(--warn-soft); font-weight: 600; }
+.blk-lit, .blk-param { padding-left: 2px; }
+.blk-lit input, .blk-param select, .blk .dp { min-height: 28px; padding-top: 2px; padding-bottom: 2px; }
+.blk-lit input[type="number"] { width: 110px; }
+.blk-call { background: var(--g1); padding-left: 6px; }
+.blk-call .blk-call { background: var(--g2); }
+.blk-call .blk-call .blk-call { background: var(--g3); }
+.blk .fn { font-weight: 700; }
+.blk .op { font-weight: 700; font-size: 17px; padding: 0 3px; }
+.blk .br, .blk .comma { color: var(--muted); font-weight: 700; }
+.x { border: 0; background: none; color: var(--muted); width: 24px; height: 24px; border-radius: 4px; cursor: pointer; font-size: 16px; line-height: 1; flex: none; }
+.x:hover { color: var(--accent); }
+.slot { border-style: dashed !important; color: var(--muted); min-height: 32px !important; font-size: 13px; font-weight: 600; }
+.blk-case { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--g1); width: 100%; min-width: 0; }
+.case-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.case-note { font-weight: 400; font-size: 12px; color: var(--muted); }
+.case-title .x { margin-left: auto; }
+.cw { display: flex; flex-direction: column; gap: 8px; padding-left: 10px; border-left: 2px solid var(--line); }
+.cw-then, .cw-else { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cw-then .icon-btn { margin-left: auto; }
+
+/* Output panel */
+.side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 110px); overflow: auto; border-radius: 12px; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px 0 12px; overflow-x: auto; }
+.tab { border: 0; background: none; padding: 8px 10px; font-weight: 600; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.pane-cap { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; font-size: 12.5px; color: var(--muted); }
+.copy { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.copy:hover { border-color: var(--fg); }
+pre.code {
+  margin: 0; background: var(--code-bg); border: 1px solid var(--line-soft); border-radius: 8px;
+  padding: 12px 14px; font-family: var(--font-code); font-size: 12.5px; line-height: 1.6;
+  overflow: auto; white-space: pre; tab-size: 2; max-height: 560px;
+}
+.t-kw { color: var(--t-kw); font-weight: 500; }
+.t-str { color: var(--t-str); }
+.t-num { color: var(--t-num); }
+.t-key { color: var(--t-key); }
+.t-cm { color: var(--t-cm); font-style: italic; }
+.t-fn { color: var(--t-key); }
+.sum { display: flex; flex-direction: column; gap: 10px; line-height: 1.6; }
+.sum ul, .sum ol { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.sum li::marker { color: var(--muted); }
+.sum b { font-weight: 600; }
+.sum code { font-size: 12.5px; }
+.sum-mode { font-weight: 600; }
+.readable { background: var(--code-bg); border: 1px solid var(--line-soft); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.readable code { font-size: 11.5px; color: var(--muted); display: block; margin-bottom: 4px; }
+.banner { border-radius: 8px; padding: 8px 12px; font-size: 13px; background: var(--warn-soft); color: var(--fg); border: 1px solid var(--line-soft); margin-bottom: 10px; }
+.stage-list { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.stage-list li { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; }
+.stage-list b { flex: none; width: 4.5em; }
+.stage-list span { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.stage-list code { font-size: 11.5px; background: var(--g2); padding: 1px 6px; border-radius: 4px; }
+.tbl { overflow: auto; border: 1px solid var(--line-soft); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+th { background: var(--g1); font-weight: 600; color: var(--muted); font-size: 11.5px; }
+tr:last-child td { border-bottom: 0; }
+td code { font-size: 11.5px; overflow-wrap: anywhere; }
+.sub { color: var(--muted); font-size: 11.5px; }
+.cat-h { font-size: 13px; margin: 16px 0 6px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.cat-h:first-of-type { margin-top: 0; }
+
+/* Footer */
+.actions {
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--bg); border-top: 1px solid var(--line);
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.status { margin-right: auto; font-size: 13px; color: var(--muted); min-width: 0; }
+.status.ready { color: var(--ok); font-weight: 600; }
+.btn { border-radius: 8px; padding: 8px 20px; min-height: 40px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--surface); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn.primary:disabled { background: var(--line-soft); color: var(--muted); border-color: var(--line-soft); cursor: not-allowed; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  background: var(--fg); color: var(--surface); padding: 10px 16px; border-radius: 8px;
+  font-weight: 600; font-size: 13px; z-index: 20; max-width: calc(100% - 32px);
+}
+
+@media (max-width: 1280px) {
+  .workspace { grid-template-columns: 240px minmax(0, 1fr); }
+  .side { grid-column: 2; position: static; max-height: none; overflow: visible; }
+}
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .side { grid-column: auto; }
+  .rules-nav { position: static; max-height: 360px; }
+  .contest { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .contest .fl:first-child, .set-meta { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .card { padding: 14px; }
+  .group { padding: 8px; }
+  .details { grid-template-columns: minmax(0, 1fr); }
+  .sel-field { min-width: 0; flex: 1 1 100%; }
+  .contest { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast { transition: opacity 0.2s; }
+}
+</style>
+
+<div class="page">
+  <header class="topbar-title">
+    <span class="eyebrow">Contest Configurator · Prototype</span>
+    <h1>Contest rule set</h1>
+  </header>
+
+  <section class="card contest" aria-label="Contest">
+    <div class="fl">
+      <label for="contest-name">Contest</label>
+      <input id="contest-name" type="text">
+    </div>
+    <div class="fl">
+      <label for="c-start">Contest period starts</label>
+      <input id="c-start" type="date">
+    </div>
+    <div class="fl">
+      <label for="c-end">Contest period ends</label>
+      <input id="c-end" type="date">
+    </div>
+    <p class="set-meta" id="set-meta"></p>
+  </section>
+
+  <div class="workspace">
+    <nav class="card rules-nav" aria-label="Rules">
+      <div class="nav-head">
+        <h2>Rules</h2>
+        <button class="btn-ghost" id="add-rule">+ New rule</button>
+      </div>
+      <div id="rule-list"></div>
+    </nav>
+
+    <section class="card" aria-labelledby="rule-title">
+      <div class="editor-head">
+        <div>
+          <span class="eyebrow" id="rule-code"></span>
+          <h2 id="rule-title"></h2>
+        </div>
+        <button class="btn-ghost" id="delete-rule">Delete rule</button>
+      </div>
+      <div class="details">
+        <div class="fl">
+          <label for="rule-name">Rule name <span class="req">*</span></label>
+          <input id="rule-name" type="text" class="mono" spellcheck="false">
+        </div>
+        <div class="fl">
+          <label for="rule-output">Output column <span class="req">*</span></label>
+          <input id="rule-output" type="text" class="mono" spellcheck="false">
+          <span class="help">Other rules use this name. Renaming it updates them.</span>
+        </div>
+        <div class="fl">
+          <label for="rule-kind">Rule type</label>
+          <select id="rule-kind">
+            <option value="FLAG">Yes / No flag</option>
+            <option value="AGGREGATE">Aggregated metric (SUM, COUNT…)</option>
+            <option value="CALC">Calculated value (formula, If / then)</option>
+          </select>
+        </div>
+        <div class="fl">
+          <label for="rule-source">Reads from</label>
+          <select id="rule-source"></select>
+        </div>
+        <div class="fl span-2">
+          <label for="rule-desc">Description</label>
+          <textarea id="rule-desc" rows="2" maxlength="200"></textarea>
+        </div>
+      </div>
+      <p class="deps" id="deps"></p>
+      <div class="builder-head">
+        <h3>Builder</h3>
+        <p class="muted" id="builder-sub"></p>
+      </div>
+      <div id="builder"></div>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-label="Rule output">
+        <div class="tabs" role="tablist" id="tabs">
+          <button class="tab" role="tab" data-tab="summary">Plain English</button>
+          <button class="tab" role="tab" data-tab="json">Stored JSON</button>
+          <button class="tab" role="tab" data-tab="sql">Spark SQL</button>
+          <button class="tab" role="tab" data-tab="py">PySpark</button>
+          <button class="tab" role="tab" data-tab="pipeline">Pipeline</button>
+          <button class="tab" role="tab" data-tab="catalog">Catalogue</button>
+          <button class="tab" role="tab" data-tab="functions">Functions</button>
+        </div>
+        <div id="pane" role="tabpanel"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="actions">
+    <p class="status" id="status" aria-live="polite"></p>
+    <button class="btn" id="discard">Discard changes</button>
+    <button class="btn primary" id="save">Save rule set</button>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+/* ---------- Field catalogue (owned by the data team; drives every dropdown) ---------- */
+const YN = [['Y', 'Yes'], ['N', 'No']];
+const same = arr => arr.map(v => [v, v]);
+const SOURCES = {
+  AGENT_FACT: { label: 'Agent facts', table: 'gold.contest.agent_fact', grain: 'One row per agent', fields: [
+    { name: 'AGENT_CODE', label: 'Agent code', type: 'STRING', desc: 'Join key for every table' },
+    { name: 'AGENT_NAME', label: 'Agent name', type: 'STRING' },
+    { name: 'APPOINTMENT_DATE', label: 'Appointment date', type: 'DATE', desc: 'Date the agent was contracted' },
+  ] },
+  METRIC_STORE: { label: 'Metric store', table: 'gold.metric_store.agent_tpc', grain: 'One row per agent', fields: [
+    { name: 'PART_A_WITH_REPRICING', label: 'TPC part A (with repricing)', type: 'NUMBER', desc: 'Built in the metric store from API, product name, product type, premium type and PSA flag' },
+    { name: 'PART_B_WITH_REPRICING', label: 'TPC part B (with repricing)', type: 'NUMBER', desc: 'As above' },
+    { name: 'PART_A_WITHOUT_REPRICING', label: 'TPC part A (without repricing)', type: 'NUMBER', desc: 'As above, plus repricing flag' },
+    { name: 'PART_B_WITHOUT_REPRICING', label: 'TPC part B (without repricing)', type: 'NUMBER', desc: 'As above, plus repricing flag' },
+  ] },
+  PRODUCTION_FACT: { label: 'PRODUCTION_FACT', table: 'gold.contest.production_fact', grain: 'One row per policy event', fact: true, fields: [
+    { name: 'AGENT_CODE', label: 'Agent code', type: 'STRING' },
+    { name: 'BUSINESS_DATE', label: 'Business date', type: 'DATE', desc: 'Assumed name for the transaction date' },
+    { name: 'EVENTTYPEID', label: 'Event type', type: 'ENUM', values: same(['NEW_BUSINESS', 'TOP_UP', 'REVERSAL']), desc: 'Only REVERSAL comes from the spreadsheet' },
+    { name: 'PRODUCT_NAME', label: 'Product name', type: 'ENUM', values: same(['PRUallocator', 'MedicAllocator', 'PruBSN Aspirasi', 'PruBSN WarisanGold Allocator']), desc: 'Only the products named in the spreadsheet' },
+    { name: 'PRODUCT_TYPE', label: 'Product type', type: 'ENUM', values: same(['Individual Life', 'Individual Life PSA', 'Group Life', 'Unit Trust']) },
+    { name: 'PREMIUM_TYPE', label: 'Premium type', type: 'ENUM', values: same(['Regular', 'Single']) },
+    { name: 'FYP', label: 'FYP', type: 'NUMBER', desc: 'First-year premium' },
+    { name: 'API', label: 'API', type: 'NUMBER', desc: 'Annualised premium income' },
+    { name: 'PSA_FLAG', label: 'PSA flag', type: 'ENUM', values: YN },
+    { name: 'REPRICING_FLAG', label: 'Repricing flag', type: 'ENUM', values: YN },
+  ] },
+  MDRT_FYC_FACT: { label: 'MDRT_FYC_FACT', table: 'gold.contest.mdrt_fyc_fact', grain: 'One row per commission line', fact: true, fields: [
+    { name: 'AGENT_CODE', label: 'Agent code', type: 'STRING' },
+    { name: 'BUSINESS_DATE', label: 'Business date', type: 'DATE', desc: 'Assumed name for the "DATE" in the spreadsheet' },
+    { name: 'FYC', label: 'FYC', type: 'NUMBER', desc: 'First-year commission' },
+  ] },
+  INCOME_FACT: { label: 'INCOME_FACT', table: 'gold.contest.income_fact', grain: 'One row per income line', fact: true, fields: [
+    { name: 'AGENT_CODE', label: 'Agent code', type: 'STRING' },
+    { name: 'BUSINESS_DATE', label: 'Business date', type: 'DATE', desc: 'Assumed name for the "DATE" in the spreadsheet' },
+    { name: 'QUALIFYING_INCOME', label: 'Qualifying income', type: 'NUMBER' },
+  ] },
+};
+const FACTS = Object.keys(SOURCES).filter(k => SOURCES[k].fact);
+
+const OPS = {
+  STRING: [['EQ', 'is'], ['NEQ', 'is not'], ['CONTAINS', 'contains'], ['STARTS_WITH', 'starts with'], ['ENDS_WITH', 'ends with'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
+  ENUM: [['EQ', 'is'], ['NEQ', 'is not'], ['IN', 'is any of'], ['NOT_IN', 'is none of'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
+  NUMBER: [['GTE', 'is at least'], ['GT', 'is more than'], ['LTE', 'is at most'], ['LT', 'is less than'], ['EQ', 'equals'], ['NEQ', 'does not equal'], ['BETWEEN', 'is between'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
+  DATE: [['IN_CONTEST_PERIOD', 'is within the contest period'], ['BETWEEN', 'is between'], ['GTE', 'is on or after'], ['GT', 'is after'], ['LTE', 'is on or before'], ['LT', 'is before'], ['EQ', 'is on'], ['WITHIN', 'is within the'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
+};
+const SQL_OP = { EQ: '=', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
+const PY_OP = { EQ: '==', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
+const ANCHORS = [['contest.start_date', 'contest start'], ['contest.end_date', 'contest end']];
+const ANCHOR_SQL = { 'contest.start_date': ':contest_start_date', 'contest.end_date': ':contest_end_date' };
+const ANCHOR_PY = { 'contest.start_date': 'start', 'contest.end_date': 'end' };
+const UNITS = ['days', 'months', 'years'];
+
+/* ---------- Function registry (rows the dev and data teams add; drives the expression picker) ---------- */
+// infix: shown as "a ÷ b" in the builder. op: a real operator in SQL/Python, so it needs brackets when nested.
+const FUNCS = {
+  ADD: { label: '+', name: 'Add', cat: 'Maths', infix: true, op: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: '{0} + {1}', py: '{0} + {1}' },
+  SUBTRACT: { label: '−', name: 'Subtract', cat: 'Maths', infix: true, op: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: '{0} - {1}', py: '{0} - {1}' },
+  MULTIPLY: { label: '×', name: 'Multiply', cat: 'Maths', infix: true, op: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: '{0} * {1}', py: '{0} * {1}' },
+  DIVIDE: { label: '÷', name: 'Divide', cat: 'Maths', infix: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: 'try_divide({0}, {1})', py: 'F.try_divide({0}, {1})', note: 'Gives an empty value instead of failing when dividing by 0' },
+  LEAST: { label: 'Smaller of', cat: 'Functions', args: ['NUMBER', 'NUMBER'], argNames: ['first', 'second'], returns: 'NUMBER', sql: 'least({0}, {1})', py: 'F.least({0}, {1})', note: 'MIN(a, b) in the spreadsheet. Ignores empty values.' },
+  GREATEST: { label: 'Larger of', cat: 'Functions', args: ['NUMBER', 'NUMBER'], argNames: ['first', 'second'], returns: 'NUMBER', sql: 'greatest({0}, {1})', py: 'F.greatest({0}, {1})', note: 'MAX(a, b). Ignores empty values.' },
+  ROUND: { label: 'Round', cat: 'Functions', args: ['NUMBER'], argNames: ['value to round'], scale: true, returns: 'NUMBER', sql: 'round({0}, {scale})', py: 'F.round({0}, {scale})' },
+  COALESCE: { label: 'If empty use', cat: 'Functions', args: ['T', 'T'], argNames: ['value', 'fallback'], returns: 'T', sql: 'coalesce({0}, {1})', py: 'F.coalesce({0}, {1})', note: 'Uses the fallback when the value is empty' },
+  MONTHS_BETWEEN: { label: 'Whole months between', cat: 'Functions', args: ['DATE', 'DATE'], argNames: ['later date', 'earlier date'], returns: 'NUMBER', sql: 'floor(months_between({0}, {1}))', py: 'F.floor(F.months_between({0}, {1}))' },
+  DAYS_BETWEEN: { label: 'Days between', cat: 'Functions', args: ['DATE', 'DATE'], argNames: ['later date', 'earlier date'], returns: 'NUMBER', sql: 'datediff({0}, {1})', py: 'F.datediff({0}, {1})' },
+  CONCAT: { label: 'Join text', cat: 'Functions', args: ['TEXT', 'TEXT'], argNames: ['first text', 'second text'], returns: 'TEXT', sql: 'concat({0}, {1})', py: 'F.concat({0}, {1})' },
+  UPPER: { label: 'Upper case', cat: 'Functions', args: ['TEXT'], argNames: ['text'], returns: 'TEXT', sql: 'upper({0})', py: 'F.upper({0})' },
+};
+const AGGS = {
+  SUM: { label: 'Sum of', sql: 'SUM', py: 'F.sum', arg: 'NUMBER' },
+  COUNT: { label: 'Count of', sql: 'COUNT', py: 'F.count', arg: 'ANY' },
+  AVG: { label: 'Average of', sql: 'AVG', py: 'F.avg', arg: 'NUMBER' },
+  MIN: { label: 'Lowest', sql: 'MIN', py: 'F.min', arg: 'ANY' },
+  MAX: { label: 'Highest', sql: 'MAX', py: 'F.max', arg: 'ANY' },
+};
+const KINDS = { FLAG: 'Flag', AGGREGATE: 'Aggregate', CALC: 'Calculated' };
+const mapT = t => t === 'STRING' || t === 'ENUM' ? 'TEXT' : t;
+const TYPE_LABEL = { NUMBER: 'Number', TEXT: 'Text', DATE: 'Date', FLAG: 'Y / N' };
+const SQL_TYPE = { NUMBER: 'DECIMAL(18,2)', TEXT: 'STRING', DATE: 'DATE', FLAG: 'STRING' };
+const fillTpl = (tpl, args, scale) => tpl.replace(/\{(\d+|scale)\}/g, (m, k) => k === 'scale' ? String(scale) : args[k]);
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const P = n => '  '.repeat(n);
+const P4 = n => '    '.repeat(n);
+const lc = s => (s.length > 1 && /[A-Z]/.test(s[1])) ? s : s[0].toLowerCase() + s.slice(1);
+const isNil = v => v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
+const NZ_DATE = new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const parseDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const fmtDate = s => s ? NZ_DATE.format(parseDate(s)) : '';
+const fmtNum = n => isNil(n) ? '' : Number(n).toLocaleString('en-NZ', { maximumFractionDigits: 4 });
+const unitWord = (n, u) => n === 1 ? u.slice(0, -1) : u;
+const enumLabel = (f, k) => ((f.values || []).find(v => v[0] === k) || [k, k])[1];
+const opLabel = (f, op) => (OPS[f.type].find(o => o[0] === op) || [op, op])[1];
+const ruleCode = r => 'R' + r.no;
+function joinList(items, word) {
+  if (items.length <= 1) return items.join('');
+  return items.slice(0, -1).join(', ') + ` ${word} ` + items[items.length - 1];
+}
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+const ICON = {
+  trash: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 7v4M9.2 7v4"/></svg>',
+};
+
+/* ---------- Rule model ---------- */
+let seq = 0;
+const nid = () => 'n' + (++seq);
+const G = (mode, children) => ({ id: nid(), type: 'group', mode, children });
+const C = (field = '', operator = '', value = null) => ({ id: nid(), type: 'condition', field, operator, value });
+const lit = v => ({ type: 'literal', value: v });
+const win = (amount, unit, anchor = 'contest.start_date') => ({ type: 'window', amount, unit, anchor });
+// Expression nodes keep their id when they change kind, so a slot can be filled or cleared in place.
+const X = () => ({ id: nid(), type: 'empty' });
+const fld = name => ({ id: nid(), type: 'field', field: name });
+const nlit = v => ({ id: nid(), type: 'literal', kind: 'NUMBER', value: v });
+const tlit = v => ({ id: nid(), type: 'literal', kind: 'TEXT', value: v });
+const call = (fn, args, extra = {}) => ({ id: nid(), type: 'call', fn, args, ...extra });
+const kase = (whens, els) => ({ id: nid(), type: 'case', whens: whens.map(([when, then]) => ({ id: nid(), when, then })), else: els });
+
+const R = (no, name, output, kind, parts = {}, description = '') => ({
+  id: 'r' + no, no, name, output, kind, description,
+  source: parts.source || (kind === 'AGGREGATE' ? 'PRODUCTION_FACT' : 'AGENT_FACT'),
+  condition: parts.condition || G('ALL', [C()]),
+  agg: parts.agg || { fn: 'SUM', expr: X(), filter: null },
+  expr: parts.expr || X(),
+});
+const eq = (f, v) => C(f, 'EQ', lit(v));
+const gte = (f, v) => C(f, 'GTE', lit(v));
+const thr = (no, name, output, metric, value) =>
+  R(no, name, output, 'FLAG', { condition: G('ALL', [gte(metric, value)]) }, `${output} is Y when ${metric} is at least ${fmtNum(value)}.`);
+
+// The 18 rules from "Contest Column.xlsx"
+function sheetRules() {
+  const fyp = () => fld('FYP');
+  const period = () => G('ALL', [C('BUSINESS_DATE', 'IN_CONTEST_PERIOD', null)]);
+  return [
+    R(1, 'ROOKIE_AGENT_RULE', 'ROOKIE_AGENT', 'FLAG',
+      { condition: G('ALL', [C('APPOINTMENT_DATE', 'BETWEEN', lit(['2025-10-01', '2026-12-31']))]) },
+      'Agents appointed from 1 Oct 2025 to 31 Dec 2026 are rookies.'),
+    R(2, 'NON_ROOKIE_RULE', 'NON_ROOKIE', 'FLAG',
+      { condition: G('ALL', [C('APPOINTMENT_DATE', 'LT', lit('2025-10-01'))]) },
+      'Assumed: agents appointed before the rookie window. The spreadsheet gives no expression for this rule.'),
+    R(3, 'DERIVED_FYP_RULE', 'DERIVED_FYP', 'AGGREGATE', { source: 'PRODUCTION_FACT', agg: { fn: 'SUM', filter: null, expr: kase([
+      [G('ALL', [eq('EVENTTYPEID', 'REVERSAL')]), nlit(0)],
+      [G('ALL', [C('PRODUCT_NAME', 'IN', lit(['PRUallocator', 'MedicAllocator', 'PruBSN Aspirasi', 'PruBSN WarisanGold Allocator']))]), fyp()],
+      [G('ALL', [eq('PRODUCT_TYPE', 'Individual Life'), eq('PREMIUM_TYPE', 'Regular')]), fyp()],
+      [G('ALL', [eq('PRODUCT_TYPE', 'Individual Life PSA'), eq('PREMIUM_TYPE', 'Regular')]), fyp()],
+      [G('ALL', [eq('PRODUCT_TYPE', 'Individual Life'), eq('PREMIUM_TYPE', 'Single')]), call('MULTIPLY', [fyp(), nlit(0.06)])],
+      [G('ALL', [eq('PRODUCT_TYPE', 'Individual Life PSA'), eq('PREMIUM_TYPE', 'Single')]), call('MULTIPLY', [fyp(), nlit(0.06)])],
+      [G('ALL', [eq('PRODUCT_TYPE', 'Group Life')]), call('MULTIPLY', [fyp(), nlit(0.1)])],
+      [G('ALL', [eq('PRODUCT_TYPE', 'Unit Trust')]), call('MULTIPLY', [fyp(), nlit(0.06)])],
+    ], nlit(0)) } }, 'Weighted first-year premium. Reversals count as 0; single-premium, group and unit trust business is weighted down.'),
+    R(4, 'DERIVED_FYC_RULE', 'DERIVED_FYC', 'AGGREGATE',
+      { source: 'MDRT_FYC_FACT', agg: { fn: 'SUM', expr: fld('FYC'), filter: period() } },
+      'First-year commission earned during the contest period.'),
+    R(5, 'DERIVED_INCOME_RULE', 'DERIVED_INCOME', 'AGGREGATE',
+      { source: 'INCOME_FACT', agg: { fn: 'SUM', expr: fld('QUALIFYING_INCOME'), filter: period() } },
+      'Qualifying income earned during the contest period.'),
+    R(6, 'TPC_WITH_REPRICING_RULE', 'DERIVED_TPC_WITH_REPRICING', 'CALC',
+      { expr: call('ADD', [fld('PART_A_WITH_REPRICING'), call('LEAST', [fld('PART_B_WITH_REPRICING'), call('MULTIPLY', [fld('PART_A_WITH_REPRICING'), nlit(0.25)])])]) },
+      'Part A plus part B, with part B capped at 25% of part A. Both parts come from the metric store.'),
+    R(7, 'TPC_WITHOUT_REPRICING_RULE', 'DERIVED_TPC_WITHOUT_REPRICING', 'CALC',
+      { expr: call('ADD', [fld('PART_A_WITHOUT_REPRICING'), call('LEAST', [fld('PART_B_WITHOUT_REPRICING'), call('MULTIPLY', [fld('PART_A_WITHOUT_REPRICING'), nlit(0.25)])])]) },
+      'Same as rule 6, using the metric-store parts without repricing.'),
+    R(8, 'MINIMUM_TPC_RULE', 'MINIMUM_TPC', 'FLAG', { condition: G('ANY', [
+      G('ALL', [eq('ROOKIE_AGENT', 'Y'), G('ANY', [gte('DERIVED_TPC_WITH_REPRICING', 240000), gte('DERIVED_TPC_WITHOUT_REPRICING', 200000)])]),
+      G('ALL', [eq('NON_ROOKIE', 'Y'), G('ANY', [gte('DERIVED_TPC_WITH_REPRICING', 340000), gte('DERIVED_TPC_WITHOUT_REPRICING', 280000)])]),
+    ]) }, 'Rookies need TPC of 240,000 with repricing or 200,000 without. Other agents need 340,000 or 280,000.'),
+    thr(9, 'MDRT_FYP_RULE', 'MDRT_FYP', 'DERIVED_FYP', 398400),
+    thr(10, 'MDRT_FYC_RULE', 'MDRT_FYC', 'DERIVED_FYC', 132800),
+    thr(11, 'MDRT_INCOME_RULE', 'MDRT_INCOME', 'DERIVED_INCOME', 230100),
+    thr(12, 'COT_FYP_RULE', 'COT_FYP', 'DERIVED_FYP', 1195200),
+    thr(13, 'COT_FYC_RULE', 'COT_FYC', 'DERIVED_FYC', 398400),
+    thr(14, 'COT_INCOME_RULE', 'COT_INCOME', 'DERIVED_INCOME', 690300),
+    thr(15, 'TOT_FYP_RULE', 'TOT_FYP', 'DERIVED_FYP', 2390400),
+    thr(16, 'TOT_FYC_RULE', 'TOT_FYC', 'DERIVED_FYC', 796800),
+    thr(17, 'TOT_INCOME_RULE', 'TOT_INCOME', 'DERIVED_INCOME', 1380600),
+    R(18, 'MDRT_HIGHEST_MILESTONE_RULE', 'FINAL_MILESTONE', 'CALC', { expr: kase([
+      [G('ANY', ['TOT_FYP', 'TOT_FYC', 'TOT_INCOME'].map(f => eq(f, 'Y'))), tlit('TOT')],
+      [G('ANY', ['COT_FYP', 'COT_FYC', 'COT_INCOME'].map(f => eq(f, 'Y'))), tlit('COT')],
+      [G('ANY', ['MDRT_FYP', 'MDRT_FYC', 'MDRT_INCOME'].map(f => eq(f, 'Y'))), tlit('MDRT')],
+    ], tlit('NOT QUALIFIED')) }, 'Highest milestone reached, in the order TOT, COT, MDRT, then NOT QUALIFIED.'),
+  ];
+}
+
+const state = { contestName: 'MDRT 2026', start: '2026-01-01', end: '2026-12-31', rules: sheetRules(), sel: 'r1', tab: 'summary' };
+const byId = id => state.rules.find(r => r.id === id);
+
+/* ---------- Tree walking, references and stages ---------- */
+function walk(n, fn, parent) { fn(n, parent); if (n.type === 'group') n.children.forEach(c => walk(c, fn, n)); }
+function walkExpr(e, fn) {
+  if (!e) return;
+  fn(e);
+  if (e.type === 'call') e.args.forEach(a => walkExpr(a, fn));
+  if (e.type === 'case') { e.whens.forEach(w => walkExpr(w.then, fn)); walkExpr(e.else, fn); }
+}
+const exprRoots = (r = cur) => r.kind === 'AGGREGATE' ? [r.agg.expr] : r.kind === 'CALC' ? [r.expr] : [];
+function caseGroupsOf(e) { const out = []; walkExpr(e, x => { if (x.type === 'case') x.whens.forEach(w => out.push(w.when)); }); return out; }
+function roots(r = cur) {
+  if (r.kind === 'FLAG') return [r.condition];
+  const gs = exprRoots(r).flatMap(caseGroupsOf);
+  if (r.kind === 'AGGREGATE' && r.agg.filter) gs.unshift(r.agg.filter);
+  return gs;
+}
+function find(id) { let hit = null; roots().forEach(g => walk(g, (n, p) => { if (n.id === id) hit = { n, p }; })); return hit; }
+function findExpr(id) { let hit = null; exprRoots().forEach(e => walkExpr(e, x => { if (x.id === id) hit = x; })); return hit; }
+function refsOf(r) {
+  const out = new Set();
+  roots(r).forEach(g => walk(g, n => { if (n.type === 'condition') { out.add(n.field); if (n.value && n.value.type === 'field') out.add(n.value.field); } }));
+  exprRoots(r).forEach(e => walkExpr(e, x => { if (x.type === 'field') out.add(x.field); }));
+  return out;
+}
+function ruleDeps(r) {
+  if (r.kind === 'AGGREGATE') return [];
+  const refs = refsOf(r);
+  return state.rules.filter(o => o !== r && refs.has(o.output)).map(o => o.id);
+}
+function dependentsOf(id) {
+  const out = new Set();
+  let frontier = [id];
+  while (frontier.length) {
+    const next = [];
+    for (const r of state.rules) {
+      if (out.has(r.id) || r.id === id) continue;
+      if (ruleDeps(r).some(d => frontier.includes(d))) { out.add(r.id); next.push(r.id); }
+    }
+    frontier = next;
+  }
+  return out;
+}
+function computeStages() {
+  const memo = {}, visiting = new Set();
+  const st = r => {
+    if (memo[r.id] !== undefined) return memo[r.id];
+    if (visiting.has(r.id)) return Infinity;
+    visiting.add(r.id);
+    const ds = ruleDeps(r).map(id => st(byId(id)));
+    visiting.delete(r.id);
+    return (memo[r.id] = ds.length ? 1 + Math.max(...ds) : 1);
+  };
+  state.rules.forEach(st);
+  return memo;
+}
+
+/* ---------- Types and field scope ---------- */
+const typing = new Set();
+function outputType(r) {
+  if (r.kind === 'FLAG') return 'FLAG';
+  if (r.kind === 'AGGREGATE') return (r.agg.fn === 'MIN' || r.agg.fn === 'MAX') ? (inferType(r.agg.expr) || 'NUMBER') : 'NUMBER';
+  if (typing.has(r.id)) return null;
+  typing.add(r.id);
+  try { return inferType(r.expr); } finally { typing.delete(r.id); }
+}
+function ruleOutputField(r) {
+  const t = outputType(r);
+  const f = { name: r.output, label: r.output, ruleId: r.id, desc: `Output of ${ruleCode(r)} ${r.name}` };
+  if (t === 'FLAG') return { ...f, type: 'ENUM', values: YN };
+  if (t === 'TEXT') {
+    // An If / then that only returns fixed text becomes a pick list of those values
+    const vals = [];
+    let fixed = r.kind === 'CALC' && r.expr.type === 'case';
+    if (fixed) [...r.expr.whens.map(w => w.then), r.expr.else].forEach(x => { if (x.type === 'literal' && !isNil(x.value)) vals.push(x.value); else fixed = false; });
+    return fixed ? { ...f, type: 'ENUM', values: same(vals) } : { ...f, type: 'STRING' };
+  }
+  return { ...f, type: t || 'NUMBER' };
+}
+function globalField(name) {
+  for (const s of Object.values(SOURCES)) { const f = s.fields.find(x => x.name === name); if (f) return f; }
+  const r = state.rules.find(x => x.output === name);
+  return r ? ruleOutputField(r) : null;
+}
+function inferType(e) {
+  if (!e) return null;
+  switch (e.type) {
+    case 'field': { const f = globalField(e.field); return f ? mapT(f.type) : null; }
+    case 'literal': return e.kind;
+    case 'param': return 'DATE';
+    case 'call': { const s = FUNCS[e.fn]; return s.returns === 'T' ? (e.args.map(inferType).find(Boolean) || null) : s.returns; }
+    case 'case': return [...e.whens.map(w => inferType(w.then)), inferType(e.else)].find(Boolean) || null;
+  }
+  return null;
+}
+function scopeFields(rule) {
+  if (rule.kind === 'AGGREGATE') { const s = SOURCES[rule.source]; return s.fields.map(f => ({ ...f, group: `${s.label} columns` })); }
+  const blocked = dependentsOf(rule.id);
+  blocked.add(rule.id);
+  return [
+    ...SOURCES.AGENT_FACT.fields.map(f => ({ ...f, group: 'Agent facts' })),
+    ...SOURCES.METRIC_STORE.fields.map(f => ({ ...f, group: 'Metric store' })),
+    ...state.rules.filter(r => !blocked.has(r.id) && r.output).map(r => ({ ...ruleOutputField(r), group: 'Outputs of other rules' })),
+  ];
+}
+let cur = null, curFields = [], curBy = {}, stageMap = {};
+function setCur(rule) {
+  cur = rule;
+  curFields = scopeFields(rule);
+  curBy = Object.fromEntries(curFields.map(f => [f.name, f]));
+}
+const FD = name => curBy[name] || null;
+
+function defaultValue(f, op) {
+  const s = shape(op);
+  if (s === 'none' || s === 'period') return null;
+  if (s === 'list') return lit([]);
+  if (s === 'range') return lit(f.type === 'DATE' ? ['', ''] : [null, null]);
+  if (s === 'window') return win(12, 'months');
+  if (f.type === 'NUMBER') return lit(null);
+  return lit('');
+}
+function shape(op) {
+  if (op === 'IS_NULL' || op === 'IS_NOT_NULL') return 'none';
+  if (op === 'IN_CONTEST_PERIOD') return 'period';
+  if (op === 'IN' || op === 'NOT_IN') return 'list';
+  if (op === 'BETWEEN') return 'range';
+  if (op === 'WITHIN') return 'window';
+  return 'single';
+}
+
+/* ---------- Validation ---------- */
+function valueComplete(c) {
+  const op = c.operator, v = c.value, s = shape(op);
+  if (s === 'none' || s === 'period') return true;
+  if (!v) return false;
+  if (s === 'list') return v.value.length > 0;
+  if (s === 'range') return v.value.every(x => !isNil(x));
+  if (s === 'window') return Number.isFinite(v.amount) && v.amount > 0;
+  if (v.type === 'relative_date') return Number.isFinite(v.amount) && v.amount >= 0;
+  if (v.type === 'field') return !!FD(v.field);
+  return !isNil(v.value);
+}
+function collectIssues() {
+  const out = [];
+  if (!cur.name.trim()) out.push({ msg: 'Add a rule name' });
+  if (stageMap[cur.id] === Infinity) out.push({ msg: 'This rule depends on itself through other rules' });
+  const checkCond = c => {
+    const f = FD(c.field);
+    if (!f) return out.push({ id: c.id, builder: true, msg: c.field ? `${c.field} isn't available in this rule` : 'Choose a field' });
+    if (!valueComplete(c)) return out.push({ id: c.id, builder: true, msg: `${f.label}: add a value` });
+    if (shape(c.operator) === 'range' && c.value.value[0] > c.value.value[1])
+      out.push({ id: c.id, builder: true, msg: `${f.label}: the first value must be the lower one` });
+  };
+  const checkGroup = g => {
+    if (!g.children.length) out.push({ id: g.id, builder: true, msg: 'A group has no conditions' });
+    g.children.forEach(c => c.type === 'group' ? checkGroup(c) : checkCond(c));
+  };
+  const checkExpr = e => {
+    let empties = 0;
+    walkExpr(e, x => {
+      if (x.type === 'empty' || (x.type === 'literal' && isNil(x.value))) empties++;
+      if (x.type === 'field' && !FD(x.field)) out.push({ builder: true, msg: `${x.field} isn't available in this rule` });
+      if (x.type === 'case') {
+        const ts = [...x.whens.map(w => inferType(w.then)), inferType(x.else)].filter(Boolean);
+        if (new Set(ts).size > 1) out.push({ builder: true, msg: 'Every result in an If / then must be the same type' });
+      }
+    });
+    if (empties) out.push({ builder: true, msg: `Fill ${empties} empty slot${empties === 1 ? '' : 's'}` });
+  };
+  if (cur.kind === 'FLAG') checkGroup(cur.condition);
+  else if (cur.kind === 'AGGREGATE') {
+    checkExpr(cur.agg.expr);
+    const t = inferType(cur.agg.expr);
+    if (AGGS[cur.agg.fn].arg === 'NUMBER' && t && t !== 'NUMBER') out.push({ builder: true, msg: `${AGGS[cur.agg.fn].label} needs a number` });
+    if (cur.agg.filter) checkGroup(cur.agg.filter);
+    roots().filter(g => g !== cur.agg.filter).forEach(checkGroup);
+  } else {
+    checkExpr(cur.expr);
+    roots().forEach(checkGroup);
+  }
+  return out;
+}
+function allIssues() {
+  const prev = cur, out = {};
+  state.rules.forEach(r => { setCur(r); out[r.id] = collectIssues(); });
+  setCur(prev);
+  return out;
+}
+
+/* ---------- Condition builder ---------- */
+const opt = (v, l, sel, extra = '') => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}${extra}>${esc(l)}</option>`;
+function groupedOptions(fields, sel, valueOf = f => f.name) {
+  const groups = [...new Set(fields.map(f => f.group))];
+  return groups.map(g => `<optgroup label="${esc(g)}">${fields.filter(f => f.group === g).map(f => opt(valueOf(f), f.label, sel === undefined ? undefined : sel)).join('')}</optgroup>`).join('');
+}
+function fieldOptions(sel, onlyType, exclude) {
+  return groupedOptions(curFields.filter(f => (!onlyType || f.type === onlyType) && f.name !== exclude), sel);
+}
+
+function groupHTML(g, depth, prefix, removable) {
+  const joiner = g.mode === 'ALL' ? 'and' : 'or';
+  const kids = g.children.map((c, i) =>
+    (i ? `<div class="joiner" aria-hidden="true">${joiner}</div>` : '') +
+    (c.type === 'group' ? groupHTML(c, depth + 1, '', true) : condHTML(c))
+  ).join('');
+  return `<div class="group d${Math.min(depth, 2)}" data-node="${g.id}">
+    <div class="group-head">
+      ${prefix ? `<span>${prefix}</span>` : ''}
+      <select id="mode-${g.id}" data-act="mode" data-id="${g.id}" aria-label="How conditions combine">
+        ${opt('ALL', 'all', g.mode)}${opt('ANY', 'any', g.mode)}${opt('NONE', 'none', g.mode)}
+      </select>
+      <span>of the following are true</span>
+      ${removable ? `<button class="icon-btn" data-act="remove" data-id="${g.id}" aria-label="Remove group" title="Remove group">${ICON.trash}</button>` : ''}
+    </div>
+    <div class="group-body">${kids || '<p class="empty-note">This group is empty. Add a condition.</p>'}</div>
+    <div class="group-foot">
+      <button class="add-btn" data-act="add-cond" data-id="${g.id}">+ Condition</button>
+      ${depth < 2 ? `<button class="add-btn" data-act="add-group" data-id="${g.id}">+ Group</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function condHTML(c) {
+  const f = FD(c.field);
+  const missing = c.field && !f ? `<option value="" selected disabled>${esc(c.field)} (not available)</option>` : '';
+  const fieldSel = `<select id="f-${c.id}" class="sel-field" data-act="field" data-id="${c.id}" aria-label="Field">
+      ${f || missing ? '' : '<option value="" selected disabled>Choose a field</option>'}${missing}${fieldOptions(c.field)}</select>`;
+  const opSel = f
+    ? `<select id="o-${c.id}" data-act="op" data-id="${c.id}" aria-label="Operator">${OPS[f.type].map(([v, l]) => opt(v, l, c.operator)).join('')}</select>`
+    : `<select disabled aria-label="Operator"><option>operator</option></select>`;
+  const val = f ? valueHTML(c, f) : '';
+  let hint = '';
+  if (f && (c.operator === 'NEQ' || c.operator === 'NOT_IN'))
+    hint = `<p class="hint">Rows with an empty ${esc(lc(f.label))} won't match this either. To keep them, put this in an <b>any</b> group with "${esc(lc(f.label))} is empty".</p>`;
+  else if (f && c.operator === 'IN_CONTEST_PERIOD')
+    hint = `<p class="hint">Uses the contest's own dates (${esc(fmtDate(state.start))} to ${esc(fmtDate(state.end))}), so the rule works for every contest it's mapped to.</p>`;
+  return `<div class="cond" data-node="${c.id}">
+    <div class="cond-row">${fieldSel}${opSel}${val}
+      <button class="icon-btn" data-act="remove" data-id="${c.id}" aria-label="Remove condition" title="Remove condition">${ICON.trash}</button>
+    </div>${hint}</div>`;
+}
+
+const numInput = (id, act, cid, value, label) =>
+  `<input id="${id}" type="number" step="any" data-act="${act}" data-id="${cid}" value="${isNil(value) ? '' : value}" aria-label="${label}">`;
+function relInputs(c, v, within) {
+  const id = c.id;
+  return `<input id="ra-${id}" class="num-s" type="number" min="0" data-act="rel-amount" data-id="${id}" value="${isNil(v.amount) ? '' : v.amount}" aria-label="Amount">
+    <select id="ru-${id}" data-act="rel-unit" data-id="${id}" aria-label="Unit">${UNITS.map(u => opt(u, u, v.unit)).join('')}</select>
+    ${within ? '<span class="word">before</span>' : `<select id="rd-${id}" data-act="rel-dir" data-id="${id}" aria-label="Before or after">${opt('before', 'before', v.dir)}${opt('after', 'after', v.dir)}</select>`}
+    <select id="rn-${id}" data-act="rel-anchor" data-id="${id}" aria-label="Contest date">${ANCHORS.map(([k, l]) => opt(k, l, v.anchor)).join('')}</select>`;
+}
+function valueHTML(c, f) {
+  const op = c.operator, v = c.value, id = c.id, s = shape(op);
+  if (s === 'none' || s === 'period') return '';
+  if (f.type === 'ENUM') {
+    if (s === 'list') {
+      const rest = f.values.filter(([k]) => !v.value.includes(k));
+      return `<div class="chips">${v.value.map(k => `<span class="chip">${esc(enumLabel(f, k))}<button data-act="enum-remove" data-id="${id}" data-val="${esc(k)}" aria-label="Remove ${esc(enumLabel(f, k))}">×</button></span>`).join('')}
+        ${rest.length ? `<select id="ea-${id}" class="sel-add" data-act="enum-add" data-id="${id}" aria-label="Add a value"><option value="" selected>+ Add value</option>${rest.map(([k, l]) => opt(k, l)).join('')}</select>` : ''}</div>`;
+    }
+    return `<select id="v-${id}" data-act="v" data-id="${id}" aria-label="Value">${v.value ? '' : '<option value="" selected disabled>Choose a value</option>'}${f.values.map(([k, l]) => opt(k, l, v.value)).join('')}</select>`;
+  }
+  if (f.type === 'STRING') return `<input id="v-${id}" type="text" data-act="v" data-id="${id}" value="${esc(v.value)}" placeholder="Enter text" aria-label="Value">`;
+  if (s === 'range') {
+    const a = f.type === 'DATE'
+      ? `<input id="v0-${id}" type="date" data-act="v0" data-id="${id}" value="${esc(v.value[0])}" aria-label="From">`
+      : numInput(`v0-${id}`, 'v0', id, v.value[0], 'From');
+    const b = f.type === 'DATE'
+      ? `<input id="v1-${id}" type="date" data-act="v1" data-id="${id}" value="${esc(v.value[1])}" aria-label="To">`
+      : numInput(`v1-${id}`, 'v1', id, v.value[1], 'To');
+    return `${a}<span class="word">and</span>${b}`;
+  }
+  if (s === 'window') return relInputs(c, v, true);
+  const modes = f.type === 'DATE'
+    ? [['literal', 'a date'], ['relative_date', 'relative to contest'], ['field', 'another field']]
+    : [['literal', 'a number'], ['field', 'another field']];
+  const modeSel = `<select id="vm-${id}" data-act="vmode" data-id="${id}" aria-label="Compare with">${modes.map(([k, l]) => opt(k, l, v.type)).join('')}</select>`;
+  let input;
+  if (v.type === 'relative_date') input = relInputs(c, v, false);
+  else if (v.type === 'field') input = `<select id="vf-${id}" data-act="vfield" data-id="${id}" aria-label="Other field">${v.field ? '' : '<option value="" selected disabled>Choose a field</option>'}${fieldOptions(v.field, f.type, f.name)}</select>`;
+  else if (f.type === 'DATE') input = `<input id="v-${id}" type="date" data-act="v" data-id="${id}" value="${esc(v.value)}" aria-label="Date">`;
+  else input = numInput(`v-${id}`, 'v', id, v.value, 'Value');
+  return modeSel + input;
+}
+
+/* ---------- Expression builder: every slot only offers choices of the type it needs ---------- */
+const slotPlaceholder = t => ({ NUMBER: '+ Number', TEXT: '+ Text', DATE: '+ Date' })[t] || '+ Choose…';
+function pickerOptions(expected, caseDepth) {
+  const fits = t => expected === 'ANY' || t === 'T' || t === expected;
+  const og = (label, items) => items.length ? `<optgroup label="${label}">${items.join('')}</optgroup>` : '';
+  const fields = groupedOptions(curFields.filter(f => fits(mapT(f.type))), undefined, f => `field:${f.name}`);
+  const values = ['NUMBER', 'TEXT', 'DATE'].filter(fits).map(t => `<option value="lit:${t}">${TYPE_LABEL[t]}…</option>`);
+  const dates = fits('DATE') ? ANCHORS.map(([k, l]) => `<option value="param:${k}">${l[0].toUpperCase() + l.slice(1)}</option>`) : [];
+  const fns = cat => Object.entries(FUNCS).filter(([, s]) => s.cat === cat && fits(s.returns))
+    .map(([k, s]) => `<option value="fn:${k}">${esc(s.infix ? `${s.label}  ${s.name}` : s.label)}</option>`);
+  const logic = caseDepth < 2 ? ['<option value="case">If / then (CASE)</option>'] : [];
+  return fields + og('Type a value', values) + og('Contest dates', dates) + og('Maths', fns('Maths')) + og('Functions', fns('Functions')) + og('Logic', logic);
+}
+
+function exprHTML(e, expected, cd, parentInfix, label) {
+  const clear = `<button class="x" data-act="x-clear" data-id="${e.id}" aria-label="Clear ${esc(label)}" title="Clear">×</button>`;
+  if (e.type === 'empty')
+    return `<select id="pk-${e.id}" class="slot" data-act="x-pick" data-id="${e.id}" aria-label="Choose ${esc(label)}"><option value="" selected disabled>${slotPlaceholder(expected)}</option>${pickerOptions(expected, cd)}</select>`;
+  if (e.type === 'field') {
+    const f = FD(e.field);
+    if (!f) return `<span class="blk blk-missing" title="Not available in this rule">${esc(e.field)} (not available)${clear}</span>`;
+    return `<span class="blk blk-field" title="${esc(f.name)}">${esc(f.label)}${clear}</span>`;
+  }
+  if (e.type === 'literal') {
+    const t = { NUMBER: 'number', TEXT: 'text', DATE: 'date' }[e.kind];
+    return `<span class="blk blk-lit"><input id="xl-${e.id}" type="${t}"${e.kind === 'NUMBER' ? ' step="any"' : ''} data-act="x-lit" data-id="${e.id}" value="${isNil(e.value) ? '' : esc(e.value)}" aria-label="${esc(label)}"${e.kind === 'TEXT' ? ' placeholder="Text"' : ''}>${clear}</span>`;
+  }
+  if (e.type === 'param')
+    return `<span class="blk blk-param"><select id="xp-${e.id}" data-act="x-param" data-id="${e.id}" aria-label="Contest date">${ANCHORS.map(([k, l]) => opt(k, l[0].toUpperCase() + l.slice(1), e.anchor)).join('')}</select>${clear}</span>`;
+  if (e.type === 'call') {
+    const s = FUNCS[e.fn], names = s.argNames || ['left side', 'right side'];
+    const argT = i => {
+      const t = s.args[i];
+      if (t !== 'T') return t;
+      return expected !== 'ANY' ? expected : (e.args.map(inferType).find(Boolean) || 'ANY');
+    };
+    const args = e.args.map((a, i) => exprHTML(a, argT(i), cd, !!s.infix, names[i]));
+    if (s.infix)
+      return `<span class="blk blk-call">${parentInfix ? '<span class="br">(</span>' : ''}${args[0]}<span class="op" title="${s.name}">${s.label}</span>${args[1]}${parentInfix ? '<span class="br">)</span>' : ''}${clear}</span>`;
+    const scale = s.scale ? `<span class="comma">,</span><select id="xs-${e.id}" class="dp" data-act="x-dp" data-id="${e.id}" aria-label="Decimal places">${[0, 1, 2, 3].map(n => opt(String(n), `${n} dp`, String(e.dp))).join('')}</select>` : '';
+    return `<span class="blk blk-call"><span class="fn">${esc(s.label)}</span><span class="br">(</span>${args.join('<span class="comma">,</span>')}${scale}<span class="br">)</span>${clear}</span>`;
+  }
+  if (e.type === 'case') {
+    const bt = expected !== 'ANY' ? expected : (inferType(e) || 'ANY');
+    const n = e.whens.length;
+    return `<div class="blk-case">
+      <div class="case-title">If / then <span class="case-note">First match wins</span>${clear}</div>
+      ${e.whens.map((w, i) => `<div class="cw">
+        ${groupHTML(w.when, 1, 'When', false)}
+        <div class="cw-then"><span class="kw">then</span>${exprHTML(w.then, bt, cd + 1, false, `result ${i + 1}`)}
+          ${n > 1 ? `<button class="icon-btn" data-act="x-remove-when" data-id="${e.id}" data-idx="${i}" aria-label="Remove When ${i + 1}" title="Remove this When">${ICON.trash}</button>` : ''}</div>
+      </div>`).join('')}
+      <div><button class="add-btn" data-act="x-add-when" data-id="${e.id}">+ When</button></div>
+      <div class="cw-else"><span class="kw">Otherwise</span>${exprHTML(e.else, bt, cd + 1, false, 'otherwise result')}</div>
+    </div>`;
+  }
+  return '';
+}
+
+let pendingFocus = null;
+function become(node, choice) {
+  const id = node.id;
+  Object.keys(node).forEach(k => delete node[k]);
+  node.id = id;
+  const [kind, arg] = choice.split(':');
+  pendingFocus = null;
+  if (kind === 'empty') { node.type = 'empty'; pendingFocus = `pk-${id}`; }
+  else if (kind === 'field') { node.type = 'field'; node.field = arg; }
+  else if (kind === 'lit') { node.type = 'literal'; node.kind = arg; node.value = arg === 'NUMBER' ? null : ''; pendingFocus = `xl-${id}`; }
+  else if (kind === 'param') { node.type = 'param'; node.anchor = arg; pendingFocus = `xp-${id}`; }
+  else if (kind === 'fn') {
+    node.type = 'call'; node.fn = arg; node.args = FUNCS[arg].args.map(() => X());
+    if (FUNCS[arg].scale) node.dp = 0;
+    pendingFocus = `pk-${node.args[0].id}`;
+  } else if (kind === 'case') {
+    const c = C();
+    node.type = 'case'; node.whens = [{ id: nid(), when: G('ALL', [c]), then: X() }]; node.else = X();
+    pendingFocus = `f-${c.id}`;
+  }
+}
+
+/* ---------- Editor rendering ---------- */
+function renderDetails() {
+  $('#rule-code').textContent = `Rule ${cur.no} · ${KINDS[cur.kind]}`;
+  $('#rule-title').textContent = cur.output;
+  $('#rule-name').value = cur.name;
+  $('#rule-output').value = cur.output;
+  $('#rule-kind').value = cur.kind;
+  $('#rule-desc').value = cur.description;
+  const src = $('#rule-source');
+  if (cur.kind === 'AGGREGATE') {
+    src.disabled = false;
+    src.innerHTML = FACTS.map(k => opt(k, `${k} (${SOURCES[k].grain.toLowerCase()})`, cur.source)).join('');
+  } else {
+    src.disabled = true;
+    src.innerHTML = '<option>Agent table: agent facts, metric store and other rules</option>';
+  }
+  const deps = dependentsOf(cur.id);
+  const del = $('#delete-rule');
+  del.disabled = deps.size > 0 || state.rules.length === 1;
+  del.title = deps.size ? 'Other rules use this output' : '';
+}
+function renderBuilder() {
+  const el = $('#builder'), out = esc(cur.output);
+  if (cur.kind === 'FLAG') {
+    $('#builder-sub').textContent = 'Sets the output to Y when the conditions are true, otherwise N. Other rules can then check it.';
+    el.innerHTML = `<div class="out-line"><code class="out-name">${out}</code><span>=</span><span class="yn">Y</span><span>when</span></div>
+      ${groupHTML(cur.condition, 0, '', false)}
+      <div class="otherwise">Otherwise <span class="yn n">N</span></div>`;
+  } else if (cur.kind === 'AGGREGATE') {
+    const a = cur.agg;
+    $('#builder-sub').textContent = 'Adds up (or counts) rows from a fact table for each agent. The value can be a field or a formula, including If / then.';
+    el.innerHTML = `<div class="out-line"><code class="out-name">${out}</code><span>=</span>
+        <select id="agg-fn" data-act="agg-fn" aria-label="Aggregation">${Object.entries(AGGS).map(([k, s]) => opt(k, s.label, a.fn)).join('')}</select>
+        <span class="muted">per agent, from ${esc(cur.source)}</span></div>
+      <div class="col-expr">${exprHTML(a.expr, AGGS[a.fn].arg, 0, false, 'value')}</div>
+      <p class="formula" id="formula">${esc(exprText(a.expr))}</p>
+      <div class="filter-block">${a.filter
+        ? `<div class="filter-head"><span>Only count rows where</span><button class="btn-ghost" data-act="filter-remove">Count all rows</button></div>${groupHTML(a.filter, 0, '', false)}`
+        : `<div><button class="add-btn" data-act="filter-add">+ Only count some rows (for example, within the contest period)</button></div>`}</div>`;
+  } else {
+    const t = inferType(cur.expr);
+    $('#builder-sub').textContent = "A formula built from fields, other rules' outputs, maths, functions and If / then.";
+    el.innerHTML = `<div class="out-line"><code class="out-name">${out}</code><span>=</span><span class="type-pill">${t ? TYPE_LABEL[t] : 'Type set by the formula'}</span></div>
+      <div class="col-expr">${exprHTML(cur.expr, 'ANY', 0, false, 'formula')}</div>
+      <p class="formula" id="formula">${esc(exprText(cur.expr))}</p>`;
+  }
+}
+function renderDeps() {
+  const uses = ruleDeps(cur).map(id => byId(id).output);
+  const usedBy = state.rules.filter(r => ruleDeps(r).includes(cur.id)).map(r => r.output);
+  const st = stageMap[cur.id];
+  const code = list => list.map(n => `<code>${esc(n)}</code>`).join(', ');
+  $('#deps').innerHTML = `${st === Infinity ? '<b>Circular reference</b>' : `Stage ${st}`} · Uses ${uses.length ? code(uses) : (cur.kind === 'AGGREGATE' ? `<code>${esc(cur.source)}</code> rows` : 'source columns only')} · Used by ${usedBy.length ? code(usedBy) : 'no other rules'}`;
+}
+function renderRuleList(issues) {
+  const groups = {};
+  state.rules.forEach(r => { const s = stageMap[r.id]; (groups[s] = groups[s] || []).push(r); });
+  const keys = Object.keys(groups).map(Number).sort((a, b) => a - b);
+  const note = s => s === Infinity ? 'Rules that depend on each other' : s === 1 ? 'Reads source tables and the metric store' : `Uses outputs from stage ${s - 1}${s > 2 ? ' and earlier' : ''}`;
+  $('#rule-list').innerHTML = keys.map(s => `<div class="stage">
+    <h3 class="stage-h"><b>${s === Infinity ? 'Circular' : `Stage ${s}`}</b><span>${note(s)}</span></h3>
+    <ul class="rule-list">${groups[s].sort((a, b) => a.no - b.no).map(r => `<li>
+      <button class="rule-item" id="ri-${r.id}" data-rule="${r.id}" aria-current="${r.id === state.sel}">
+        <span class="ri-top"><span class="ri-no">${ruleCode(r)}</span><code>${esc(r.output)}</code>${issues[r.id].length ? '<span class="dot" title="Needs attention"></span>' : ''}</span>
+        <span class="ri-sub">${KINDS[r.kind]} · ${esc(r.name)}</span>
+      </button></li>`).join('')}</ul></div>`).join('');
+  const stages = keys.filter(k => k !== Infinity).length;
+  $('#set-meta').innerHTML = `<b>${state.rules.length} rules</b> in <b>${stages} stages</b>, loaded from Contest Column.xlsx`;
+}
+
+/* ---------- Stored JSON ---------- */
+function storeValue(v) {
+  if (!v) return undefined;
+  if (v.type === 'literal') return { type: 'literal', value: v.value };
+  if (v.type === 'field') return { type: 'field', field: v.field || null };
+  if (v.type === 'relative_date') return { type: 'relative_date', anchor: v.anchor, offset: { [v.unit]: v.dir === 'before' ? -v.amount : v.amount } };
+  if (v.type === 'window') return { type: 'relative_window', anchor: v.anchor, length: { [v.unit]: v.amount }, direction: 'before' };
+}
+function storeNode(n) {
+  if (n.type === 'group') return { type: 'group', op: n.mode === 'ALL' ? 'AND' : 'OR', negate: n.mode === 'NONE', children: n.children.map(storeNode) };
+  const out = { type: 'condition', field: n.field || null, operator: n.operator || null };
+  const v = storeValue(n.value);
+  if (v) out.value = v;
+  return out;
+}
+function storeExpr(e) {
+  switch (e && e.type) {
+    case 'field': return { type: 'field', field: e.field };
+    case 'literal': return { type: 'literal', data_type: e.kind, value: e.value };
+    case 'param': return { type: 'param', name: e.anchor };
+    case 'call': {
+      const o = { type: 'call', fn: e.fn, args: e.args.map(storeExpr) };
+      if (FUNCS[e.fn].scale) o.options = { scale: e.dp };
+      return o;
+    }
+    case 'case': return { type: 'case', whens: e.whens.map(w => ({ when: storeNode(w.when), then: storeExpr(w.then) })), else: storeExpr(e.else) };
+  }
+  return null;
+}
+function definition() {
+  const t = outputType(cur);
+  const output = { name: cur.output, data_type: t ? SQL_TYPE[t] : null, ...(t === 'FLAG' ? { allowed_values: ['Y', 'N'] } : {}) };
+  const base = { schema_version: 1 };
+  if (cur.kind === 'FLAG') return { ...base, kind: 'FLAG', grain: 'AGENT', output, condition: storeNode(cur.condition), otherwise: 'N' };
+  if (cur.kind === 'AGGREGATE') return { ...base, kind: 'AGGREGATE', source: cur.source, group_by: ['AGENT_CODE'], output,
+    aggregate: { fn: cur.agg.fn, expression: storeExpr(cur.agg.expr) }, row_filter: cur.agg.filter ? storeNode(cur.agg.filter) : null };
+  return { ...base, kind: 'CALCULATION', grain: 'AGENT', output, expression: storeExpr(cur.expr) };
+}
+function storedRow() {
+  const def = definition();
+  return {
+    rule_id: `RUL-${String(cur.no).padStart(3, '0')}`, rule_no: cur.no, version: 1, status: 'DRAFT',
+    name: cur.name, description: cur.description,
+    stage: stageMap[cur.id] === Infinity ? null : stageMap[cur.id],
+    depends_on: ruleDeps(cur).map(id => byId(id).output),
+    readable_text: readableText(),
+    definition_hash: 'fnv1a:' + fnv1a(JSON.stringify(def)),
+    definition: def,
+  };
+}
+
+/* ---------- Plain English ---------- */
+function valueText(c, f) {
+  const op = c.operator, v = c.value, s = shape(op);
+  if (s === 'none' || s === 'period') return '';
+  if (!valueComplete(c)) return '…';
+  if (s === 'list') return op === 'IN' ? joinList(v.value.map(k => enumLabel(f, k)), 'or') : v.value.map(k => enumLabel(f, k)).join(', ');
+  if (s === 'window') return `${v.amount} ${unitWord(v.amount, v.unit)} before ${ANCHORS.find(a => a[0] === v.anchor)[1]}`;
+  if (s === 'range') return f.type === 'DATE' ? `${fmtDate(v.value[0])} and ${fmtDate(v.value[1])}` : `${fmtNum(v.value[0])} and ${fmtNum(v.value[1])}`;
+  if (v.type === 'field') return lc(FD(v.field).label);
+  if (v.type === 'relative_date') {
+    const anchor = ANCHORS.find(a => a[0] === v.anchor)[1];
+    return v.amount === 0 ? anchor : `${v.amount} ${unitWord(v.amount, v.unit)} ${v.dir} ${anchor}`;
+  }
+  if (f.type === 'ENUM') return enumLabel(f, v.value);
+  if (f.type === 'DATE') return fmtDate(v.value);
+  if (f.type === 'NUMBER') return fmtNum(v.value);
+  return `“${v.value}”`;
+}
+function condText(c, html) {
+  const f = FD(c.field);
+  if (!f) return html ? `<span class="muted">(${esc(c.field || 'choose a field')})</span>` : `(${c.field || 'choose a field'})`;
+  const val = valueText(c, f);
+  if (!html) return `${lc(f.label)} ${opLabel(f, c.operator)}${val ? ' ' + val : ''}`;
+  return `<b>${esc(lc(f.label))}</b> ${esc(opLabel(f, c.operator))}${val ? ' <b>' + esc(val) + '</b>' : ''}`;
+}
+function groupSentence(g, nested) {
+  const parts = g.children.map(c => c.type === 'group' ? groupSentence(c, true) : condText(c, false));
+  const body = parts.join(g.mode === 'ALL' ? ' and ' : ' or ');
+  if (g.mode === 'NONE') return `not (${body})`;
+  return nested && parts.length > 1 ? `(${body})` : body;
+}
+function groupListHTML(g) {
+  const items = g.children.map(c => `<li>${c.type === 'group' ? groupBlock(c) : condText(c, true)}</li>`).join('');
+  return `<ul>${items || '<li class="muted">No conditions yet</li>'}</ul>`;
+}
+function groupBlock(g) {
+  const word = { ALL: 'All', ANY: 'Any', NONE: 'None' }[g.mode];
+  return `<span class="sum-mode">${word} of these are true:</span>${groupListHTML(g)}`;
+}
+function exprText(e, nested) {
+  if (!e || e.type === 'empty') return '…';
+  if (e.type === 'field') { const f = FD(e.field) || globalField(e.field); return f ? f.label : e.field; }
+  if (e.type === 'literal') {
+    if (isNil(e.value)) return '…';
+    return e.kind === 'TEXT' ? `“${e.value}”` : e.kind === 'DATE' ? fmtDate(e.value) : fmtNum(e.value);
+  }
+  if (e.type === 'param') return ANCHORS.find(a => a[0] === e.anchor)[1];
+  if (e.type === 'call') {
+    const s = FUNCS[e.fn];
+    if (s.infix) {
+      const t = `${exprText(e.args[0], true)} ${s.label} ${exprText(e.args[1], true)}`;
+      return nested ? `(${t})` : t;
+    }
+    return `${s.label}(${e.args.map(a => exprText(a)).join(', ')}${s.scale ? `, ${e.dp} dp` : ''})`;
+  }
+  if (e.type === 'case') {
+    const t = e.whens.map(w => `if ${groupSentence(w.when, false)} then ${exprText(w.then)}`).join('; ') + `; otherwise ${exprText(e.else)}`;
+    return nested ? `(${t})` : t;
+  }
+  return '';
+}
+function exprSummaryHTML(e) {
+  if (e && e.type === 'case')
+    return `<ul>${e.whens.map(w => `<li>when ${esc(groupSentence(w.when, false))} → ${exprSummaryHTML(w.then)}</li>`).join('')}<li>otherwise → ${exprSummaryHTML(e.else)}</li></ul>`;
+  return `<b>${esc(exprText(e))}</b>`;
+}
+function readableText() {
+  if (cur.kind === 'FLAG') return `${cur.output} = Y when ${groupSentence(cur.condition, false)}; otherwise N.`;
+  if (cur.kind === 'AGGREGATE') {
+    const a = cur.agg;
+    return `${cur.output} = ${AGGS[a.fn].label.toLowerCase()} ${exprText(a.expr)} per agent from ${cur.source}${a.filter ? `, only rows where ${groupSentence(a.filter, false)}` : ''}.`;
+  }
+  return `${cur.output} = ${exprText(cur.expr)}.`;
+}
+function summaryHTML() {
+  const out = `<code>${esc(cur.output)}</code>`;
+  let body;
+  if (cur.kind === 'FLAG') {
+    const word = { ALL: 'all', ANY: 'any', NONE: 'none' }[cur.condition.mode];
+    body = `<p>${out} is <b>Y</b> when <b>${word}</b> of these are true, otherwise <b>N</b>:</p>${groupListHTML(cur.condition)}`;
+  } else if (cur.kind === 'AGGREGATE') {
+    const a = cur.agg;
+    body = `<p>${out} is the <b>${AGGS[a.fn].label.toLowerCase()}</b> this value for each agent:</p>${exprSummaryHTML(a.expr)}
+      <p>Rows come from <b>${esc(cur.source)}</b>${a.filter ? ', counting only rows where:' : '. Every row counts.'}</p>${a.filter ? groupListHTML(a.filter) : ''}`;
+  } else {
+    body = `<p>${out} =</p>${exprSummaryHTML(cur.expr)}`;
+  }
+  return `<div class="sum">${body}
+    <div class="readable"><code>rule_definition.readable_text</code>${esc(readableText())}</div></div>`;
+}
+
+/* ---------- Spark SQL ---------- */
+const sqlStr = s => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+function sqlShift(anchor, unit, n) {
+  const a = ANCHOR_SQL[anchor];
+  if (n === 0) return a;
+  return unit === 'days' ? `date_add(${a}, ${n})` : `add_months(${a}, ${unit === 'years' ? n * 12 : n})`;
+}
+function sqlLit(f, x) { return f.type === 'DATE' ? `DATE${sqlStr(x)}` : f.type === 'NUMBER' ? String(x) : sqlStr(x); }
+function condSql(c) {
+  const f = FD(c.field);
+  if (!f || !valueComplete(c)) return '«incomplete»';
+  const col = f.name, v = c.value, op = c.operator;
+  switch (op) {
+    case 'IS_NULL': return `${col} IS NULL`;
+    case 'IS_NOT_NULL': return `${col} IS NOT NULL`;
+    case 'IN_CONTEST_PERIOD': return `${col} BETWEEN :contest_start_date AND :contest_end_date`;
+    case 'IN': return `${col} IN (${v.value.map(sqlStr).join(', ')})`;
+    case 'NOT_IN': return `${col} NOT IN (${v.value.map(sqlStr).join(', ')})`;
+    case 'BETWEEN': return `${col} BETWEEN ${sqlLit(f, v.value[0])} AND ${sqlLit(f, v.value[1])}`;
+    case 'WITHIN': return `${col} BETWEEN ${sqlShift(v.anchor, v.unit, -v.amount)} AND ${ANCHOR_SQL[v.anchor]}`;
+    case 'CONTAINS': return `contains(${col}, ${sqlStr(v.value)})`;
+    case 'STARTS_WITH': return `startswith(${col}, ${sqlStr(v.value)})`;
+    case 'ENDS_WITH': return `endswith(${col}, ${sqlStr(v.value)})`;
+  }
+  let rhs;
+  if (v.type === 'field') rhs = v.field;
+  else if (v.type === 'relative_date') rhs = sqlShift(v.anchor, v.unit, v.dir === 'before' ? -v.amount : v.amount);
+  else rhs = sqlLit(f, v.value);
+  return `${col} ${SQL_OP[op]} ${rhs}`;
+}
+function groupSql(g, L) {
+  if (!g.children.length) return '«empty group»';
+  const neg = g.mode === 'NONE', inner = neg ? L + 1 : L;
+  const joiner = g.mode === 'ALL' ? 'AND' : 'OR';
+  const items = g.children.map(c => c.type === 'group'
+    ? (c.mode === 'NONE' ? groupSql(c, inner) : `(\n${P(inner + 1)}${groupSql(c, inner + 1)}\n${P(inner)})`)
+    : condSql(c));
+  const body = items.join(`\n${P(inner)}${joiner} `);
+  return neg ? `NOT (\n${P(inner)}${body}\n${P(L)})` : body;
+}
+function exprSql(e, L, parentOp) {
+  if (!e || e.type === 'empty') return '«empty»';
+  if (e.type === 'field') return FD(e.field) ? e.field : '«not available»';
+  if (e.type === 'literal') {
+    if (isNil(e.value)) return '«empty»';
+    return e.kind === 'NUMBER' ? String(e.value) : e.kind === 'DATE' ? `DATE${sqlStr(e.value)}` : sqlStr(e.value);
+  }
+  if (e.type === 'param') return ANCHOR_SQL[e.anchor];
+  if (e.type === 'call') {
+    const s = FUNCS[e.fn];
+    const out = fillTpl(s.sql, e.args.map(a => exprSql(a, L, !!s.op)), e.dp);
+    return s.op && parentOp ? `(${out})` : out;
+  }
+  if (e.type === 'case') {
+    const whens = e.whens.map(w => `${P(L + 1)}WHEN ${groupSql(w.when, L + 2)}\n${P(L + 2)}THEN ${exprSql(w.then, L + 2, false)}`).join('\n');
+    return `CASE\n${whens}\n${P(L + 1)}ELSE ${exprSql(e.else, L + 1, false)}\n${P(L)}END`;
+  }
+  return '';
+}
+function buildSql() {
+  const head = `-- ${ruleCode(cur)} · ${cur.name || 'Untitled rule'}\n`;
+  if (cur.kind === 'FLAG')
+    return `${head}SELECT\n  AGENT_CODE,\n  CASE\n    WHEN ${groupSql(cur.condition, 3)}\n      THEN 'Y'\n    ELSE 'N'\n  END AS ${cur.output}\nFROM contest_agent_table;`;
+  if (cur.kind === 'AGGREGATE') {
+    const a = AGGS[cur.agg.fn], e = cur.agg.expr;
+    const val = e.type === 'case' ? `${a.sql}(\n${P(2)}${exprSql(e, 2, false)}\n${P(1)})` : `${a.sql}(${exprSql(e, 1, false)})`;
+    return `${head}SELECT\n  AGENT_CODE,\n  ${val} AS ${cur.output}\nFROM ${SOURCES[cur.source].table}${cur.agg.filter ? `\nWHERE ${groupSql(cur.agg.filter, 1)}` : ''}\nGROUP BY AGENT_CODE;`;
+  }
+  return `${head}SELECT\n  AGENT_CODE,\n  ${exprSql(cur.expr, 1, false)} AS ${cur.output}\nFROM contest_agent_table;`;
+}
+
+/* ---------- PySpark ---------- */
+const pyStr = s => JSON.stringify(String(s));
+const pyCol = name => `F.col(${pyStr(name)})`;
+function pyShift(anchor, unit, n) {
+  const a = ANCHOR_PY[anchor];
+  if (n === 0) return a;
+  return unit === 'days' ? `F.date_add(${a}, ${n})` : `F.add_months(${a}, ${unit === 'years' ? n * 12 : n})`;
+}
+function pyLit(f, x) { return f.type === 'DATE' ? `F.to_date(F.lit(${pyStr(x)}))` : f.type === 'NUMBER' ? String(x) : pyStr(x); }
+function condPy(c) {
+  const f = FD(c.field);
+  if (!f || !valueComplete(c)) return '«incomplete»';
+  const col = pyCol(f.name), v = c.value, op = c.operator;
+  const list = () => `[${v.value.map(pyStr).join(', ')}]`;
+  switch (op) {
+    case 'IS_NULL': return `${col}.isNull()`;
+    case 'IS_NOT_NULL': return `${col}.isNotNull()`;
+    case 'IN_CONTEST_PERIOD': return `${col}.between(start, end)`;
+    case 'IN': return `${col}.isin(${list()})`;
+    case 'NOT_IN': return `~${col}.isin(${list()})`;
+    case 'BETWEEN': return `${col}.between(${pyLit(f, v.value[0])}, ${pyLit(f, v.value[1])})`;
+    case 'WITHIN': return `${col}.between(${pyShift(v.anchor, v.unit, -v.amount)}, ${ANCHOR_PY[v.anchor]})`;
+    case 'CONTAINS': return `${col}.contains(${pyStr(v.value)})`;
+    case 'STARTS_WITH': return `${col}.startswith(${pyStr(v.value)})`;
+    case 'ENDS_WITH': return `${col}.endswith(${pyStr(v.value)})`;
+  }
+  let rhs;
+  if (v.type === 'field') rhs = pyCol(v.field);
+  else if (v.type === 'relative_date') rhs = pyShift(v.anchor, v.unit, v.dir === 'before' ? -v.amount : v.amount);
+  else rhs = pyLit(f, v.value);
+  return `(${col} ${PY_OP[op]} ${rhs})`;
+}
+function groupPy(g, L) {
+  if (!g.children.length) return '«empty group»';
+  const neg = g.mode === 'NONE', inner = neg ? L + 1 : L;
+  const joiner = g.mode === 'ALL' ? '&' : '|';
+  const items = g.children.map(c => {
+    if (c.type === 'group') return c.mode === 'NONE' ? groupPy(c, inner) : `(\n${P4(inner + 1)}${groupPy(c, inner + 1)}\n${P4(inner)})`;
+    const s = condPy(c);
+    return g.children.length > 1 && !s.startsWith('(') ? `(${s})` : s;
+  });
+  const body = items.join(`\n${P4(inner)}${joiner} `);
+  return neg ? `~(\n${P4(inner)}${body}\n${P4(L)})` : body;
+}
+function exprPy(e, L, parentOp) {
+  if (!e || e.type === 'empty') return '«empty»';
+  if (e.type === 'field') return FD(e.field) ? pyCol(e.field) : '«not available»';
+  if (e.type === 'literal') {
+    if (isNil(e.value)) return '«empty»';
+    return e.kind === 'DATE' ? `F.to_date(F.lit(${pyStr(e.value)}))` : `F.lit(${e.kind === 'NUMBER' ? e.value : pyStr(e.value)})`;
+  }
+  if (e.type === 'param') return ANCHOR_PY[e.anchor];
+  if (e.type === 'call') {
+    const s = FUNCS[e.fn];
+    const out = fillTpl(s.py, e.args.map(a => exprPy(a, L, !!s.op)), e.dp);
+    return s.op && parentOp ? `(${out})` : out;
+  }
+  if (e.type === 'case') {
+    const whens = e.whens.map((w, i) => `${i ? `\n${P4(L)}.when` : 'F.when'}(\n${P4(L + 1)}${groupPy(w.when, L + 1)},\n${P4(L + 1)}${exprPy(w.then, L + 1, false)},\n${P4(L)})`).join('');
+    return `${whens}\n${P4(L)}.otherwise(${exprPy(e.else, L + 1, false)})`;
+  }
+  return '';
+}
+function rulePy() {
+  const tag = `# ${ruleCode(cur)} ${cur.name}`;
+  if (cur.kind === 'FLAG')
+    return `${tag}\ndf = df.withColumn(\n    "${cur.output}",\n    F.when(\n        ${groupPy(cur.condition, 2)},\n        F.lit("Y"),\n    ).otherwise(F.lit("N")),\n)`;
+  if (cur.kind === 'AGGREGATE') {
+    const a = AGGS[cur.agg.fn], v = cur.output.toLowerCase();
+    const filter = cur.agg.filter ? `\n    .where(\n        ${groupPy(cur.agg.filter, 2)}\n    )` : '';
+    return `${tag}\n${v} = (\n    spark.table("${SOURCES[cur.source].table}")${filter}\n    .groupBy("AGENT_CODE")\n    .agg(\n        ${a.py}(\n            ${exprPy(cur.agg.expr, 3, false)}\n        ).alias("${cur.output}")\n    )\n)\ndf = df.join(${v}, "AGENT_CODE", "left")`;
+  }
+  return `${tag}\ndf = df.withColumn(\n    "${cur.output}",\n    ${exprPy(cur.expr, 1, false)},\n)`;
+}
+function pyHeader() {
+  return `from pyspark.sql import functions as F
+
+params = {"contest_start_date": "${state.start}", "contest_end_date": "${state.end}"}
+start = F.to_date(F.lit(params["contest_start_date"]))
+end = F.to_date(F.lit(params["contest_end_date"]))
+
+# One row per agent: agent facts plus metric-store values. Each rule adds one column.
+df = (
+    spark.table("${SOURCES.AGENT_FACT.table}")
+    .join(spark.table("${SOURCES.METRIC_STORE.table}"), "AGENT_CODE", "left")
+)
+`;
+}
+function stageGroups() {
+  const groups = {};
+  state.rules.forEach(r => { const s = stageMap[r.id]; (groups[s] = groups[s] || []).push(r); });
+  return Object.keys(groups).map(Number).sort((a, b) => a - b).map(s => ({ stage: s, rules: groups[s].sort((a, b) => a.no - b.no) }));
+}
+function pipelinePy() {
+  const prev = cur;
+  const parts = stageGroups().filter(g => g.stage !== Infinity).map(g =>
+    `\n# ---- Stage ${g.stage} ----\n\n` + g.rules.map(r => { setCur(r); return rulePy(); }).join('\n\n'));
+  setCur(prev);
+  const outs = state.rules.filter(r => stageMap[r.id] !== Infinity).map(r => `    "${r.output}",`).join('\n');
+  return `${pyHeader()}${parts.join('\n')}\n\nresult = df.select(\n    "AGENT_CODE",\n${outs}\n)`;
+}
+
+/* ---------- Highlighting ---------- */
+function hl(code, lang) {
+  const e = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  if (lang === 'json') return e.replace(/("(?:[^"\\]|\\.)*")(\s*:)?|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b/g,
+    (m, s, colon, num, kw) => s ? `<span class="${colon ? 't-key' : 't-str'}">${s}</span>${colon || ''}` : num ? `<span class="t-num">${num}</span>` : `<span class="t-kw">${kw}</span>`);
+  if (lang === 'sql') return e.replace(/('(?:[^'\\]|\\.)*')|(--.*$)|(:\w+)|\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|BETWEEN|IS|NULL|CASE|WHEN|THEN|ELSE|END|AS|DATE|GROUP|BY|SUM|COUNT|AVG|MIN|MAX)\b|\b(\d+(?:\.\d+)?)\b/gm,
+    (m, s, cm, param, kw, num) => s ? `<span class="t-str">${s}</span>` : cm ? `<span class="t-cm">${cm}</span>` : param ? `<span class="t-key">${param}</span>` : kw ? `<span class="t-kw">${kw}</span>` : `<span class="t-num">${num}</span>`);
+  return e.replace(/("(?:[^"\\]|\\.)*")|(#.*$)|\b(from|import|as)\b|\b(F\.\w+)|\b(\d+(?:\.\d+)?)\b/gm,
+    (m, s, cm, kw, fn, num) => s ? `<span class="t-str">${s}</span>` : cm ? `<span class="t-cm">${cm}</span>` : kw ? `<span class="t-kw">${kw}</span>` : fn ? `<span class="t-fn">${fn}</span>` : `<span class="t-num">${num}</span>`);
+}
+
+/* ---------- Output panel ---------- */
+let currentCode = '';
+const CAPTIONS = {
+  json: 'The source of truth for this rule, saved to <b>rule_definition</b>. The <b>definition</b> column is VARIANT, so the data team can query it directly.',
+  sql: 'Generated for reading and audit, saved to <b>compiled_sql</b>. <b>contest_agent_table</b> is the one-row-per-agent table the pipeline builds up stage by stage.',
+  py: 'What the shared compiler builds from the JSON for this rule. <b>df</b> is the agent table; the Pipeline tab shows the whole job.',
+};
+function codePane(lang, code, caption, banner = '') {
+  currentCode = code;
+  return `${banner}<div class="pane-cap"><span>${caption}</span><button class="copy" id="copy">Copy</button></div><pre class="code" id="code">${hl(code, lang)}</pre>`;
+}
+function renderPane(issues) {
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === state.tab)));
+  const pane = $('#pane');
+  const n = issues.filter(i => i.builder).length;
+  const banner = n ? `<p class="banner">${n} item${n === 1 ? '' : 's'} still to finish in this rule. Gaps show as «incomplete».</p>` : '';
+  if (state.tab === 'summary') { pane.innerHTML = summaryHTML(); return; }
+  if (state.tab === 'json') { pane.innerHTML = codePane('json', JSON.stringify(storedRow(), null, 2), CAPTIONS.json); return; }
+  if (state.tab === 'sql') { pane.innerHTML = codePane('sql', buildSql(), CAPTIONS.sql, banner); return; }
+  if (state.tab === 'py') { pane.innerHTML = codePane('py', rulePy(), CAPTIONS.py, banner); return; }
+  if (state.tab === 'pipeline') {
+    const list = stageGroups().map(g => `<li><b>${g.stage === Infinity ? 'Circular' : `Stage ${g.stage}`}</b><span>${g.rules.map(r => `<code>${esc(r.output)}</code>`).join('')}</span></li>`).join('');
+    pane.innerHTML = `<ol class="stage-list">${list}</ol>` + codePane('py', pipelinePy(),
+      'The whole rule set as one PySpark job. Rules run in stage order, so every output exists before another rule uses it. Aggregates read fact tables and join back on AGENT_CODE.');
+    return;
+  }
+  if (state.tab === 'catalog') {
+    const srcs = Object.entries(SOURCES).map(([k, s]) => `<h4 class="cat-h">${esc(k)} <span class="sub">${esc(s.table)} · ${esc(s.grain.toLowerCase())}</span></h4>
+      <div class="tbl"><table><thead><tr><th>Column</th><th>Type</th><th>Values or notes</th></tr></thead><tbody>
+      ${s.fields.map(f => `<tr><td>${esc(f.label)}<br><code class="sub">${f.name}</code></td><td>${f.type === 'ENUM' ? 'List' : TYPE_LABEL[mapT(f.type)]}</td><td>${f.values ? esc(f.values.map(v => v[0]).join(', ')) : ''}${f.values && f.desc ? '<br>' : ''}${f.desc ? `<span class="muted">${esc(f.desc)}</span>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>`).join('');
+    const outs = state.rules.map(r => { const t = outputType(r); return `<tr><td><code>${esc(r.output)}</code></td><td>${t ? TYPE_LABEL[t] : '—'}</td><td>${ruleCode(r)} ${esc(r.name)}<br><span class="sub">Stage ${stageMap[r.id] === Infinity ? '—' : stageMap[r.id]}</span></td></tr>`; }).join('');
+    pane.innerHTML = `<div class="pane-cap"><span>Every dropdown comes from these tables. Rule outputs are added automatically, so later rules can use them.</span></div>${srcs}
+      <h4 class="cat-h">Rule outputs</h4><div class="tbl"><table><thead><tr><th>Output</th><th>Type</th><th>Made by</th></tr></thead><tbody>${outs}</tbody></table></div>`;
+    return;
+  }
+  pane.innerHTML = `<div class="pane-cap"><span>Every function in the picker is a row here, with its Spark SQL and PySpark mapping. Adding one means adding a row, a compiler entry and a test case.</span></div>
+    <div class="tbl"><table><thead><tr><th>Function</th><th>Inputs → output</th><th>Spark SQL</th></tr></thead><tbody>
+    ${Object.entries(FUNCS).map(([k, s]) => `<tr>
+      <td>${esc(s.infix ? `${s.label} ${s.name}` : s.label)}<br><code class="sub">${k}</code></td>
+      <td>${s.args.map(t => t === 'T' ? 'any' : TYPE_LABEL[t]).join(', ')}${s.scale ? ', decimal places' : ''} → ${s.returns === 'T' ? 'same as input' : TYPE_LABEL[s.returns]}${s.note ? `<br><span class="muted">${esc(s.note)}</span>` : ''}</td>
+      <td><code>${esc(fillTpl(s.sql, ['a', 'b'], 'n'))}</code></td></tr>`).join('')}
+    ${Object.entries(AGGS).map(([k, s]) => `<tr><td>${esc(s.label)}<br><code class="sub">${k}</code></td><td>Rows of a fact table → one value per agent<br><span class="muted">Aggregated metric rules only</span></td><td><code>${s.sql}(a)</code></td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+function markIssues(issues) {
+  document.querySelectorAll('.incomplete').forEach(el => el.classList.remove('incomplete'));
+  issues.forEach(i => {
+    if (!i.id) return;
+    const el = document.querySelector(`.cond[data-node="${i.id}"]`);
+    if (el) el.classList.add('incomplete');
+  });
+}
+function renderStatus(all) {
+  const s = $('#status'), btn = $('#save');
+  const bad = state.rules.filter(r => all[r.id].length);
+  btn.disabled = bad.length > 0;
+  if (!bad.length) { s.className = 'status ready'; s.textContent = `All ${state.rules.length} rules are complete`; return; }
+  s.className = 'status';
+  const mine = all[cur.id];
+  s.textContent = `${bad.length} rule${bad.length === 1 ? ' needs' : 's need'} attention: ${bad.slice(0, 3).map(r => `${ruleCode(r)} ${r.output}`).join(', ')}${bad.length > 3 ? '…' : ''}${mine.length ? ` · This rule: ${mine[0].msg}` : ''}`;
+}
+
+function updateOutputs() {
+  setCur(byId(state.sel));
+  stageMap = computeStages();
+  const all = allIssues();
+  markIssues(all[cur.id]);
+  renderRuleList(all);
+  renderDeps();
+  renderPane(all[cur.id]);
+  renderStatus(all);
+  const fe = $('#formula');
+  if (fe) fe.textContent = exprText(exprRoots()[0]);
+}
+function renderAll() {
+  const focusId = pendingFocus || (document.activeElement && document.activeElement.id);
+  pendingFocus = null;
+  setCur(byId(state.sel));
+  stageMap = computeStages();
+  renderDetails();
+  renderBuilder();
+  updateOutputs();
+  if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+}
+
+/* ---------- Events ---------- */
+const builder = $('#builder');
+const num = s => s === '' ? null : Number(s);
+
+builder.addEventListener('input', e => {
+  const t = e.target, act = t.dataset.act;
+  if (!act || t.tagName === 'SELECT') return;
+  if (act === 'x-lit') { const x = findExpr(t.dataset.id); x.value = x.kind === 'NUMBER' ? num(t.value) : t.value; }
+  else {
+    const hit = find(t.dataset.id); if (!hit) return;
+    const c = hit.n, f = FD(c.field);
+    const parse = x => f && f.type === 'NUMBER' ? num(x) : x;
+    if (act === 'v') c.value.value = parse(t.value);
+    else if (act === 'v0') c.value.value[0] = parse(t.value);
+    else if (act === 'v1') c.value.value[1] = parse(t.value);
+    else if (act === 'rel-amount') c.value.amount = t.value === '' ? NaN : parseInt(t.value, 10);
+  }
+  updateOutputs();
+});
+
+builder.addEventListener('change', e => {
+  const t = e.target, act = t.dataset.act;
+  if (!act || t.tagName !== 'SELECT') return;
+  if (act === 'agg-fn') { cur.agg.fn = t.value; renderAll(); return; }
+  if (act.startsWith('x-')) {
+    const x = findExpr(t.dataset.id); if (!x) return;
+    if (act === 'x-pick') become(x, t.value);
+    else if (act === 'x-param') x.anchor = t.value;
+    else if (act === 'x-dp') x.dp = Number(t.value);
+    renderAll();
+    return;
+  }
+  const hit = find(t.dataset.id); if (!hit) return;
+  const n = hit.n;
+  if (act === 'mode') n.mode = t.value;
+  else if (act === 'field') {
+    const f = FD(t.value);
+    n.field = t.value; n.operator = OPS[f.type][0][0]; n.value = defaultValue(f, n.operator);
+  } else if (act === 'op') {
+    const f = FD(n.field), prev = n.operator;
+    n.operator = t.value;
+    if (shape(prev) !== shape(t.value)) n.value = defaultValue(f, t.value);
+  } else if (act === 'v') n.value.value = t.value;
+  else if (act === 'enum-add') { if (t.value) n.value.value.push(t.value); }
+  else if (act === 'vmode') {
+    const f = FD(n.field);
+    n.value = t.value === 'relative_date' ? { type: 'relative_date', amount: 1, unit: 'months', dir: 'before', anchor: 'contest.start_date' }
+      : t.value === 'field' ? { type: 'field', field: '' }
+      : lit(f.type === 'DATE' ? '' : null);
+  } else if (act === 'vfield') n.value.field = t.value;
+  else if (act === 'rel-unit') n.value.unit = t.value;
+  else if (act === 'rel-dir') n.value.dir = t.value;
+  else if (act === 'rel-anchor') n.value.anchor = t.value;
+  renderAll();
+});
+
+builder.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'x-clear') { const x = findExpr(b.dataset.id); if (x) become(x, 'empty'); }
+  else if (act === 'x-add-when') { const c = C(); findExpr(b.dataset.id).whens.push({ id: nid(), when: G('ALL', [c]), then: X() }); pendingFocus = `f-${c.id}`; }
+  else if (act === 'x-remove-when') findExpr(b.dataset.id).whens.splice(Number(b.dataset.idx), 1);
+  else if (act === 'filter-add') { const c = C(); cur.agg.filter = G('ALL', [c]); pendingFocus = `f-${c.id}`; }
+  else if (act === 'filter-remove') cur.agg.filter = null;
+  else {
+    const hit = find(b.dataset.id); if (!hit) return;
+    const n = hit.n;
+    if (act === 'add-cond') n.children.push(C());
+    else if (act === 'add-group') n.children.push(G('ANY', [C()]));
+    else if (act === 'remove' && hit.p) hit.p.children.splice(hit.p.children.indexOf(n), 1);
+    else if (act === 'enum-remove') n.value.value = n.value.value.filter(k => k !== b.dataset.val);
+  }
+  renderAll();
+});
+
+function renameRefs(oldN, newN) {
+  let count = 0;
+  state.rules.forEach(r => {
+    if (r === cur) return;
+    let hit = false;
+    roots(r).forEach(g => walk(g, n => {
+      if (n.type !== 'condition') return;
+      if (n.field === oldN) { n.field = newN; hit = true; }
+      if (n.value && n.value.type === 'field' && n.value.field === oldN) { n.value.field = newN; hit = true; }
+    }));
+    exprRoots(r).forEach(e => walkExpr(e, x => { if (x.type === 'field' && x.field === oldN) { x.field = newN; hit = true; } }));
+    if (hit) count++;
+  });
+  return count;
+}
+
+$('#rule-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-rule]'); if (!b) return;
+  state.sel = b.dataset.rule; renderAll();
+});
+$('#add-rule').addEventListener('click', () => {
+  const no = Math.max(0, ...state.rules.map(r => r.no)) + 1;
+  state.rules.push(R(no, `NEW_RULE_${no}`, `NEW_OUTPUT_${no}`, 'FLAG'));
+  state.sel = 'r' + no; pendingFocus = 'rule-name'; renderAll();
+});
+$('#delete-rule').addEventListener('click', () => {
+  const i = state.rules.indexOf(cur), gone = cur.output;
+  state.rules.splice(i, 1);
+  state.sel = state.rules[Math.max(0, i - 1)].id;
+  renderAll(); toast(`Deleted ${gone}`);
+});
+$('#rule-name').addEventListener('input', e => { cur.name = e.target.value; updateOutputs(); });
+$('#rule-desc').addEventListener('input', e => { cur.description = e.target.value; updateOutputs(); });
+$('#rule-output').addEventListener('change', e => {
+  const v = e.target.value.trim().toUpperCase().replace(/[\s-]+/g, '_'), old = cur.output;
+  if (v === old) { e.target.value = old; return; }
+  if (!/^[A-Z][A-Z0-9_]*$/.test(v)) { toast('Use capital letters, numbers and underscores, starting with a letter.'); e.target.value = old; return; }
+  if (state.rules.some(r => r !== cur && r.output === v) || Object.values(SOURCES).some(s => s.fields.some(f => f.name === v))) {
+    toast(`${v} is already in use.`); e.target.value = old; return;
+  }
+  const n = renameRefs(old, v);
+  cur.output = v;
+  renderAll();
+  toast(n ? `Renamed to ${v} and updated ${n} rule${n === 1 ? '' : 's'} that use it` : `Renamed to ${v}`);
+});
+$('#rule-kind').addEventListener('change', e => {
+  cur.kind = e.target.value;
+  cur.source = cur.kind === 'AGGREGATE' ? (FACTS.includes(cur.source) ? cur.source : 'PRODUCTION_FACT') : 'AGENT_FACT';
+  renderAll();
+});
+$('#rule-source').addEventListener('change', e => { cur.source = e.target.value; renderAll(); });
+$('#contest-name').addEventListener('input', e => { state.contestName = e.target.value; });
+$('#c-start').addEventListener('input', e => { state.start = e.target.value; updateOutputs(); });
+$('#c-end').addEventListener('input', e => { state.end = e.target.value; updateOutputs(); });
+$('#tabs').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (!t) return;
+  state.tab = t.dataset.tab; updateOutputs();
+});
+$('#pane').addEventListener('click', e => {
+  if (e.target.id !== 'copy') return;
+  const btn = e.target;
+  const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
+  const fallback = () => { const r = document.createRange(); r.selectNodeContents($('#code')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = 'Selected, press Ctrl+C'; };
+  try { navigator.clipboard.writeText(currentCode).then(done, fallback); } catch (err) { fallback(); }
+});
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3000);
+}
+$('#save').addEventListener('click', () => toast(`Saved ${state.rules.length} rules as a draft. Prototype only, nothing was sent.`));
+$('#discard').addEventListener('click', () => {
+  state.rules = sheetRules(); state.sel = 'r1';
+  renderAll(); toast('Changes discarded. Rules reloaded from the spreadsheet.');
+});
+
+$('#contest-name').value = state.contestName;
+$('#c-start').value = state.start;
+$('#c-end').value = state.end;
+renderAll();
+</script>
