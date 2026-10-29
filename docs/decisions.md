@@ -117,3 +117,23 @@ One `lov` table holds the list, code, label, order and active flag. Values are s
 ### D-027 · Agent Level "All" means every level, including future ones
 *29 Oct 2026 · user*
 It is stored as `ALL`. Picking a specific level clears it.
+
+### D-028 · Base metrics are parent + attribute list values
+*29 Oct 2026 · user*
+Base metrics are a list of values stored as a parent/child pair. The parent is a fact or metric table and the attribute is a field. The dropdown shows the label (FYP) and the contest saves `PARENT.ATTRIBUTE`, so more base metrics can be added later as rows. There are five today: FYP, FYC, TPC with repricing, TPC without repricing, Total Income. **The base metric and the derivation rule are independent:** they aren't linked or checked against each other.
+
+### D-029 · Derivation rules are template aggregates with a "Base metric" slot
+*29 Oct 2026 · user*
+A derivation rule is an aggregated metric rule whose value can use **Base metric** instead of a fixed column. Its conditions use the columns of a chosen reference fact table. The contest's metric card supplies the actual base metric, so one rule (for example Production Rule) works for any base metric. This extends the rule engine: a new `base_metric` expression node, and the compiled code gets the base metric's column as a parameter.
+
+### D-030 · A metric is calculated only for its selected segments
+*29 Oct 2026 · user*
+At least one segment is required. Agents outside the selected segments get no value for that derived metric.
+
+### D-031 · One derived metric name can come from several cards
+*29 Oct 2026 · user*
+This lets a derived metric be calculated differently per segment. It's only allowed when the cards' segments differ, and an agent in both segments takes the first card's value.
+
+### D-032 · Rules have a purpose
+*29 Oct 2026 · user*
+Each rule has a purpose: Eligibility, Derivation, Milestone or Reward. Each contest dropdown lists only rules of its purpose: Agent Rule shows Eligibility, Derivation Rule shows Derivation, and Milestone and Reward Rule show theirs. **+ Add Rule** presets the purpose, and the Rule Library can filter by it. Eligibility rules are still Yes / No only, so D-024 now applies within Eligibility rules.

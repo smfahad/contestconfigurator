@@ -2,7 +2,7 @@
 
 The user shared the PRUForce Contest Setup screens on 29 Oct 2026. This file is the spec we build from. It is filled in one screen at a time, after the questions for that screen are answered. Decisions are in `docs/decisions.md` (D-016 onwards).
 
-Status: **Overview** and **Agent Eligibility** are analysed. Metrics Derivation, Rewards Qualification and Milestones Display are next. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
+Status: **Overview**, **Agent Eligibility** and **Metrics Derivation** are analysed. Rewards Qualification is next, then Milestones Display. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
 
 ## Shell and navigation (D-021)
 
@@ -71,7 +71,20 @@ A contest has one or more **Eligible Segments**. Each one can be renamed (pencil
 
 ## Step 3: Metrics Derivation
 
-*To be analysed next.*
+A contest has one or more **Metric** cards ("Metric 1", "Metric 2"…). Each can be renamed, deleted or collapsed, and **+ New Metric** adds another.
+
+| Field | Type | Rules |
+|---|---|---|
+| Base Metrics * | Single select from the `BASE_METRIC` list | Each entry is a **parent + attribute** pair. The label is shown (FYP); the value saved is `PARENT.ATTRIBUTE` (for example `PRODUCTION_FACT.FYP`). The parent can be a fact table or a metric table (D-028). |
+| Derived Metrics * | Text | The derived metric's name, for example "Derived TPC (Without Repricing)". It works like a variable: Rewards Qualification picks derived metrics by this name. The app also generates a technical column name from it (`DERIVED_TPC_WITHOUT_REPRICING`) for the pipeline. |
+| Derivation Rule * | Rule picker with **+ Add Rule** | Lists rules whose purpose is **Derivation** (D-032). These are template rules with a "Base metric" slot (D-029). |
+| Agent Segment * | Multi-select of this contest's segments | The metric is calculated only for agents in at least one of the selected segments. Other agents get no value (D-030). |
+
+**How a metric is calculated (D-029):** the derivation rule is a reusable template: an aggregated metric rule whose value uses a **Base metric** placeholder instead of a fixed column. For example, Production Rule is SUM(if reversal then 0; if single premium then Base metric × 0.06; otherwise Base metric) over rows in the contest period. The contest supplies the actual base metric, so one Production Rule serves FYP, FYC, TPC and others.
+
+**Base metric and rule are independent (D-028):** the contest stores both, and the dropdowns don't filter or check each other. If a rule uses a column that the base metric's parent doesn't have, the data team deals with it. This is a known gap; we may add a compatibility check later.
+
+**Same name on several cards (D-031):** two cards can give the same derived metric name with different rules, for example a different rule for Rookie and Non-Rookie agents. This is only allowed when their segments don't overlap. If an agent is in segments on both cards, the first card's value is used. Rewards sees it as one derived metric.
 
 ## Step 4: Rewards Qualification
 
@@ -92,5 +105,6 @@ All dropdowns that aren't rules come from one `lov` table: list name, code, labe
 Known lists so far:
 
 - `AGENT_LEVEL`: UM1, UM2, AM, SAM, Agent, GM
+- `BASE_METRIC`: FYP, FYC, TPC (With Repricing), TPC (Without Repricing), Total Income. These are parent + attribute pairs, so the list needs a parent and an attribute alongside the label (D-028). The PTPC and Case Count entries in the mock-up aren't in the list for now.
 
 More lists will come from later screens, including base metrics, reward type, reward resolution, cap instance, recurrence and total rewards.

@@ -19,7 +19,15 @@ One entry per session, newest first.
   - Membership is level AND rule AND CSV.
   - Lists of values live in a table with an admin page.
 
-**Next:** analyse Metrics Derivation, then Rewards Qualification.
+**Metrics Derivation (same session):**
+- Derivation rules are template aggregates with a "Base metric" slot.
+- Base metrics are parent + attribute list values, kept independent of the rule.
+- A metric is calculated only for its selected segments.
+- The same derived name is allowed across cards whose segments don't overlap.
+- Rules get a purpose (Eligibility, Derivation, Milestone, Reward).
+- Recorded as D-028 to D-032.
+
+**Next:** analyse Rewards Qualification.
 
 ---
 

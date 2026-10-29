@@ -36,5 +36,5 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 
 ## Coming next
 
-- Continue the screen analysis: Metrics Derivation, then Rewards Qualification, then Milestones Display and Content (screenshots to come). Ask questions one at a time for each screen.
+- Continue the screen analysis: Rewards Qualification next, then Milestones Display and Content (screenshots to come). Ask questions one at a time for each screen.
 - When the user says proceed, build the wizard to `docs/screens.md`. Fields marked "+ Add Rule" in the screens use `RuleField` / the rule builder popup.
