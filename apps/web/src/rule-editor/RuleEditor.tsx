@@ -1,0 +1,330 @@
+import { useEffect, useState } from 'react';
+import {
+  AGGS, KINDS, Scope, TYPE_LABEL, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
+  C, G, type AggFn, type RuleDefinition, type RuleHeader, type RuleKind,
+} from '@cc/rule-engine';
+import { api, ApiError, type RuleDetail } from '../api.ts';
+import { CodePane, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
+import { BuilderProvider, ExprView, GroupView } from './Builder.tsx';
+import { Summary } from './Summary.tsx';
+
+export interface PublishedRef { rule_id: string; rule_version_id: string; version: number; output_column: string }
+interface Props {
+  ruleId: string | null;
+  mode: 'page' | 'modal';
+  /** Contest dates, when the editor is opened from a contest */
+  period?: { start: string | null; end: string | null };
+  /** Kind for a new rule */
+  initialKind?: RuleKind;
+  onCreated?: (id: string) => void;
+  onPublished?: (ref: PublishedRef) => void;
+  onClose?: () => void;
+  onDeleted?: () => void;
+}
+type Doc = { header: RuleHeader; def: RuleDefinition };
+type Tab = 'summary' | 'json' | 'sql' | 'py' | 'versions';
+
+function docFrom(d: RuleDetail): Doc {
+  const r = d.rule;
+  const def = r.draft || d.versions[0]?.definition || emptyDefinition(r.kind);
+  return { header: { rule_no: r.rule_no, name: r.name, output_column: r.output_column, description: r.description }, def: withAllParts(structuredClone(def)) };
+}
+
+export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPublished, onClose, onDeleted }: Props) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [id, setId] = useState(ruleId);
+  const ctx = useLoad(() => api.engineContext(), []);
+  const detail = useLoad(() => (id ? api.rule(id) : Promise.resolve(null)), [id]);
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [, setTick] = useState(0);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [serverError, setServerError] = useState<{ msg: string; issues: string[] } | null>(null);
+  const [tab, setTab] = useState<Tab>('summary');
+
+  useEffect(() => {
+    if (!id) { setDoc({ header: { name: '', output_column: '', description: '' }, def: emptyDefinition(initialKind || 'FLAG') }); return; }
+    if (detail.data) { setDoc(docFrom(detail.data)); setDirty(false); }
+  }, [detail.data, id, initialKind]);
+
+  const changed = () => { setTick(t => t + 1); setDirty(true); setServerError(null); };
+
+  const err = ctx.error || detail.error;
+  if (err || !ctx.data || !doc || (id && !detail.data)) return <Loading error={err} />;
+
+  const { header: h, def } = doc;
+  const rule = detail.data?.rule;
+  const published = !!rule?.latest_version;
+  const scopeCtx = { ...ctx.data, ruleId: id };
+  const scope = new Scope(def, scopeCtx);
+  const factTables = ctx.data.catalogue.tables.filter(t => t.role === 'FACT');
+  const taken = new Set([...ctx.data.rules.filter(r => r.rule_id !== id).map(r => r.output_column), ...ctx.data.catalogue.tables.flatMap(t => t.fields.map(f => f.name))]);
+  const compiled = compileRule(h, def, scopeCtx, { takenOutputs: taken });
+  const issues = compiled.issues;
+  const incomplete = new Set(issues.map(i => i.nodeId).filter(Boolean) as string[]);
+  const builderIssues = issues.filter(i => i.builder).length;
+  const canPublish = !issues.length && !rule?.archived_at && (dirty || !!rule?.draft || !published);
+
+  /* ---------- Actions ---------- */
+  const body = () => ({ name: h.name.trim(), output_column: h.output_column, description: h.description, definition: def });
+  const fail = (e: unknown) => {
+    const ae = e as ApiError;
+    setServerError({ msg: ae.message, issues: (ae.issues || []).map(i => i.msg) });
+    toast(ae.message);
+  };
+  async function save(quiet = false): Promise<string | null> {
+    setBusy(true);
+    try {
+      let rid = id;
+      if (!rid) {
+        const r = await api.createRule(body());
+        rid = r.id;
+        setId(rid);
+      } else {
+        await api.saveRule(rid, body());
+        detail.reload();
+      }
+      setDirty(false);
+      if (!quiet) toast('Draft saved. Publish it when it is ready for contests to use.');
+      return rid;
+    } catch (e) { fail(e); return null; } finally { setBusy(false); }
+  }
+  // A page editor moves to the rule's own URL once a new rule exists, after the action finishes
+  async function saveDraft() {
+    const wasNew = !id;
+    const rid = await save();
+    if (wasNew && rid) onCreated?.(rid);
+  }
+  async function publish() {
+    const wasNew = !id;
+    const rid = dirty || !id ? await save(true) : id;
+    if (!rid) return;
+    setBusy(true);
+    try {
+      const res = await api.publishRule(rid);
+      const fresh = await api.rule(rid);
+      const v = fresh.versions[0];
+      toast(res.unchanged ? `Nothing changed since v${res.version}, so no new version was made` : `Published ${ruleCode(fresh.rule.rule_no)} ${fresh.rule.output_column} v${res.version}`);
+      detail.setData(fresh);
+      ctx.reload();
+      onPublished?.({ rule_id: rid, rule_version_id: v.id, version: v.version, output_column: v.output_column });
+    } catch (e) { fail(e); } finally { setBusy(false); }
+    if (wasNew) onCreated?.(rid);
+  }
+  async function discard() {
+    if (!id) { onClose?.(); return; }
+    if (rule?.draft && published) {
+      if (!(await confirm({ title: 'Discard unpublished changes?', body: `The rule goes back to version ${rule.latest_version}.`, confirm: 'Discard changes', danger: true }))) return;
+      try { await api.discardDraft(id); toast(`Back to v${rule.latest_version}`); } catch (e) { return fail(e); }
+    }
+    setServerError(null);
+    detail.reload();
+  }
+  async function remove() {
+    if (!id || !rule) return;
+    if (!(await confirm({ title: `Delete ${rule.output_column}?`, body: 'The rule and all its versions are deleted. This cannot be undone.', confirm: 'Delete rule', danger: true }))) return;
+    try { await api.deleteRule(id); toast(`Deleted ${rule.output_column}`); onDeleted?.(); } catch (e) { fail(e); }
+  }
+  async function archive(archived: boolean) {
+    if (!id) return;
+    try { await api.archiveRule(id, archived); toast(archived ? 'Archived. Contests keep their version, but nothing new can pick it.' : 'Unarchived'); detail.reload(); ctx.reload(); } catch (e) { fail(e); }
+  }
+  async function close() {
+    if (dirty && !(await confirm({ title: 'Close without saving?', body: 'Your changes to this rule will be lost.', confirm: 'Close without saving', danger: true }))) return;
+    onClose?.();
+  }
+
+  /* ---------- Editing ---------- */
+  const setKind = (k: RuleKind) => {
+    def.kind = k;
+    if (k === 'AGGREGATE' && !factTables.some(t => t.code === def.source)) def.source = factTables[0]?.code || null;
+    changed();
+  };
+  const uses = dependsOn(def, scope).map(d => d.output_column);
+  const usedBy = detail.data?.used_by;
+
+  let builder;
+  if (def.kind === 'FLAG') {
+    builder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span><span className="yn">Y</span><span>when</span></div>
+      <GroupView g={def.condition!} depth={0} />
+      <div className="otherwise">Otherwise <span className="yn n">N</span></div>
+    </>;
+  } else if (def.kind === 'AGGREGATE') {
+    const a = def.aggregate!;
+    builder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span>
+        <select aria-label="Aggregation" value={a.fn} onChange={e => { a.fn = e.target.value as AggFn; changed(); }}>
+          {Object.entries(AGGS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+        </select>
+        <span className="muted">per agent, from {def.source || '…'}</span>
+      </div>
+      <div className="col-expr"><ExprView e={a.expr} expected={AGGS[a.fn].arg} label="value" /></div>
+      <p className="formula">{exprText(a.expr, scope)}</p>
+      <div className="filter-block">{a.filter
+        ? <><div className="filter-head"><span>Only count rows where</span><button className="btn-ghost" onClick={() => { a.filter = null; changed(); }}>Count all rows</button></div>
+          <GroupView g={a.filter} depth={0} /></>
+        : <div><button className="add-btn" onClick={() => { a.filter = G('ALL', [C()]); changed(); }}>+ Only count some rows (for example, within the contest period)</button></div>}
+      </div>
+    </>;
+  } else {
+    const t = inferType(def.expression, scope);
+    builder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span>
+        <span className="type-pill">{t ? TYPE_LABEL[t] : 'Type set by the formula'}</span></div>
+      <div className="col-expr"><ExprView e={def.expression!} expected="ANY" label="formula" /></div>
+      <p className="formula">{exprText(def.expression, scope)}</p>
+    </>;
+  }
+  const builderSub = {
+    FLAG: 'Sets the output to Y when the conditions are true, otherwise N. Other rules can then check it.',
+    AGGREGATE: 'Adds up (or counts) rows from a fact table for each agent. The value can be a field or a formula, including If / then.',
+    CALC: "A formula built from fields, other rules' outputs, maths, functions and If / then.",
+  }[def.kind];
+
+  /* ---------- Output tabs ---------- */
+  const banner = builderIssues ? <p className="banner">{builderIssues} item{builderIssues === 1 ? '' : 's'} still to finish in this rule. Gaps show as «incomplete».</p> : null;
+  const stored = {
+    rule_id: ruleCode(h.rule_no), version: (rule?.latest_version || 0) + 1, status: 'DRAFT',
+    name: h.name, output_column: h.output_column, kind: def.kind, description: h.description,
+    output_type: compiled.output_type, column_type: sqlType(compiled.output_type), output_values: compiled.output_values,
+    depends_on: compiled.depends_on, readable_text: compiled.readable_text, definition_hash: compiled.definition_hash, definition: compiled.definition,
+  };
+  let pane;
+  if (tab === 'summary') pane = <Summary header={h} def={def} scope={scope} />;
+  else if (tab === 'json') pane = <CodePane lang="json" code={JSON.stringify(stored, null, 2)}
+    caption={<>What publishing saves to <b>rule_version</b>. <b>definition</b> is the source of truth; the SQL, PySpark and text are generated from it.</>} />;
+  else if (tab === 'sql') pane = <CodePane lang="sql" code={compiled.compiled_sql} banner={banner}
+    caption={<>Saved as <b>compiled_sql</b> for reading and audit. <b>contest_agent_table</b> is the one-row-per-agent table the pipeline builds up stage by stage.</>} />;
+  else if (tab === 'py') pane = <CodePane lang="py" code={compiled.compiled_pyspark} banner={banner}
+    caption={<>Saved as <b>compiled_pyspark</b>. A contest's pipeline joins these in stage order.</>} />;
+  else pane = <Versions detail={detail.data} />;
+
+  const status = issues.length
+    ? `${issues.length} thing${issues.length === 1 ? '' : 's'} to fix before publishing: ${issues[0].msg}`
+    : rule?.archived_at ? 'Archived rules cannot be published'
+    : dirty ? 'Unsaved changes' : rule?.draft ? 'Draft saved, not yet published' : published ? `Up to date with v${rule!.latest_version}` : 'Ready to publish';
+
+  const actions = <>
+    <p className={`status${!issues.length && !dirty ? ' ready' : ''}`} aria-live="polite">{status}</p>
+    {mode === 'modal' && <button className="btn" onClick={close} disabled={busy}>Cancel</button>}
+    {mode === 'page' && (dirty || (rule?.draft && published)) && <button className="btn" onClick={discard} disabled={busy}>Discard changes</button>}
+    <button className="btn" onClick={saveDraft} disabled={busy || !dirty}>Save draft</button>
+    <button className="btn primary" onClick={publish} disabled={busy || !canPublish}
+      title={issues.length ? 'Finish the rule first' : ''}>{mode === 'modal' && onPublished ? 'Publish and use' : 'Publish'}</button>
+    {mode === 'modal' && onPublished && published && !dirty && !rule?.draft && (
+      <button className="btn primary" onClick={() => {
+        const v = detail.data!.versions[0];
+        onPublished({ rule_id: id!, rule_version_id: v.id, version: v.version, output_column: v.output_column });
+      }}>Use v{rule!.latest_version}</button>
+    )}
+  </>;
+
+  return (
+    <BuilderProvider value={{ scope, changed, incomplete, period }}>
+      <div className="editor-grid">
+        <section className="card" aria-label="Rule">
+          <div className="editor-head">
+            <div>
+              <span className="eyebrow">{ruleCode(h.rule_no)} · {KINDS[def.kind].short}</span>
+              <h2 id="rule-title">{h.output_column || 'New rule'}</h2>
+              <div className="editor-meta">
+                {id && rule ? <StatusBadge latest={rule.latest_version} hasDraft={!!rule.draft || dirty} archived={!!rule.archived_at} /> : <span className="badge warn">Not saved yet</span>}
+                {rule?.draft_updated_at && rule.draft && <span className="sub">Draft saved {fmtWhen(rule.draft_updated_at)}</span>}
+              </div>
+            </div>
+            {mode === 'page' && id && rule && (
+              <div className="row">
+                {published && <button className="btn-ghost" onClick={() => archive(!rule.archived_at)}>{rule.archived_at ? 'Unarchive' : 'Archive'}</button>}
+                <button className="btn-ghost" onClick={remove}>Delete rule</button>
+              </div>
+            )}
+          </div>
+
+          {serverError && <div className="error-box" role="alert">{serverError.msg}
+            {serverError.issues.length > 0 && <ul>{serverError.issues.map((m, i) => <li key={i}>{m}</li>)}</ul>}</div>}
+
+          <div className="details" style={{ marginTop: serverError ? 12 : 0 }}>
+            <div className="fl">
+              <label htmlFor="rule-name">Rule name <span className="req">*</span></label>
+              <input id="rule-name" type="text" className="mono" spellCheck={false} value={h.name} placeholder="For example ROOKIE_AGENT_RULE"
+                onChange={e => { h.name = e.target.value; changed(); }} />
+            </div>
+            <div className="fl">
+              <label htmlFor="rule-output">Output column <span className="req">*</span></label>
+              <input id="rule-output" type="text" className="mono" spellCheck={false} value={h.output_column} readOnly={published}
+                placeholder="For example ROOKIE_AGENT"
+                onChange={e => { h.output_column = e.target.value.toUpperCase().replace(/[\s-]+/g, '_'); changed(); }} />
+              <span className="help">{published ? 'Fixed once published, because contests and other rules use this name.' : 'Other rules and contests refer to this name. It is fixed once published.'}</span>
+            </div>
+            <div className="fl">
+              <label htmlFor="rule-kind">Rule type</label>
+              <select id="rule-kind" value={def.kind} onChange={e => setKind(e.target.value as RuleKind)}>
+                {Object.entries(KINDS).map(([k, s]) => <option key={k} value={k}>{s.long}</option>)}
+              </select>
+            </div>
+            <div className="fl">
+              <label htmlFor="rule-source">Reads from</label>
+              {def.kind === 'AGGREGATE'
+                ? <select id="rule-source" value={def.source || ''} onChange={e => { def.source = e.target.value; changed(); }}>
+                  {!def.source && <option value="" disabled>Choose a fact table</option>}
+                  {factTables.map(t => <option key={t.code} value={t.code}>{t.code} ({(t.grain || 'fact table').toLowerCase()})</option>)}
+                </select>
+                : <select id="rule-source" disabled><option>Agent table: agent-level columns and other rules</option></select>}
+            </div>
+            <div className="fl span-2">
+              <label htmlFor="rule-desc">Description</label>
+              <textarea id="rule-desc" rows={2} maxLength={500} value={h.description} onChange={e => { h.description = e.target.value; changed(); }} />
+            </div>
+          </div>
+
+          <p className="deps">
+            Uses {uses.length ? uses.map((u, i) => <span key={u}>{i > 0 && ', '}<code>{u}</code></span>) : def.kind === 'AGGREGATE' ? <><code>{def.source}</code> rows</> : 'source columns only'}
+            {' · '}Used by {usedBy && (usedBy.rules.length || usedBy.contests.length)
+              ? <>{usedBy.rules.map((r, i) => <span key={r.id}>{i > 0 && ', '}<code>{r.output_column}</code></span>)}
+                {usedBy.rules.length > 0 && usedBy.contests.length > 0 && ' and '}
+                {usedBy.contests.length > 0 && `${usedBy.contests.length} contest${usedBy.contests.length === 1 ? '' : 's'}`}</>
+              : 'nothing yet'}
+          </p>
+
+          <div className="builder-head">
+            <h3>Builder</h3>
+            <p className="muted">{builderSub}</p>
+          </div>
+          <div>{builder}</div>
+        </section>
+
+        <div className="side">
+          <section className="card" aria-label="Rule output">
+            <div className="tabs" role="tablist">
+              {([['summary', 'Plain English'], ['json', 'Stored JSON'], ['sql', 'Spark SQL'], ['py', 'PySpark'], ['versions', `Versions${rule?.latest_version ? ` (${rule.latest_version})` : ''}`]] as [Tab, string][])
+                .map(([k, l]) => <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
+            </div>
+            <div role="tabpanel">{pane}</div>
+          </section>
+        </div>
+      </div>
+      {mode === 'page'
+        ? <footer className="actions">{actions}</footer>
+        : <div className="modal-foot editor-foot">{actions}</div>}
+    </BuilderProvider>
+  );
+}
+
+function Versions({ detail }: { detail: RuleDetail | null | undefined }) {
+  if (!detail || !detail.versions.length) return <p className="muted">Not published yet. Publishing makes version 1, which contests can then use.</p>;
+  return (
+    <div className="versions">
+      <p className="pane-cap"><span>Published versions never change. Contests keep the version they picked until someone moves them to a newer one.</span></p>
+      {detail.used_by.contests.length > 0 && <p className="help">Used by: {detail.used_by.contests.map(c => `${c.name} (v${c.version})`).join(', ')}</p>}
+      {detail.versions.map(v => (
+        <div className="version" key={v.id}>
+          <div className="version-head"><b>v{v.version}</b><span className="sub">{fmtWhen(v.published_at)}</span>{v.note && <span className="sub">· {v.note}</span>}</div>
+          <p>{v.readable_text}</p>
+          <details><summary>Spark SQL</summary><pre className="code">{v.compiled_sql}</pre></details>
+        </div>
+      ))}
+    </div>
+  );
+}

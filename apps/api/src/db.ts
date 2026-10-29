@@ -8,6 +8,9 @@ try { process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url
 pg.types.setTypeParser(1082, v => v);
 
 export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+// An idle connection dropping (for example the database container restarting) must not crash the API;
+// the pool opens a fresh connection on the next query.
+pool.on('error', err => console.error(`Database connection lost: ${err.message}`));
 export type Db = pg.Pool | pg.PoolClient;
 
 export async function q<T = any>(db: Db, sql: string, params: unknown[] = []): Promise<T[]> {

@@ -39,7 +39,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
   app.get('/api/rules', async () => {
     const rows = await q(pool, `SELECT r.id, r.rule_no, r.name, r.output_column, r.kind, r.description, r.latest_version,
         r.draft IS NOT NULL AS has_draft, r.archived_at, r.updated_at,
-        v.output_type, v.readable_text, v.published_at, coalesce(v.depends_on, '[]') AS depends_on,
+        v.id AS latest_version_id, v.output_type, v.readable_text, v.published_at, coalesce(v.depends_on, '[]') AS depends_on,
         (SELECT count(*)::int FROM contest_rule cr WHERE cr.rule_id = r.id) AS contest_count
       FROM rule r LEFT JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version
       ORDER BY r.rule_no`);

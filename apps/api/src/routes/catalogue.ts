@@ -12,7 +12,7 @@ const tableBody = z.object({
   grain: z.string().default(''),
   role: z.enum(['AGENT', 'FACT']),
   description: z.string().default(''),
-  sort_order: z.number().int().default(0),
+  sort_order: z.number().int().optional(),
 });
 const fieldBody = z.object({
   name: z.string().trim().regex(NAME, NAME_MSG),
@@ -20,7 +20,7 @@ const fieldBody = z.object({
   type: z.enum(['STRING', 'NUMBER', 'DATE', 'ENUM']),
   values: z.array(z.object({ value: z.string().min(1), label: z.string().min(1) })).default([]),
   description: z.string().default(''),
-  sort_order: z.number().int().default(0),
+  sort_order: z.number().int().optional(),
 }).refine(f => f.type !== 'ENUM' || f.values.length > 0, { message: 'A list column needs at least one value', path: ['values'] });
 
 // Published versions and drafts mention columns as "field": "NAME" and fact tables as "source": "CODE"
@@ -44,8 +44,10 @@ export default async function catalogueRoutes(app: FastifyInstance) {
 
   app.post('/api/catalogue/tables', async (req, reply) => {
     const b = tableBody.parse(req.body);
+    // New tables and columns go to the end of the list
     const row = await one(pool, `INSERT INTO catalogue_table (code, label, physical_name, grain, role, description, sort_order)
-      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [b.code, b.label, b.physical_name, b.grain, b.role, b.description, b.sort_order])
+      VALUES ($1, $2, $3, $4, $5, $6, (SELECT coalesce(max(sort_order), -1) + 1 FROM catalogue_table)) RETURNING id`,
+    [b.code, b.label, b.physical_name, b.grain, b.role, b.description])
       .catch(e => unique(e, `Table ${b.code}`));
     reply.code(201);
     return row;
@@ -60,8 +62,8 @@ export default async function catalogueRoutes(app: FastifyInstance) {
       if (used) throw new HttpError(409, `${used.name} reads ${cur.code}, so its code and role can't change`);
     }
     await one(pool, `UPDATE catalogue_table SET code = $2, label = $3, physical_name = $4, grain = $5, role = $6, description = $7,
-        sort_order = $8, updated_at = now() WHERE id = $1`,
-    [cur.id, b.code, b.label, b.physical_name, b.grain, b.role, b.description, b.sort_order]).catch(e => unique(e, `Table ${b.code}`));
+        sort_order = coalesce($8, sort_order), updated_at = now() WHERE id = $1`,
+    [cur.id, b.code, b.label, b.physical_name, b.grain, b.role, b.description, b.sort_order ?? null]).catch(e => unique(e, `Table ${b.code}`));
     return { ok: true };
   });
 
@@ -82,8 +84,8 @@ export default async function catalogueRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>('/api/catalogue/tables/:id/fields', async (req, reply) => {
     const b = fieldBody.parse(req.body);
     const row = await one(pool, `INSERT INTO catalogue_field (table_id, name, label, data_type, allowed_values, description, sort_order)
-      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [req.params.id, b.name, b.label, b.type, JSON.stringify(b.type === 'ENUM' ? b.values : []), b.description, b.sort_order])
+      VALUES ($1, $2, $3, $4, $5, $6, (SELECT coalesce(max(sort_order), -1) + 1 FROM catalogue_field WHERE table_id = $1)) RETURNING id`,
+    [req.params.id, b.name, b.label, b.type, JSON.stringify(b.type === 'ENUM' ? b.values : []), b.description])
       .catch(e => unique(e, `Column ${b.name}`));
     reply.code(201);
     return row;
@@ -98,8 +100,8 @@ export default async function catalogueRoutes(app: FastifyInstance) {
       if (used) throw new HttpError(409, `${used.name} uses ${cur.name}, so its name and type can't change`);
     }
     await one(pool, `UPDATE catalogue_field SET name = $2, label = $3, data_type = $4, allowed_values = $5, description = $6,
-        sort_order = $7, updated_at = now() WHERE id = $1`,
-    [cur.id, b.name, b.label, b.type, JSON.stringify(b.type === 'ENUM' ? b.values : []), b.description, b.sort_order])
+        sort_order = coalesce($7, sort_order), updated_at = now() WHERE id = $1`,
+    [cur.id, b.name, b.label, b.type, JSON.stringify(b.type === 'ENUM' ? b.values : []), b.description, b.sort_order ?? null])
       .catch(e => unique(e, `Column ${b.name}`));
     return { ok: true };
   });

@@ -1,0 +1,68 @@
+# Contest Configurator
+
+Users build contest configurations here. A Databricks data pipeline later reads them and produces each contest's results. The **rule builder** is one part of it: a form field that lets people build rules (flags, aggregates, formulas, If / then) without typing free-text SQL. Contest form dropdowns that need a rule point at the rule library and store a reference to a published rule version.
+
+Read these before starting work. They hold the context from earlier sessions:
+
+@docs/memory.md
+@docs/decisions.md
+@docs/open-questions.md
+
+The session history is in `docs/activity-log.md`. The architecture is in `docs/architecture.md`, and the rule JSON format for the data team is in `docs/rule-definition.md`.
+
+## Keeping the record up to date
+
+These files are the project's memory. Update them as part of the work, not afterwards:
+
+- **docs/activity-log.md**: add an entry for every session (date, what was asked, what changed, what's next). Newest first.
+- **docs/decisions.md**: add a numbered entry whenever a design or product decision is made or changed (who decided, why, what it affects). Don't rewrite old entries. Mark them superseded and link the new one.
+- **docs/memory.md**: keep it current. It covers what the product is, who is involved, how the user likes to work, and what's coming next. Edit it in place.
+- **docs/open-questions.md**: add questions as they come up, and move answered ones to the Answered section with the answer.
+
+## How the user likes to work
+
+- Ask clarifying questions **one at a time**, each with options and a recommendation, rather than a long list.
+- Use NZ English and NZ formats: dates like 29 Oct 2026, and NZD.
+- Commit and push as work lands (see Git below).
+- The user will share the contest configurator screens, data model and hierarchy over time. Build towards those, and don't invent contest form fields ahead of them.
+
+## Stack and layout
+
+npm workspaces monorepo, TypeScript throughout, Node 22.
+
+```
+packages/rule-engine/   Rule definition types, validation, Spark SQL and PySpark compilers, samples. No I/O.
+apps/api/               Fastify API + PostgreSQL (pg). SQL migrations in apps/api/migrations, run on start.
+apps/web/               React 18 + Vite + react-router. Proxies /api to the API.
+prototype/              The original single-file prototype (reference only).
+docs/                   Project memory, decisions, architecture, reference files.
+docker-compose.yml      PostgreSQL 16 with a named volume (contest-configurator-pgdata).
+```
+
+## Commands
+
+```bash
+npm install
+npm run db:up        # start PostgreSQL in Docker (port 5433)
+npm run db:reset     # wipe the database, migrate, and load the example data
+npm run dev          # API on :3001 and web on :5173
+npm test             # rule engine tests
+npm run typecheck
+```
+
+`.claude/launch.json` has an `app` config (`npm run dev`, port 5173) for the browser preview.
+
+## Conventions
+
+- **The rule engine is the only place rule logic lives.** The API compiles on publish and the web app previews with the same package. Don't duplicate compile or validation logic anywhere else.
+- **The rule definition JSON is the source of truth.** `compiled_sql`, `compiled_pyspark` and `readable_text` are generated from it and saved for people to read.
+- **Published rule versions never change.** Edits go to the rule's draft, and publishing makes the next version. A published rule's output column is fixed.
+- A rule can only read the outputs of **published** rules. Its `depends_on` pins the exact versions it reads.
+- To add a function to the formula picker, add a row to `FUNCS` in `packages/rule-engine/src/registry.ts` and a test.
+- Schema changes go in a new numbered file in `apps/api/migrations/`. Never edit an applied migration.
+- Match the existing style: small modules, few comments that explain *why*, and user-facing text in plain NZ English.
+
+## Git
+
+- Remote: `git@github.com:smfahad/contestconfigurator.git`, branch `main`. Push over SSH: the SSH key is the `smfahad` account. The `gh` CLI on this machine is signed in to a different, suspended account, so don't use `gh` for this repo.
+- End commit messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.

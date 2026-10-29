@@ -1,0 +1,39 @@
+# Project memory
+
+What we know so far, kept current. Last updated 29 Oct 2026.
+
+## The product
+
+- **Contest Configurator**: users create, edit and delete contests. Each contest's configuration is later read by a **Databricks data pipeline** that produces the contest's output, for example which agents qualify and at what milestone.
+- Contests are highly dynamic. The user will share the **data model, the hierarchy and how things depend on each other**, plus the **high-level screens**. These hadn't been shared as of 29 Oct 2026, so the contest form is still minimal: name, code, status, period, description and rules.
+- The **rule builder** is one piece. It is used as a **form field**: some dropdowns in the contest form will open or link to the rule builder, generate a rule and store a reference to it.
+- A **rule library** lets users create, edit and delete rules ahead of time. They can also do this from the contest screen in a popup.
+- The aim is a builder that is **easy to use but flexible**. Free text was rejected as too error-prone. Users pick fields, operators and functions (including CASE / If-then), and the result compiles to logic Databricks can run. Rules are stored so the data team can read and run them.
+
+## What exists (29 Oct 2026)
+
+- A working full-stack app: React + Fastify + PostgreSQL in Docker. It has contests (CRUD and rule picking), the rule library (drafts, publish, versions, archive, delete), the catalogue (tables, columns, pick-list values) and a contest pipeline view (stages and PySpark).
+- The example data comes from `docs/reference/Contest Column.xlsx`: 18 MDRT/COT/TOT rules, a five-table catalogue and an "MDRT 2026" contest. **These rules are only examples of what someone built in the form, not fixed business logic** (the user's words). Don't hard-code them anywhere except the seed.
+- `prototype/rule-builder.html` is the earlier clickable prototype, published as a private claude.ai artifact (https://claude.ai/artifact/S3ugLSK76FwKhG3fKkQ3Wm).
+
+## Rule model in one paragraph
+
+There are three rule types:
+
+- **Yes / No flag**: Y when the conditions are true, otherwise N.
+- **Aggregated metric**: SUM / COUNT / AVG / MIN / MAX per agent over a fact table, with an optional row filter.
+- **Calculated value**: a formula with maths, functions and If / then.
+
+Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operators offered depend on the field's type, and each formula slot only offers choices of the type it needs. "Is within the contest period" uses the contest's own dates (`:contest_start_date` / `:contest_end_date`), so one rule works for any contest. Rules can read other rules' outputs, and stages (run order) come from those dependencies.
+
+## How the user works
+
+- Wants questions asked **one at a time**.
+- NZ English and NZ formats.
+- Wants Claude to commit and push as work progresses, and to keep these docs current.
+- Works at Custom D. For Custom D or Caitlyn processes, search Notion first.
+
+## Coming next
+
+- The user will share the contest configurator **high-level screens**, then the **data model and hierarchy**.
+- After that: build the real contest form, decide which fields use `RuleField`, and decide how the pipeline reads configurations (see open questions).
