@@ -36,5 +36,5 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 
 ## Coming next
 
-- Overview, Agent Eligibility, Metrics Derivation and Rewards Qualification are analysed. Waiting on Milestones Display and Content screenshots, and the user's review of the draft reward option meanings. Ask questions one at a time for each screen.
+- All six wizard steps are analysed (29 Oct 2026). Waiting for the user to say proceed. The draft reward option meanings still need their review. Ask questions one at a time for each screen.
 - When the user says proceed, build the wizard to `docs/screens.md`. Fields marked "+ Add Rule" in the screens use `RuleField` / the rule builder popup.

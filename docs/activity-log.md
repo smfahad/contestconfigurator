@@ -37,7 +37,15 @@ One entry per session, newest first.
 - Reward options are stored as codes, with draft help text for review.
 - Recorded as D-033 to D-040.
 
-**Next:** Milestones Display and Content screenshots from the user; review of the draft reward option meanings.
+**Milestones Display and Content (same session):**
+- The preview is read-only, with a "Preview as" segment selector.
+- Route labels are generated.
+- Create checks every step and submits for approval.
+- Files are stored in Postgres.
+- Recorded as D-041 to D-044.
+- The analysis of all six steps is complete.
+
+**Next:** wait for the user to say proceed, then build to `docs/screens.md`. The draft reward option meanings still need the user's review.
 
 ---
 

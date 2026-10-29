@@ -4,7 +4,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 
 ## Open
 
-1. **Remaining screens.** Overview, Agent Eligibility, Metrics Derivation and Rewards Qualification are analysed (`docs/screens.md`). Still to come: Milestones Display and Content screenshots. Then: the data model and hierarchy.
+1. **Data model and hierarchy.** All six screens are analysed (`docs/screens.md`). The user may still share the data model and hierarchy, which could refine the analysis.
 2. **How does the pipeline read configurations?** It could read Postgres directly, read an exported JSON or Delta table per contest, or call an API. And does it run the stored `compiled_pyspark`, or compile `definition` itself with a Python port of the rule engine?
 3. **Users and permissions.** Contests have an approval step (D-018), but for now one user does everything. Later: real sign-in, maker and approver roles, and whether rule versions need approval too.
 4. **Changing approved contests.** Approved contests are locked (D-018). Can an approved or ongoing contest be reopened, and does that go back through approval?
@@ -19,6 +19,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 ## Answered
 
 - **Overview screen** (29 Oct 2026): Visible Until must be on or after the end date (D-016). The submission period is a separate window for rules (D-017). Status: approval, then dates, with one user doing everything for now (D-018). Saving: save any time, check on Next (D-019). Bulletin Number is unique and alphanumeric (D-020). Match the PRUForce look (D-021).
+- **Milestones Display and Content screens** (29 Oct 2026): the preview is read-only, viewed per segment (D-041). Route labels are generated (D-042). Create checks every step and submits for approval (D-043). Files are stored in Postgres for now (D-044).
 - **Rewards Qualification screen** (29 Oct 2026): the structure is milestones, then routes and rewards (D-033). Milestone rules are templates with Derived metric and Milestone value placeholders, and common qualifications are gates (D-034). Several metrics on a route are summed (D-035). Rewards belong to a milestone (D-036). The reward rule is an extra Yes / No condition (D-037). A contest can have several Reward Definition blocks (D-038). Route segments are multi-select (D-039). Reward options are stored as codes with draft help text (D-040).
 - **Metrics Derivation screen** (29 Oct 2026): the derivation rule is a reusable template with a Base metric slot (D-029). Base metrics are parent + attribute list values, independent of the rule (D-028). Segments limit which agents get the metric (D-030). The same derived name may be used on cards whose segments don't overlap (D-031). Rules have a purpose that filters each dropdown (D-032).
 - **Agent Eligibility screen** (29 Oct 2026): segments are named variables, and an agent can be in several (D-022). Membership: level AND rule AND CSV (D-022). As On Date is a snapshot date for checks (D-023). The agent rule picker lists all rules but only Y/N ones can be selected (D-024). The CSV has one ID column and is checked on upload (D-025). Lists of values go in a table with an admin page (D-026). "All" levels includes future levels (D-027).

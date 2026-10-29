@@ -2,7 +2,7 @@
 
 The user shared the PRUForce Contest Setup screens on 29 Oct 2026. This file is the spec we build from. It is filled in one screen at a time, after the questions for that screen are answered. Decisions are in `docs/decisions.md` (D-016 onwards).
 
-Status: **Overview**, **Agent Eligibility**, **Metrics Derivation** and **Rewards Qualification** are analysed. Milestones Display and Content are waiting for screenshots. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
+Status: **all six steps are analysed**, and the analysis is complete as of 29 Oct 2026. Development waits for the user to say proceed. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
 
 ## Shell and navigation (D-021)
 
@@ -170,13 +170,38 @@ All of these are stored as list codes. **The pipeline applies them; the app only
 | | Aggregate (applicable) | All applicable rewards are added together. |
 | | No Value Display | No total is shown. |
 
-## Step 5: Milestones Display
+## Step 5: Preview Milestones Display (D-041)
 
-*Screenshots to come.*
+This is a **read-only preview** of what an agent will see in PRUForce. It is built automatically from the earlier steps, with no inputs. To change what it shows, go back to the earlier steps. Values are placeholders; real values come from the pipeline later.
+
+At the top, a **"Preview as"** dropdown lists the contest's segments. The preview shows only what an agent in the chosen segment would see.
+
+| Section | Content |
+|---|---|
+| Current Achievement | Each derived metric for the segment (Contest Metrics), with the Value shown as "Placeholder Value". |
+| Qualification Requirements | First the common gates (Criteria Name), then every route, each with ✓ / ✗ indicators. |
+| Current Eligible Reward | "Not Qualified / " followed by the milestone names in priority order, for example "Not Qualified / MDRT / COT / TOT". |
+| Next Target Milestone | "Placeholder Value". |
+
+**Route labels are generated** (D-042): the milestone name, then the derived metric names without "Derived", then "Route". For example "MDRT FYP Route". Summed metrics give "MDRT FYP + FYC Route". If two routes of the same milestone use the same metrics but different segments, the segment is added in brackets.
 
 ## Step 6: Content
 
-*Screenshots to come.*
+| Field | Type | Rules |
+|---|---|---|
+| Upload Contest Logo | File, optional | JPG or PNG, up to 5 MB. |
+| Upload Brochure | File, optional | PDF, JPG or PNG, up to 10 MB. |
+| Note(s) | Text area, optional | Up to 200 characters, with a counter. |
+
+The footer's last button is **Create** instead of Next (D-043):
+
+1. It checks every step.
+2. If anything is missing, it jumps to the first step with errors.
+3. Otherwise the contest is submitted: Draft becomes Pending Approval, and the user returns to Contest Setup on the Pending Approval tab.
+
+**Files** (logo, brochure and participant CSVs) are stored in Postgres in a `contest_file` table (bytes, name, type, size). Access goes through a small storage interface, so moving to S3 or Azure Blob later is a single change (D-044).
+
+**Approving:** opening a contest from the Pending Approval tab shows the wizard read-only, with **Approve** and **Reject** (with a comment) in the footer. Any user can do this for now (D-018).
 
 ## Lists of values (D-026)
 

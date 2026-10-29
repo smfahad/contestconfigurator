@@ -169,3 +169,19 @@ A route applies only to agents in its selected segments. This lets one milestone
 ### D-040 · Reward options are stored as codes with help text; the pipeline applies them
 *29 Oct 2026 · user*
 Reward Resolution, Cap Instance, Recurrence and Total Rewards are list values. The app stores the codes, checks basics (cap value is a whole number of at least 1) and shows one-line help. Claude drafted the help text from the option names (`docs/screens.md`) for the user to review. The data team owns the exact behaviour.
+
+### D-041 · Preview Milestones Display is a read-only preview, viewed per segment
+*29 Oct 2026 · user*
+It's built automatically from the earlier steps and has no settings. A "Preview as" segment dropdown shows what an agent in that segment sees. Values are placeholders.
+
+### D-042 · Route labels are generated
+*29 Oct 2026 · user*
+The label is the milestone name, then the derived metric names without "Derived", then "Route" (for example "MDRT FYP Route"). The segment is added in brackets when needed to tell routes apart. Routes have no name field.
+
+### D-043 · Create checks every step and submits for approval
+*29 Oct 2026 · user*
+On the Content step, Create checks every step. If something is missing, it jumps to the first step with errors. Otherwise it moves the contest to Pending Approval.
+
+### D-044 · Uploaded files are stored in Postgres for now
+*29 Oct 2026 · user*
+The logo, brochure and participant CSVs go in a `contest_file` table. Access goes through a storage interface so object storage can replace it later.
