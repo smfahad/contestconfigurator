@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  AGGS, KINDS, Scope, TYPE_LABEL, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
-  C, G, type AggFn, type RuleDefinition, type RuleHeader, type RuleKind,
+  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
+  C, G, type AggFn, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind,
 } from '@cc/rule-engine';
 import { api, ApiError, type RuleDetail } from '../api.ts';
 import { CodePane, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
@@ -16,21 +16,23 @@ interface Props {
   period?: { start: string | null; end: string | null };
   /** Kind for a new rule */
   initialKind?: RuleKind;
+  /** Purpose for a new rule, when opened from a contest dropdown */
+  initialPurpose?: Purpose;
   onCreated?: (id: string) => void;
   onPublished?: (ref: PublishedRef) => void;
   onClose?: () => void;
   onDeleted?: () => void;
 }
-type Doc = { header: RuleHeader; def: RuleDefinition };
+type Doc = { header: RuleHeader; def: RuleDefinition; purpose: Purpose };
 type Tab = 'summary' | 'json' | 'sql' | 'py' | 'versions';
 
 function docFrom(d: RuleDetail): Doc {
   const r = d.rule;
   const def = r.draft || d.versions[0]?.definition || emptyDefinition(r.kind);
-  return { header: { rule_no: r.rule_no, name: r.name, output_column: r.output_column, description: r.description }, def: withAllParts(structuredClone(def)) };
+  return { header: { rule_no: r.rule_no, name: r.name, output_column: r.output_column, description: r.description }, def: withAllParts(structuredClone(def)), purpose: r.purpose };
 }
 
-export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPublished, onClose, onDeleted }: Props) {
+export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, onCreated, onPublished, onClose, onDeleted }: Props) {
   const toast = useToast();
   const confirm = useConfirm();
   const [id, setId] = useState(ruleId);
@@ -44,9 +46,16 @@ export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPub
   const [tab, setTab] = useState<Tab>('summary');
 
   useEffect(() => {
-    if (!id) { setDoc({ header: { name: '', output_column: '', description: '' }, def: emptyDefinition(initialKind || 'FLAG') }); return; }
+    if (!id) {
+      // Waits for the catalogue, so a new aggregate starts on the first fact table
+      if (!ctx.data) return;
+      const kind = initialKind || 'FLAG';
+      const def = emptyDefinition(kind, kind === 'AGGREGATE' ? ctx.data.catalogue.tables.find(t => t.role === 'FACT')?.code ?? null : null);
+      setDoc({ header: { name: '', output_column: '', description: '' }, def, purpose: initialPurpose || 'GENERAL' });
+      return;
+    }
     if (detail.data) { setDoc(docFrom(detail.data)); setDirty(false); }
-  }, [detail.data, id, initialKind]);
+  }, [detail.data, id, initialKind, initialPurpose, ctx.data]);
 
   const changed = () => { setTick(t => t + 1); setDirty(true); setServerError(null); };
 
@@ -56,7 +65,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPub
   const { header: h, def } = doc;
   const rule = detail.data?.rule;
   const published = !!rule?.latest_version;
-  const scopeCtx = { ...ctx.data, ruleId: id };
+  const scopeCtx = { ...ctx.data, ruleId: id, purpose: doc.purpose };
   const scope = new Scope(def, scopeCtx);
   const factTables = ctx.data.catalogue.tables.filter(t => t.role === 'FACT');
   const taken = new Set([...ctx.data.rules.filter(r => r.rule_id !== id).map(r => r.output_column), ...ctx.data.catalogue.tables.flatMap(t => t.fields.map(f => f.name))]);
@@ -67,7 +76,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPub
   const canPublish = !issues.length && !rule?.archived_at && (dirty || !!rule?.draft || !published);
 
   /* ---------- Actions ---------- */
-  const body = () => ({ name: h.name.trim(), output_column: h.output_column, description: h.description, definition: def });
+  const body = () => ({ name: h.name.trim(), output_column: h.output_column, description: h.description, purpose: doc.purpose, definition: def });
   const fail = (e: unknown) => {
     const ae = e as ApiError;
     setServerError({ msg: ae.message, issues: (ae.issues || []).map(i => i.msg) });
@@ -140,6 +149,13 @@ export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPub
     def.kind = k;
     if (k === 'AGGREGATE' && !factTables.some(t => t.code === def.source)) def.source = factTables[0]?.code || null;
     changed();
+  };
+  const setPurpose = (p: Purpose) => {
+    doc.purpose = p;
+    // A new rule starts with the type its purpose usually needs
+    if (!published && p === 'DERIVATION' && def.kind === 'FLAG') setKind('AGGREGATE');
+    else if (!published && p !== 'DERIVATION' && p !== 'GENERAL' && def.kind !== 'FLAG') setKind('FLAG');
+    else changed();
   };
   const uses = dependsOn(def, scope).map(d => d.output_column);
   const usedBy = detail.data?.used_by;
@@ -227,7 +243,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPub
         <section className="card" aria-label="Rule">
           <div className="editor-head">
             <div>
-              <span className="eyebrow">{ruleCode(h.rule_no)} · {KINDS[def.kind].short}</span>
+              <span className="eyebrow">{ruleCode(h.rule_no)} · {PURPOSES[doc.purpose].label} · {KINDS[def.kind].short}</span>
               <h2 id="rule-title">{h.output_column || 'New rule'}</h2>
               <div className="editor-meta">
                 {id && rule ? <StatusBadge latest={rule.latest_version} hasDraft={!!rule.draft || dirty} archived={!!rule.archived_at} /> : <span className="badge warn">Not saved yet</span>}
@@ -257,6 +273,13 @@ export function RuleEditor({ ruleId, mode, period, initialKind, onCreated, onPub
                 placeholder="For example ROOKIE_AGENT"
                 onChange={e => { h.output_column = e.target.value.toUpperCase().replace(/[\s-]+/g, '_'); changed(); }} />
               <span className="help">{published ? 'Fixed once published, because contests and other rules use this name.' : 'Other rules and contests refer to this name. It is fixed once published.'}</span>
+            </div>
+            <div className="fl">
+              <label htmlFor="rule-purpose">Purpose</label>
+              <select id="rule-purpose" value={doc.purpose} onChange={e => setPurpose(e.target.value as Purpose)}>
+                {Object.entries(PURPOSES).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+              </select>
+              <span className="help">{PURPOSES[doc.purpose].help}</span>
             </div>
             <div className="fl">
               <label htmlFor="rule-kind">Rule type</label>

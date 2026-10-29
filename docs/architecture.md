@@ -5,13 +5,18 @@
 ```
 apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──▶ PostgreSQL 16 (Docker :5433)
         │                                      │
-        └────────── packages/rule-engine ◀─────┘
-                     types · validation · Spark SQL / PySpark compilers · plain-English text
+        ├────────── packages/rule-engine ◀─────┤   rule format · validation · Spark SQL / PySpark · text
+        └────────── packages/contest ◀─────────┘   contest config shape · step validation · route labels · CSV parsing
 ```
 
 - **rule-engine** is pure TypeScript with no I/O. The web app uses it to preview while a rule is edited. The API uses it to validate and compile on publish. Both always give the same answer.
 - **API** owns the database. It applies migrations on start (`apps/api/migrations/*.sql`, tracked in `schema_migrations`).
-- **Web** has four areas: Contests, Rule library, Rule editor (as a page or a popup), and Catalogue.
+- **contest** defines `contest.config` and checks each wizard step. The wizard runs the checks on Next, and the API runs them again on submit.
+- **Web:**
+  - Contest Setup (list and the six-step wizard);
+  - Rule Library and the rule editor (as a page or a popup);
+  - Catalogue and Lists of values.
+  It uses the PRUForce shell.
 
 ## Data model
 
@@ -21,8 +26,10 @@ apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──
 | `catalogue_field` | Columns: `name`, `label`, `data_type` (STRING / NUMBER / DATE / ENUM), and `allowed_values` for ENUM. |
 | `rule` | A library rule: `rule_no` (RUL-001), name, `output_column` (unique), kind, description, `draft` (unpublished definition), `latest_version`, `archived_at`. |
 | `rule_version` | One row per publish, never changed. It holds `definition` (the source of truth), `depends_on` (the exact versions read), `output_type`, `output_values`, `readable_text`, `compiled_sql`, `compiled_pyspark` and `definition_hash`. |
-| `contest` | Code, name, period, status (DRAFT / ACTIVE / CLOSED), and `config` jsonb for the form fields still to come. |
-| `contest_rule` | The rules a contest uses: `rule_id` plus the pinned `rule_version_id`. `usage` names the form field that picked it (`GENERAL` for now). |
+| `contest` | Overview columns: bulletin_number (unique), name, dates, visible_until, and the submission period. Also status (DRAFT, PENDING_APPROVAL or APPROVED; list tabs are worked out from the dates) and approval timestamps and comment. The other steps live in `config` (jsonb; shape in `packages/contest`). |
+| `contest_rule` | Every pinned rule version, keyed by `usage`, for example `segment:<id>`, `metric:<id>`, `gate:<id>`, `route:<id>` or `reward:<id>`. Kept in step with `config` on save. |
+| `lov` | Lists of values: `list_code`, `code` (stored by contests), `label`, `sort_order`, `active`, and `attrs` (BASE_METRIC parent and attribute; reward option help). |
+| `contest_file` | Uploaded logo, brochure and participant CSVs (bytes, plus parsed `agent_ids`). |
 
 ## Rule lifecycle
 
@@ -32,9 +39,11 @@ apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──
 4. **Discard changes.** The draft is dropped and the rule goes back to its latest version.
 5. **Archive.** Nothing new can pick it, but pinned versions keep running. **Delete** only works when nothing uses the rule.
 
-## Contest pipeline
+## Contest pipeline export
 
-`GET /api/contests/:id/pipeline` works like this:
+`GET /api/contests/:id/export` (D-046) returns one JSON document. It holds the contest and its effective submission period, then segments (with agent IDs), metrics (with base metric parent and attribute, and derived column), gates, and reward definitions (routes with labels and derived columns). It also includes total rewards and content, plus `rules`: every pinned rule version and those it reads, with definition, compiled code and stage. Template rules get their placeholders bound per use: the base metric, derived metric, milestone value and as on date.
+
+The previous single-PySpark pipeline view worked like this (the `pipelinePy` helper still does):
 
 - It collects the contest's pinned versions plus everything they depend on.
 - It works out stages and returns the steps, one PySpark job and any warnings, for example a version mismatch or an archived rule.
@@ -63,9 +72,16 @@ Contest dates go in as `contest_start_date` and `contest_end_date`.
 | POST | `/api/rules/:id/publish` | Validate, compile and store the next version. `422` with `issues` if incomplete. |
 | POST | `/api/rules/:id/archive` | `{ "archived": true \| false }` |
 | DELETE | `/api/rules/:id` | Delete when unused, otherwise `409` |
-| GET / POST | `/api/contests` | List or create |
-| GET / PUT / DELETE | `/api/contests/:id` | Read, save (including `rules`) or delete |
-| GET | `/api/contests/:id/pipeline` | Stages, PySpark and warnings |
+| GET / POST | `/api/contests` | List (with `tab`) or create a draft |
+| GET / PUT | `/api/contests/:id` | Read (with pinned rule details), or save a draft |
+| DELETE | `/api/contests/:id` | Delete, unless approved |
+| POST | `/api/contests/:id/submit` | Check every step, then Pending Approval. `422` with `issues: [{step, path, msg}]` if there are problems. |
+| POST | `/api/contests/:id/approve` and `/reject` | Approve, or reject back to Draft (`{ "comment" }` is required) |
+| GET | `/api/contests/:id/export` | The pipeline document |
+| GET / POST | `/api/lovs` | All lists, or add a value (BASE_METRIC codes come from parent.attribute) |
+| PUT / DELETE | `/api/lovs/:id` | Change the label, order, active flag or help; delete only if unused |
+| POST | `/api/files` | Upload `{kind, name, type, data(base64)}`. Participant CSVs are parsed and checked. |
+| GET | `/api/files/:id` | Download |
 
 Errors come back as `{ "error": "message" }`, plus `issues` for an incomplete publish.
 
@@ -74,4 +90,5 @@ Errors come back as `{ "error": "message" }`, plus `issues` for an incomplete pu
 - `RuleEditor` edits the definition in place and re-renders on each change, as in the prototype. Each render rebuilds a `Scope`, the fields this rule may use:
   - an aggregate gets its fact table's columns;
   - other rules get the agent-table columns plus other published rules' outputs, except their own output and anything built from it.
-- `RuleField` (in `components/`) is the form-field control for "this field is a rule". It can choose from the library, create or edit a rule in a popup, and move to the newest version. Contest form fields that need a rule should use it.
+- `RuleSelect` (`wizard/parts.tsx`) is the dropdown for "this field is a rule". It lists published rules of one purpose. "+ Add Rule" and "Edit rule" open the rule editor in a popup, "vN available · Use it" moves to the newest version, and the field stores a pinned version.
+- The wizard edits its document in place, like the rule editor. Field errors are keyed by path (for example `segments.<id>.name`) and appear once a step has been checked.

@@ -185,3 +185,31 @@ On the Content step, Create checks every step. If something is missing, it jumps
 ### D-044 · Uploaded files are stored in Postgres for now
 *29 Oct 2026 · user*
 The logo, brochure and participant CSVs go in a `contest_file` table. Access goes through a storage interface so object storage can replace it later.
+
+### D-045 · Wizard data lives in contest.config, validated by a shared package
+*29 Oct 2026 · Claude, during the build*
+Overview fields are `contest` columns. Segments, metrics, gates, reward definitions and content are stored in `contest.config` (jsonb), with the shape defined in `packages/contest`. That package also holds step validation, route labels and tab logic, and both the API (on submit) and the wizard (on Next) use it. `contest_rule` is keyed by usage (for example `segment:<id>`), so the rule library knows every place a rule version is pinned.
+
+### D-046 · The pipeline reads one export document per contest
+*29 Oct 2026 · Claude, during the build*
+`GET /api/contests/:id/export` returns the configuration plus every pinned rule version and the versions they read (definition, compiled code, stage). It also includes the base metric parent and attribute, derived column names, route labels and participant agent IDs. This is the proposed hand-off to the data team; open question 2 is still open.
+
+### D-047 · How the contest fills in template rules
+*29 Oct 2026 · Claude, during the build*
+Template slots are special fields named `$BASE_METRIC`, `$DERIVED_METRIC` and `$MILESTONE_VALUE`. They're only offered to rules of the matching purpose.
+
+| Placeholder | Spark SQL | PySpark |
+|---|---|---|
+| Base metric | `{base_metric}` (a column the pipeline substitutes) | `F.col(base_metric)` |
+| Derived metric | `{derived_metric}` (a column the pipeline substitutes) | `derived_metric` |
+| Milestone value | `:milestone_value` (a bound value) | `F.lit(milestone_value)` |
+
+The new date options compile to `:submission_start_date`, `:submission_end_date` and `:as_on_date`.
+
+### D-048 · A fifth rule purpose: General
+*29 Oct 2026 · Claude, during the build*
+**General** is for building-block rules that other rules read (for example FINAL_MILESTONE). These aren't offered in any contest dropdown. Eligibility, Milestone and Reward rules must be Yes / No, and Derivation rules must give a number. The rule engine checks this on publish.
+
+### D-049 · The screens are light only
+*29 Oct 2026 · Claude, following D-021*
+The dark theme from the prototype was removed so the app matches the PRUForce screens.

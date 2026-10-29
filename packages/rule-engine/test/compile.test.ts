@@ -8,9 +8,9 @@ function publishAll() {
   const published: PublishedRule[] = [];
   const out = sampleRules().map((s, i) => {
     const rule_id = `r${i + 1}`;
-    const c = compileRule({ ...s.header, rule_no: i + 1 }, s.definition, { catalogue, rules: published, ruleId: rule_id });
+    const c = compileRule({ ...s.header, rule_no: i + 1 }, s.definition, { catalogue, rules: published, ruleId: rule_id, purpose: s.purpose });
     published.push({ rule_id, rule_no: i + 1, version: 1, name: s.header.name, output_column: s.header.output_column,
-      kind: s.definition.kind, output_type: c.output_type, output_values: c.output_values, depends_on: c.depends_on.map(d => d.rule_id) });
+      kind: s.definition.kind, purpose: s.purpose, output_type: c.output_type, output_values: c.output_values, depends_on: c.depends_on.map(d => d.rule_id) });
     return { ...s.header, ...c };
   });
   return { out, published };
@@ -75,4 +75,44 @@ test('incomplete rules report issues and show gaps in SQL', () => {
   assert.ok(c.issues.some(i => i.msg.startsWith('Output column')));
   assert.ok(c.issues.some(i => i.msg === 'Choose a field'));
   assert.match(c.compiled_sql, /«incomplete»/);
+});
+
+test('derivation templates use the base metric placeholder', () => {
+  const r = publishAll().out.find(x => x.output_column === 'PRODUCTION')!;
+  assert.deepEqual(r.issues, []);
+  assert.match(r.compiled_sql, /THEN \{base_metric\} \* 0\.06/);
+  assert.match(r.compiled_sql, /ELSE \{base_metric\}/);
+  assert.match(r.compiled_pyspark, /F\.col\(base_metric\) \* F\.lit\(0\.06\)/);
+});
+
+test('milestone templates compare the derived metric with the milestone value', () => {
+  const r = publishAll().out.find(x => x.output_column === 'MILESTONE_REACHED')!;
+  assert.deepEqual(r.issues, []);
+  assert.match(r.compiled_sql, /WHEN \{derived_metric\} >= :milestone_value/);
+  assert.match(r.compiled_pyspark, /\(derived_metric >= F\.lit\(milestone_value\)\)/);
+});
+
+test('placeholders only exist for their purpose', () => {
+  const s = sampleRules().find(x => x.header.output_column === 'MILESTONE_REACHED')!;
+  const c = compileRule(s.header, s.definition, { catalogue: sampleCatalogue(), rules: [], purpose: 'ELIGIBILITY' });
+  assert.ok(c.issues.some(i => /\$DERIVED_METRIC isn't available/.test(i.msg)));
+});
+
+test('purpose decides the output type a rule must give', () => {
+  const s = sampleRules().find(x => x.header.output_column === 'DERIVED_FYC')!;
+  const c = compileRule(s.header, s.definition, { catalogue: sampleCatalogue(), rules: [], purpose: 'ELIGIBILITY' });
+  assert.ok(c.issues.some(i => i.msg.startsWith('Eligibility rules must give Yes / No')));
+});
+
+test('submission period and as on date compile to their parameters', () => {
+  const c = compileRule({ name: 'X', output_column: 'X_OUT', description: '' },
+    { schema_version: 1, kind: 'FLAG', source: null, aggregate: null, expression: null,
+      condition: { id: 'g', type: 'group', mode: 'ALL', children: [
+        { id: 'a', type: 'condition', field: 'APPOINTMENT_DATE', operator: 'IN_SUBMISSION_PERIOD', value: null },
+        { id: 'b', type: 'condition', field: 'APPOINTMENT_DATE', operator: 'LT', value: { type: 'relative_date', amount: 3, unit: 'months', dir: 'before', anchor: 'segment.as_on_date' } },
+      ] } },
+    { catalogue: sampleCatalogue(), rules: [] });
+  assert.match(c.compiled_sql, /BETWEEN :submission_start_date AND :submission_end_date/);
+  assert.match(c.compiled_sql, /APPOINTMENT_DATE < add_months\(:as_on_date, -3\)/);
+  assert.match(c.compiled_pyspark, /between\(sub_start, sub_end\)/);
 });

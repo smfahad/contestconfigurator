@@ -1,19 +1,23 @@
 # Project memory
 
-What we know so far, kept current. Last updated 29 Oct 2026 (screens analysis started).
+What we know so far, kept current. Last updated 29 Oct 2026 (contest wizard built).
 
 ## The product
 
 - **Contest Configurator**: users create, edit and delete contests. Each contest's configuration is later read by a **Databricks data pipeline** that produces the contest's output, for example which agents qualify and at what milestone.
 - Contests are highly dynamic. The client app is **PRUForce** (Prudential). The user shared the **Contest Setup screens** on 29 Oct 2026. It's a six-step wizard: Overview, Agent Eligibility, Metrics Derivation, Rewards Qualification, Milestones Display, Content. The agreed spec is built up screen by screen in `docs/screens.md`. The data model and hierarchy are still to come.
-- The user asked for **analysis only** until they say "proceed". Don't start building the wizard before then.
 - The **rule builder** is one piece. It is used as a **form field**: some dropdowns in the contest form will open or link to the rule builder, generate a rule and store a reference to it.
 - A **rule library** lets users create, edit and delete rules ahead of time. They can also do this from the contest screen in a popup.
 - The aim is a builder that is **easy to use but flexible**. Free text was rejected as too error-prone. Users pick fields, operators and functions (including CASE / If-then), and the result compiles to logic Databricks can run. Rules are stored so the data team can read and run them.
 
 ## What exists (29 Oct 2026)
 
-- A working full-stack app: React + Fastify + PostgreSQL in Docker. It has contests (CRUD and rule picking), the rule library (drafts, publish, versions, archive, delete), the catalogue (tables, columns, pick-list values) and a contest pipeline view (stages and PySpark).
+- A working full-stack app in the PRUForce look: React + Fastify + PostgreSQL in Docker.
+  - **Contest Setup** has status tabs (Draft, Pending Approval, Scheduled, Ongoing, Ended).
+  - **The six-step wizard** builds contests to `docs/screens.md`, with submit, approve and reject.
+  - **Rule Library** has purposes, drafts, publish, versions, archive and delete. The builder supports template placeholders and submission and as-on dates.
+  - **Admin pages:** Catalogue and Lists of values.
+  - **Pipeline export:** one JSON document per contest.
 - The example data comes from `docs/reference/Contest Column.xlsx`: 18 MDRT/COT/TOT rules, a five-table catalogue and an "MDRT 2026" contest. **These rules are only examples of what someone built in the form, not fixed business logic** (the user's words). Don't hard-code them anywhere except the seed.
 - `prototype/rule-builder.html` is the earlier clickable prototype, published as a private claude.ai artifact (https://claude.ai/artifact/S3ugLSK76FwKhG3fKkQ3Wm).
 

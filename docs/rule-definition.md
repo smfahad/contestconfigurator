@@ -44,6 +44,7 @@ FLAG and CALC rules read the one-row-per-agent table: the AGENT catalogue tables
 | `CONTAINS` `STARTS_WITH` `ENDS_WITH` | STRING | `literal` |
 | `IS_NULL` `IS_NOT_NULL` | any | none |
 | `IN_CONTEST_PERIOD` | DATE | none: `BETWEEN :contest_start_date AND :contest_end_date` |
+| `IN_SUBMISSION_PERIOD` | DATE | none: `BETWEEN :submission_start_date AND :submission_end_date` (the contest period when the submission period isn't different) |
 | `WITHIN` | DATE | `window`: the last *n* units before a contest date |
 
 Values:
@@ -52,7 +53,7 @@ Values:
 { "type": "literal", "value": 240000 }
 { "type": "literal", "value": ["Regular", "Single"] }
 { "type": "field", "field": "OTHER_COLUMN" }
-{ "type": "relative_date", "amount": 3, "unit": "days|months|years", "dir": "before|after", "anchor": "contest.start_date|contest.end_date" }
+{ "type": "relative_date", "amount": 3, "unit": "days|months|years", "dir": "before|after", "anchor": "contest.start_date|contest.end_date|contest.submission_start_date|contest.submission_end_date|segment.as_on_date" }
 { "type": "window", "amount": 12, "unit": "months", "anchor": "contest.start_date" }
 ```
 
@@ -81,11 +82,26 @@ The functions (`fn`) and their Spark SQL are in `FUNCS` in `packages/rule-engine
 
 The aggregates (`aggregate.fn`) are `SUM`, `COUNT`, `AVG`, `MIN` and `MAX`.
 
+## Template placeholders (D-029, D-034, D-047)
+
+A rule can leave values for the contest to fill in. These are written as field references with a `$` name. They're only offered to rules of the matching purpose (`rule_version.purpose`).
+
+| Field | Purpose | Spark SQL | PySpark | Filled in by |
+|---|---|---|---|---|
+| `$BASE_METRIC` | DERIVATION | `{base_metric}` | `F.col(base_metric)` | The metric card's Base Metric (`PARENT.ATTRIBUTE`) |
+| `$DERIVED_METRIC` | MILESTONE | `{derived_metric}` | `derived_metric` | The route's derived metrics, added together |
+| `$MILESTONE_VALUE` | MILESTONE | `:milestone_value` | `F.lit(milestone_value)` | The route's Milestone Value |
+
+`{name}` is a column the pipeline substitutes, and `:name` is a bound value. The anchor `segment.as_on_date` compiles to `:as_on_date` and `as_on`, taken from the segment that uses the rule.
+
+Example. Milestone Threshold Rule is `MILESTONE_REACHED = Y when {derived_metric} >= :milestone_value`. A route "MDRT FYP Route" runs it with `derived_metric = DERIVED_FYP` and `milestone_value = 398400`.
+
 ## Alongside the definition (rule_version)
 
 | Column | Meaning |
 |---|---|
 | `output_column` | The column the rule adds. It's fixed once published. |
+| `purpose` | ELIGIBILITY, DERIVATION, MILESTONE, REWARD or GENERAL. Decides which contest dropdowns list the rule and the output type it must give. |
 | `output_type` | `FLAG`, `NUMBER`, `TEXT` or `DATE` |
 | `output_values` | For FLAG: `["Y","N"]`. For a CASE that only returns fixed text: those values. |
 | `depends_on` | `[{ "rule_id", "version", "output_column" }]`: the exact rule versions this one reads |

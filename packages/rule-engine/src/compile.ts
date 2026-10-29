@@ -1,4 +1,4 @@
-import { AGGS, ANCHOR_PY, ANCHOR_SQL, FUNCS, PY_OP, SQL_OP, SQL_TYPE, fillTpl } from './registry.ts';
+import { AGGS, ANCHOR_PY, ANCHOR_SQL, FUNCS, PERIODS, PLACEHOLDERS, PY_OP, SQL_OP, SQL_TYPE, fillTpl } from './registry.ts';
 import {
   Scope, collectIssues, dependsOn, fnv1a, isNil, normalise, outputType, outputValues, ruleCode, valueComplete,
   type ScopeContext, type ValidateOptions,
@@ -10,6 +10,9 @@ const P = (n: number) => '  '.repeat(n);
 const P4 = (n: number) => '    '.repeat(n);
 /** The one-row-per-agent table the pipeline builds up stage by stage */
 export const AGENT_TABLE = 'contest_agent_table';
+
+// Placeholders compile to what the pipeline substitutes; everything else is a plain column
+const colSql = (name: string) => PLACEHOLDERS[name]?.sql ?? name;
 
 /* ---------- Spark SQL ---------- */
 const sqlStr = (s: unknown) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -23,11 +26,12 @@ const sqlLit = (f: Field, x: unknown) => (f.type === 'DATE' ? `DATE${sqlStr(x)}`
 function condSql(c: Condition, scope: Scope): string {
   const f = scope.fd(c.field);
   if (!f || !valueComplete(c, scope)) return '«incomplete»';
-  const col = f.name, v = c.value as any, op = c.operator;
+  const col = colSql(f.name), v = c.value as any, op = c.operator;
   switch (op) {
     case 'IS_NULL': return `${col} IS NULL`;
     case 'IS_NOT_NULL': return `${col} IS NOT NULL`;
-    case 'IN_CONTEST_PERIOD': return `${col} BETWEEN :contest_start_date AND :contest_end_date`;
+    case 'IN_CONTEST_PERIOD':
+    case 'IN_SUBMISSION_PERIOD': return `${col} BETWEEN ${PERIODS[op].sql[0]} AND ${PERIODS[op].sql[1]}`;
     case 'IN': return `${col} IN (${v.value.map(sqlStr).join(', ')})`;
     case 'NOT_IN': return `${col} NOT IN (${v.value.map(sqlStr).join(', ')})`;
     case 'BETWEEN': return `${col} BETWEEN ${sqlLit(f, v.value[0])} AND ${sqlLit(f, v.value[1])}`;
@@ -37,7 +41,7 @@ function condSql(c: Condition, scope: Scope): string {
     case 'ENDS_WITH': return `endswith(${col}, ${sqlStr(v.value)})`;
   }
   let rhs: string;
-  if (v.type === 'field') rhs = v.field;
+  if (v.type === 'field') rhs = colSql(v.field);
   else if (v.type === 'relative_date') rhs = sqlShift(v.anchor, v.unit, v.dir === 'before' ? -v.amount : v.amount);
   else rhs = sqlLit(f, v.value);
   return `${col} ${SQL_OP[op]} ${rhs}`;
@@ -54,7 +58,7 @@ function groupSql(g: Group, L: number, scope: Scope): string {
 }
 function exprSql(e: Expr | null, L: number, parentOp: boolean, scope: Scope): string {
   if (!e || e.type === 'empty') return '«empty»';
-  if (e.type === 'field') return scope.fd(e.field) ? e.field : '«not available»';
+  if (e.type === 'field') return scope.fd(e.field) ? colSql(e.field) : '«not available»';
   if (e.type === 'literal') {
     if (isNil(e.value)) return '«empty»';
     return e.kind === 'NUMBER' ? String(e.value) : e.kind === 'DATE' ? `DATE${sqlStr(e.value)}` : sqlStr(e.value);
@@ -87,7 +91,7 @@ export function buildSql(h: RuleHeader, d: RuleDefinition, scope: Scope, catalog
 
 /* ---------- PySpark ---------- */
 const pyStr = (s: unknown) => JSON.stringify(String(s));
-const pyCol = (name: string) => `F.col(${pyStr(name)})`;
+const pyCol = (name: string) => PLACEHOLDERS[name]?.py ?? `F.col(${pyStr(name)})`;
 function pyShift(anchor: Anchor, unit: Unit, n: number) {
   const a = ANCHOR_PY[anchor];
   if (n === 0) return a;
@@ -103,7 +107,8 @@ function condPy(c: Condition, scope: Scope): string {
   switch (op) {
     case 'IS_NULL': return `${col}.isNull()`;
     case 'IS_NOT_NULL': return `${col}.isNotNull()`;
-    case 'IN_CONTEST_PERIOD': return `${col}.between(start, end)`;
+    case 'IN_CONTEST_PERIOD':
+    case 'IN_SUBMISSION_PERIOD': return `${col}.between(${PERIODS[op].py[0]}, ${PERIODS[op].py[1]})`;
     case 'IN': return `${col}.isin(${list()})`;
     case 'NOT_IN': return `~${col}.isin(${list()})`;
     case 'BETWEEN': return `${col}.between(${pyLit(f, v.value[0])}, ${pyLit(f, v.value[1])})`;
@@ -181,7 +186,7 @@ export function compileRule(h: RuleHeader, def: RuleDefinition, ctx: ScopeContex
   const definition = normalise(def);
   const sourceExists = def.kind !== 'AGGREGATE' || ctx.catalogue.tables.some(t => t.code === def.source && t.role === 'FACT');
   return {
-    issues: collectIssues(h, def, scope, { sourceExists, ...opts }),
+    issues: collectIssues(h, def, scope, { sourceExists, purpose: ctx.purpose, ...opts }),
     definition,
     output_type: outputType(def, scope),
     output_values: outputValues(def, scope),
@@ -197,7 +202,8 @@ export const sqlType = (t: ValueType | null) => (t ? SQL_TYPE[t] : null);
 
 /* ---------- A contest's whole pipeline ---------- */
 export interface PipelineStep { stage: number; output_column: string; compiled_pyspark: string }
-export function pipelinePy(steps: PipelineStep[], cat: Catalogue, params: { start: string | null; end: string | null }) {
+export interface PipelineParams { start: string | null; end: string | null; subStart?: string | null; subEnd?: string | null }
+export function pipelinePy(steps: PipelineStep[], cat: Catalogue, params: PipelineParams) {
   const agentTables = cat.tables.filter(t => t.role === 'AGENT');
   const [first, ...rest] = agentTables;
   const base = first
@@ -205,9 +211,18 @@ export function pipelinePy(steps: PipelineStep[], cat: Catalogue, params: { star
     : 'df = spark.table("«no agent table in the catalogue»")';
   const header = `from pyspark.sql import functions as F
 
-params = {"contest_start_date": "${params.start || ''}", "contest_end_date": "${params.end || ''}"}
+params = {
+    "contest_start_date": "${params.start || ''}",
+    "contest_end_date": "${params.end || ''}",
+    "submission_start_date": "${params.subStart || params.start || ''}",
+    "submission_end_date": "${params.subEnd || params.end || ''}",
+}
 start = F.to_date(F.lit(params["contest_start_date"]))
 end = F.to_date(F.lit(params["contest_end_date"]))
+sub_start = F.to_date(F.lit(params["submission_start_date"]))
+sub_end = F.to_date(F.lit(params["submission_end_date"]))
+# Set per use by the pipeline: as_on (segment), base_metric (metric card),
+# derived_metric and milestone_value (milestone route).
 
 # One row per agent from the agent-level tables. Each rule adds one column.
 ${base}

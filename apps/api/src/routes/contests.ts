@@ -1,132 +1,213 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { computeStages, pipelinePy, type DependsOn } from '@cc/rule-engine';
+import { computeStages, type DependsOn } from '@cc/rule-engine';
+import {
+  derivedColumn, normaliseConfig, routeLabel, ruleRefs, tabFor, validateAll,
+  type ContestConfig, type ContestDoc, type RuleFacts, type ValidationContext,
+} from '@cc/contest';
 import { HttpError, one, pool, q, tx, type Db } from '../db.ts';
-import { loadCatalogue } from '../library.ts';
 
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
+/* The contest wizard (docs/screens.md): drafts save any time; submit checks every step (D-019, D-043). */
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null);
 const body = z.object({
-  code: z.string().trim().min(1, 'Add a contest code').max(40),
-  name: z.string().trim().min(1, 'Add a contest name').max(160),
-  description: z.string().max(2000).default(''),
-  start_date: date.default(null),
-  end_date: date.default(null),
-  status: z.enum(['DRAFT', 'ACTIVE', 'CLOSED']).default('DRAFT'),
+  bulletin_number: z.string().trim().max(40).default(''),
+  name: z.string().trim().max(160).default(''),
+  start_date: date,
+  end_date: date,
+  visible_until: date,
+  submission_different: z.boolean().nullable().default(null),
+  submission_start_date: date,
+  submission_end_date: date,
   config: z.record(z.unknown()).default({}),
-  rules: z.array(z.object({
-    rule_id: z.string().uuid(),
-    rule_version_id: z.string().uuid(),
-    usage: z.string().trim().min(1).max(60).default('GENERAL'),
-  })).default([]),
-}).refine(b => !b.start_date || !b.end_date || b.end_date >= b.start_date, { message: 'The contest must end on or after its start date', path: ['end_date'] });
+});
 
-async function contestRules(db: Db, contestId: string) {
-  return q(db, `SELECT cr.rule_id, cr.rule_version_id, cr.usage, cr.sort_order, r.rule_no, r.name, r.output_column,
-      r.latest_version, r.archived_at, v.version, v.kind, v.output_type, v.readable_text, v.depends_on,
-      lv.id AS latest_version_id
-    FROM contest_rule cr
-    JOIN rule r ON r.id = cr.rule_id
-    JOIN rule_version v ON v.id = cr.rule_version_id
-    LEFT JOIN rule_version lv ON lv.rule_id = r.id AND lv.version = r.latest_version
-    WHERE cr.contest_id = $1 ORDER BY cr.sort_order, r.rule_no`, [contestId]);
+// The list tabs follow today's date where the business runs (D-018)
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: process.env.APP_TIMEZONE || 'Pacific/Auckland' }).format(new Date());
+const COLUMNS = `id, bulletin_number, name, start_date, end_date, visible_until, submission_different, submission_start_date,
+  submission_end_date, status, config, submitted_at, approved_at, rejection_comment, created_at, updated_at`;
+
+function toDoc(row: any): ContestDoc {
+  return {
+    bulletin_number: row.bulletin_number || '', name: row.name || '', start_date: row.start_date, end_date: row.end_date,
+    visible_until: row.visible_until, submission_different: row.submission_different,
+    submission_start_date: row.submission_start_date, submission_end_date: row.submission_end_date,
+    config: normaliseConfig(row.config),
+  };
 }
 
-async function saveRules(db: Db, contestId: string, rules: z.infer<typeof body>['rules']) {
-  await q(db, 'DELETE FROM contest_rule WHERE contest_id = $1', [contestId]);
-  for (const [i, r] of rules.entries()) {
-    const ok = await one(db, 'SELECT 1 FROM rule_version WHERE id = $1 AND rule_id = $2', [r.rule_version_id, r.rule_id]);
-    if (!ok) throw new HttpError(422, 'A selected rule version no longer exists');
-    await q(db, 'INSERT INTO contest_rule (contest_id, rule_id, rule_version_id, usage, sort_order) VALUES ($1, $2, $3, $4, $5)',
-      [contestId, r.rule_id, r.rule_version_id, r.usage, i]);
+/** Facts and display details for the rule versions a config pins */
+async function ruleInfo(db: Db, config: ContestConfig) {
+  const ids = [...new Set(ruleRefs(config).map(r => r.ref.rule_version_id))];
+  if (!ids.length) return {};
+  const rows = await q(db, `SELECT v.id AS rule_version_id, v.rule_id, r.rule_no, v.name, v.output_column, v.version, v.purpose,
+      v.output_type, r.latest_version, lv.id AS latest_version_id, r.archived_at
+    FROM rule_version v JOIN rule r ON r.id = v.rule_id
+    LEFT JOIN rule_version lv ON lv.rule_id = r.id AND lv.version = r.latest_version
+    WHERE v.id = ANY($1::uuid[])`, [ids]);
+  return Object.fromEntries(rows.map(r => [r.rule_version_id, r]));
+}
+
+async function validationContext(db: Db, config: ContestConfig): Promise<ValidationContext> {
+  const info = await ruleInfo(db, config);
+  const lovRows = await q<{ list_code: string; code: string }>(db, 'SELECT list_code, code FROM lov WHERE active');
+  const lovs: Record<string, Set<string>> = {};
+  lovRows.forEach(r => (lovs[r.list_code] ||= new Set()).add(r.code));
+  return { rules: new Map(Object.entries(info).map(([k, v]: [string, any]) => [k, { purpose: v.purpose, output_type: v.output_type } as RuleFacts])), lovs };
+}
+
+async function draftOrFail(db: Db, id: string) {
+  const row = await one(db, 'SELECT * FROM contest WHERE id = $1 FOR UPDATE', [id]);
+  if (!row) throw new HttpError(404, 'Contest not found');
+  if (row.status !== 'DRAFT') throw new HttpError(409, 'Only draft contests can be changed');
+  return row;
+}
+
+async function save(db: Db, id: string | null, raw: unknown) {
+  const b = body.parse(raw);
+  const config = normaliseConfig(b.config as Partial<ContestConfig>);
+  if (b.bulletin_number) {
+    const clash = await one(db, 'SELECT 1 FROM contest WHERE lower(bulletin_number) = lower($1) AND id IS DISTINCT FROM $2', [b.bulletin_number, id]);
+    if (clash) throw new HttpError(409, `Bulletin number ${b.bulletin_number} is already used by another contest`);
   }
+  const vals = [b.bulletin_number, b.name, b.start_date, b.end_date, b.visible_until, b.submission_different,
+    b.submission_different ? b.submission_start_date : null, b.submission_different ? b.submission_end_date : null, JSON.stringify(config)];
+  let cid = id;
+  if (!cid) {
+    cid = (await one(db, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different,
+        submission_start_date, submission_end_date, config) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, vals)).id;
+  } else {
+    await draftOrFail(db, cid);
+    await q(db, `UPDATE contest SET bulletin_number = $1, name = $2, start_date = $3, end_date = $4, visible_until = $5,
+        submission_different = $6, submission_start_date = $7, submission_end_date = $8, config = $9, updated_at = now()
+      WHERE id = $10`, [...vals, cid]);
+  }
+  // Keep contest_rule in step with config, so the rule library knows what's in use
+  await q(db, 'DELETE FROM contest_rule WHERE contest_id = $1', [cid]);
+  for (const { usage, ref } of ruleRefs(config)) {
+    const ok = await one(db, 'SELECT 1 FROM rule_version WHERE id = $1 AND rule_id = $2', [ref.rule_version_id, ref.rule_id]);
+    if (!ok) throw new HttpError(422, 'A chosen rule version no longer exists');
+    await q(db, 'INSERT INTO contest_rule (contest_id, usage, rule_id, rule_version_id) VALUES ($1, $2, $3, $4)', [cid, usage, ref.rule_id, ref.rule_version_id]);
+  }
+  return cid!;
 }
 
 /**
- * The contest's pipeline: its pinned rule versions plus the versions those read,
- * in stage order. If a rule is attached at one version but another rule was
- * published against a different one, the attached version wins and a warning says so.
+ * Everything the pipeline needs for one contest: the configuration, every pinned rule
+ * version (plus the versions they read), stages, base metric parents and participant IDs.
  */
-async function pipeline(contestId: string) {
-  const contest = await one(pool, 'SELECT * FROM contest WHERE id = $1', [contestId]);
-  if (!contest) throw new HttpError(404, 'Contest not found');
-  const attached = await contestRules(pool, contestId);
-  const warnings: string[] = [];
-  type Node = { rule_id: string; version: number; attached: boolean };
-  const chosen = new Map<string, Node>();
-  attached.forEach(a => chosen.set(a.rule_id, { rule_id: a.rule_id, version: a.version, attached: true }));
-  attached.filter(a => a.archived_at).forEach(a => warnings.push(`${a.output_column} is archived. It still runs at v${a.version}, but consider replacing it.`));
+async function exportDoc(id: string) {
+  const row = await one(pool, `SELECT ${COLUMNS} FROM contest WHERE id = $1`, [id]);
+  if (!row) throw new HttpError(404, 'Contest not found');
+  const doc = toDoc(row);
+  const c = doc.config;
 
-  const load = (ruleId: string, version: number) => one(pool, `SELECT v.*, r.rule_no FROM rule_version v JOIN rule r ON r.id = v.rule_id
-    WHERE v.rule_id = $1 AND v.version = $2`, [ruleId, version]);
-  const versions = new Map<string, any>();
-  const queue = [...chosen.values()];
+  const rules: Record<string, any> = {};
+  const queue = ruleRefs(c).map(r => r.ref.rule_version_id);
   while (queue.length) {
-    const n = queue.shift()!;
-    const v = await load(n.rule_id, n.version);
+    const vid = queue.shift()!;
+    if (rules[vid]) continue;
+    const v = await one(pool, `SELECT v.id, v.rule_id, r.rule_no, v.version, v.name, v.output_column, v.kind, v.purpose, v.output_type,
+        v.definition, v.depends_on, v.readable_text, v.compiled_sql, v.compiled_pyspark
+      FROM rule_version v JOIN rule r ON r.id = v.rule_id WHERE v.id = $1`, [vid]);
     if (!v) continue;
-    versions.set(n.rule_id, v);
+    rules[vid] = v;
     for (const d of v.depends_on as DependsOn[]) {
-      const have = chosen.get(d.rule_id);
-      if (!have) {
-        const dep = { rule_id: d.rule_id, version: d.version, attached: false };
-        chosen.set(d.rule_id, dep);
-        queue.push(dep);
-      } else if (have.version !== d.version) {
-        warnings.push(`${v.output_column} v${v.version} was published against ${d.output_column} v${d.version}, but this contest runs ${d.output_column} v${have.version}.`);
-      }
+      const dep = await one(pool, 'SELECT id FROM rule_version WHERE rule_id = $1 AND version = $2', [d.rule_id, d.version]);
+      if (dep) queue.push(dep.id);
     }
   }
-  const stages = computeStages([...versions.values()].map(v => ({ id: v.rule_id, deps: (v.depends_on as DependsOn[]).map(d => d.rule_id) })));
-  const steps = [...versions.values()]
-    .map(v => ({ rule_id: v.rule_id, rule_no: v.rule_no, name: v.name, output_column: v.output_column, version: v.version, kind: v.kind,
-      stage: stages.get(v.rule_id)!, attached: chosen.get(v.rule_id)!.attached, compiled_pyspark: v.compiled_pyspark, compiled_sql: v.compiled_sql }))
-    .sort((a, b) => a.stage - b.stage || a.rule_no - b.rule_no);
-  const pyspark = steps.length ? pipelinePy(steps, await loadCatalogue(pool), { start: contest.start_date, end: contest.end_date }) : '';
-  return { steps: steps.map(({ compiled_pyspark, compiled_sql, ...s }) => s), pyspark, warnings };
+  const stages = computeStages(Object.values(rules).map(v => ({ id: v.id, deps: (v.depends_on as DependsOn[])
+    .map(d => Object.values(rules).find(o => o.rule_id === d.rule_id && o.version === d.version)?.id).filter(Boolean) })));
+  Object.values(rules).forEach(v => { v.stage = stages.get(v.id); });
+
+  const baseMetrics = await q(pool, `SELECT code, label, attrs->>'parent' AS parent, attrs->>'attribute' AS attribute FROM lov WHERE list_code = 'BASE_METRIC'`);
+  const fileIds = c.segments.map(s => s.participants?.id).filter(Boolean);
+  const files = fileIds.length ? await q(pool, 'SELECT id, agent_ids FROM contest_file WHERE id = ANY($1::uuid[])', [fileIds]) : [];
+  const segName = new Map(c.segments.map(s => [s.id, s.name]));
+  const effective = (d: string | null, fallback: string | null) => (doc.submission_different ? d : fallback);
+
+  return {
+    schema_version: 1,
+    contest: {
+      id, bulletin_number: doc.bulletin_number, name: doc.name, status: row.status,
+      start_date: doc.start_date, end_date: doc.end_date, visible_until: doc.visible_until,
+      // Equal to the contest period when the submission period isn't different (D-017)
+      submission_start_date: effective(doc.submission_start_date, doc.start_date),
+      submission_end_date: effective(doc.submission_end_date, doc.end_date),
+    },
+    segments: c.segments.map(s => ({ ...s, agent_ids: files.find(f => f.id === s.participants?.id)?.agent_ids ?? null })),
+    metrics: c.metrics.map(m => ({ ...m, derived_column: derivedColumn(m.derived_name), base: baseMetrics.find(b => b.code === m.base_metric) ?? null })),
+    gates: c.gates,
+    reward_definitions: c.reward_definitions.map(d => ({ ...d, milestones: d.milestones.map(m => ({
+      ...m, routes: m.routes.map(r => ({ ...r, label: routeLabel(m, r, segName), derived_columns: r.derived_names.map(derivedColumn) })),
+    })) })),
+    total_rewards: c.total_rewards,
+    content: c.content,
+    rules,
+  };
 }
 
 export default async function contestRoutes(app: FastifyInstance) {
-  app.get('/api/contests', async () => q(pool, `SELECT c.id, c.code, c.name, c.start_date, c.end_date, c.status, c.updated_at,
-      (SELECT count(*)::int FROM contest_rule cr WHERE cr.contest_id = c.id) AS rule_count
-    FROM contest c ORDER BY c.start_date DESC NULLS LAST, c.name`));
-
-  app.get<{ Params: { id: string } }>('/api/contests/:id', async req => {
-    const contest = await one(pool, 'SELECT * FROM contest WHERE id = $1', [req.params.id]);
-    if (!contest) throw new HttpError(404, 'Contest not found');
-    return { ...contest, rules: await contestRules(pool, contest.id) };
+  app.get('/api/contests', async () => {
+    const t = today();
+    const rows = await q(pool, `SELECT id, bulletin_number, name, start_date, end_date, status, updated_at FROM contest
+      ORDER BY start_date DESC NULLS FIRST, updated_at DESC`);
+    return rows.map(r => ({ ...r, tab: tabFor(r.status, r.start_date, r.end_date, t) }));
   });
 
-  app.get<{ Params: { id: string } }>('/api/contests/:id/pipeline', async req => pipeline(req.params.id));
+  app.get<{ Params: { id: string } }>('/api/contests/:id', async req => {
+    const row = await one(pool, `SELECT ${COLUMNS} FROM contest WHERE id = $1`, [req.params.id]);
+    if (!row) throw new HttpError(404, 'Contest not found');
+    const doc = toDoc(row);
+    return {
+      id: row.id, status: row.status, tab: tabFor(row.status, row.start_date, row.end_date, today()),
+      submitted_at: row.submitted_at, approved_at: row.approved_at, rejection_comment: row.rejection_comment, updated_at: row.updated_at,
+      doc, rule_info: await ruleInfo(pool, doc.config),
+    };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/contests/:id/export', async req => exportDoc(req.params.id));
 
   app.post('/api/contests', async (req, reply) => {
-    const b = body.parse(req.body);
-    const id = await tx(async c => {
-      if (await one(c, 'SELECT 1 FROM contest WHERE lower(code) = lower($1)', [b.code])) throw new HttpError(409, `Contest code ${b.code} is already used`);
-      const row = await one(c, `INSERT INTO contest (code, name, description, start_date, end_date, status, config)
-        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [b.code, b.name, b.description, b.start_date, b.end_date, b.status, JSON.stringify(b.config)]);
-      await saveRules(c, row.id, b.rules);
-      return row.id as string;
-    });
+    const id = await tx(c => save(c, null, req.body));
     reply.code(201);
     return { id };
   });
 
   app.put<{ Params: { id: string } }>('/api/contests/:id', async req => {
-    const b = body.parse(req.body);
-    await tx(async c => {
-      if (await one(c, 'SELECT 1 FROM contest WHERE lower(code) = lower($1) AND id <> $2', [b.code, req.params.id])) throw new HttpError(409, `Contest code ${b.code} is already used`);
-      const row = await one(c, `UPDATE contest SET code = $2, name = $3, description = $4, start_date = $5, end_date = $6, status = $7,
-          config = $8, updated_at = now() WHERE id = $1 RETURNING id`,
-      [req.params.id, b.code, b.name, b.description, b.start_date, b.end_date, b.status, JSON.stringify(b.config)]);
-      if (!row) throw new HttpError(404, 'Contest not found');
-      await saveRules(c, req.params.id, b.rules);
-    });
+    await tx(c => save(c, req.params.id, req.body));
+    return { ok: true };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/contests/:id/submit', async req => tx(async c => {
+    const row = await draftOrFail(c, req.params.id);
+    const doc = toDoc(row);
+    const issues = validateAll(doc, await validationContext(c, doc.config));
+    if (issues.length) throw new HttpError(422, `${issues.length} thing${issues.length === 1 ? '' : 's'} to fix before submitting`, { issues });
+    await q(c, `UPDATE contest SET status = 'PENDING_APPROVAL', submitted_at = now(), rejection_comment = '', updated_at = now() WHERE id = $1`, [row.id]);
+    return { ok: true };
+  }));
+
+  // For now the same user can approve their own contest (D-018)
+  app.post<{ Params: { id: string } }>('/api/contests/:id/approve', async req => {
+    const row = await one(pool, `UPDATE contest SET status = 'APPROVED', approved_at = now(), updated_at = now()
+      WHERE id = $1 AND status = 'PENDING_APPROVAL' RETURNING id`, [req.params.id]);
+    if (!row) throw new HttpError(409, 'Only contests pending approval can be approved');
+    return { ok: true };
+  });
+
+  app.post<{ Params: { id: string }; Body: { comment?: string } }>('/api/contests/:id/reject', async req => {
+    const comment = z.string().trim().min(1, 'Say why the contest is being rejected').max(1000).parse(req.body?.comment ?? '');
+    const row = await one(pool, `UPDATE contest SET status = 'DRAFT', rejection_comment = $2, submitted_at = NULL, updated_at = now()
+      WHERE id = $1 AND status = 'PENDING_APPROVAL' RETURNING id`, [req.params.id, comment]);
+    if (!row) throw new HttpError(409, 'Only contests pending approval can be rejected');
     return { ok: true };
   });
 
   app.delete<{ Params: { id: string } }>('/api/contests/:id', async req => {
-    const row = await one(pool, 'DELETE FROM contest WHERE id = $1 RETURNING id', [req.params.id]);
-    if (!row) throw new HttpError(404, 'Contest not found');
+    const row = await one(pool, `DELETE FROM contest WHERE id = $1 AND status <> 'APPROVED' RETURNING id`, [req.params.id]);
+    if (!row) throw new HttpError(409, 'Approved contests can\'t be deleted');
     return { ok: true };
   });
 }

@@ -3,6 +3,8 @@ import { ZodError } from 'zod';
 import { HttpError, migrate, pool } from './db.ts';
 import catalogueRoutes from './routes/catalogue.ts';
 import contestRoutes from './routes/contests.ts';
+import fileRoutes from './routes/files.ts';
+import lovRoutes from './routes/lovs.ts';
 import ruleRoutes from './routes/rules.ts';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL || 'info' } });
@@ -21,6 +23,8 @@ app.get('/api/health', async () => {
 await app.register(catalogueRoutes);
 await app.register(ruleRoutes);
 await app.register(contestRoutes);
+await app.register(lovRoutes);
+await app.register(fileRoutes);
 
 const applied = await migrate();
 if (applied.length) app.log.info(`Applied migrations: ${applied.join(', ')}`);

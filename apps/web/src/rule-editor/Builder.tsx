@@ -89,6 +89,8 @@ function CondView({ c, onRemove }: { c: Condition; onRemove: () => void }) {
   let hint: ReactNode = null;
   if (f && (c.operator === 'NEQ' || c.operator === 'NOT_IN'))
     hint = <p className="hint">Rows with an empty {lc(f.label)} won't match this either. To keep them, put this in an <b>any</b> group with "{lc(f.label)} is empty".</p>;
+  else if (f && c.operator === 'IN_SUBMISSION_PERIOD')
+    hint = <p className="hint">Uses the contest's submission period. When a contest's submission period isn't different, this is the contest period.</p>;
   else if (f && c.operator === 'IN_CONTEST_PERIOD')
     hint = <p className="hint">{period?.start || period?.end
       ? <>Uses this contest's dates ({fmtDate(period.start) || '…'} to {fmtDate(period.end) || '…'}).</>

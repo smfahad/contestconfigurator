@@ -8,6 +8,7 @@ const header = z.object({
   name: z.string().trim().min(1, 'Add a rule name').max(120),
   output_column: z.string().trim().regex(OUTPUT_PATTERN, 'Output column: use capital letters, numbers and underscores, starting with a letter').max(80),
   description: z.string().max(500).default(''),
+  purpose: z.enum(['ELIGIBILITY', 'DERIVATION', 'MILESTONE', 'REWARD', 'GENERAL']).default('GENERAL'),
 });
 // The definition is checked by the rule engine on publish; drafts may be incomplete
 const definition = z.object({ schema_version: z.literal(1), kind: z.enum(['FLAG', 'AGGREGATE', 'CALC']) }).passthrough();
@@ -22,9 +23,9 @@ async function checkHeader(ruleId: string | null, h: z.infer<typeof header>) {
 
 /** Rules that read this one, and contests that use it */
 async function usage(id: string) {
-  const contests = await q(pool, `SELECT c.id, c.code, c.name, v.version FROM contest_rule cr
+  const contests = await q(pool, `SELECT DISTINCT c.id, c.bulletin_number, c.name, v.version FROM contest_rule cr
     JOIN contest c ON c.id = cr.contest_id JOIN rule_version v ON v.id = cr.rule_version_id
-    WHERE cr.rule_id = $1 ORDER BY c.name`, [id]);
+    WHERE cr.rule_id = $1 ORDER BY c.name, v.version`, [id]);
   const rules = await q(pool, `SELECT DISTINCT r.id, r.rule_no, r.name, r.output_column, v.version FROM rule_version v
     JOIN rule r ON r.id = v.rule_id
     WHERE v.depends_on @> $1::jsonb AND v.version = r.latest_version ORDER BY r.rule_no`, [JSON.stringify([{ rule_id: id }])]);
@@ -37,10 +38,10 @@ export default async function ruleRoutes(app: FastifyInstance) {
   app.get('/api/engine-context', async () => engineContext(pool));
 
   app.get('/api/rules', async () => {
-    const rows = await q(pool, `SELECT r.id, r.rule_no, r.name, r.output_column, r.kind, r.description, r.latest_version,
+    const rows = await q(pool, `SELECT r.id, r.rule_no, r.name, r.output_column, r.kind, r.purpose, r.description, r.latest_version,
         r.draft IS NOT NULL AS has_draft, r.archived_at, r.updated_at,
         v.id AS latest_version_id, v.output_type, v.readable_text, v.published_at, coalesce(v.depends_on, '[]') AS depends_on,
-        (SELECT count(*)::int FROM contest_rule cr WHERE cr.rule_id = r.id) AS contest_count
+        (SELECT count(DISTINCT cr.contest_id)::int FROM contest_rule cr WHERE cr.rule_id = r.id) AS contest_count
       FROM rule r LEFT JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version
       ORDER BY r.rule_no`);
     const stages = await libraryStages(pool);
@@ -52,7 +53,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>('/api/rules/:id', async req => {
     const rule = await one(pool, 'SELECT * FROM rule WHERE id = $1', [req.params.id]);
     if (!rule) throw new HttpError(404, 'Rule not found');
-    const versions = await q(pool, `SELECT id, version, name, output_column, kind, output_type, readable_text, note, published_at, definition_hash,
+    const versions = await q(pool, `SELECT id, version, name, output_column, kind, purpose, output_type, readable_text, note, published_at, definition_hash,
         definition, depends_on, output_values, compiled_sql, compiled_pyspark
       FROM rule_version WHERE rule_id = $1 ORDER BY version DESC`, [rule.id]);
     return { rule, versions, used_by: await usage(rule.id) };
@@ -61,9 +62,9 @@ export default async function ruleRoutes(app: FastifyInstance) {
   app.post('/api/rules', async (req, reply) => {
     const body = saveBody.parse(req.body);
     await checkHeader(null, body);
-    const row = await one(pool, `INSERT INTO rule (name, output_column, kind, description, draft, draft_updated_at)
-      VALUES ($1, $2, $3, $4, $5, now()) RETURNING id, rule_no`,
-    [body.name, body.output_column, body.definition.kind, body.description, JSON.stringify(body.definition)]);
+    const row = await one(pool, `INSERT INTO rule (name, output_column, kind, description, draft, draft_updated_at, purpose)
+      VALUES ($1, $2, $3, $4, $5, now(), $6) RETURNING id, rule_no`,
+    [body.name, body.output_column, body.definition.kind, body.description, JSON.stringify(body.definition), body.purpose]);
     reply.code(201);
     return row;
   });
@@ -76,20 +77,20 @@ export default async function ruleRoutes(app: FastifyInstance) {
     if (rule.latest_version && body.output_column !== rule.output_column)
       throw new HttpError(409, `The output column can't change after the rule is published, because contests and other rules use ${rule.output_column}`);
     await checkHeader(rule.id, body);
-    await q(pool, `UPDATE rule SET name = $2, output_column = $3, kind = $4, description = $5, draft = $6,
+    await q(pool, `UPDATE rule SET name = $2, output_column = $3, kind = $4, description = $5, draft = $6, purpose = $7,
         draft_updated_at = now(), updated_at = now() WHERE id = $1`,
-    [rule.id, body.name, body.output_column, body.definition.kind, body.description, JSON.stringify(body.definition)]);
+    [rule.id, body.name, body.output_column, body.definition.kind, body.description, JSON.stringify(body.definition), body.purpose]);
     return { ok: true };
   });
 
   /** Drops unpublished changes. A rule that was never published has nothing to go back to. */
   app.delete<{ Params: { id: string } }>('/api/rules/:id/draft', async req => {
-    const rule = await one(pool, 'SELECT r.*, v.name AS v_name, v.description AS v_description FROM rule r LEFT JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version WHERE r.id = $1', [req.params.id]);
+    const rule = await one(pool, 'SELECT r.*, v.name AS v_name, v.description AS v_description, v.purpose AS v_purpose FROM rule r LEFT JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version WHERE r.id = $1', [req.params.id]);
     if (!rule) throw new HttpError(404, 'Rule not found');
     if (!rule.latest_version) throw new HttpError(409, 'This rule has never been published, so there is no earlier version to go back to. Delete the rule instead.');
-    await q(pool, `UPDATE rule SET draft = NULL, draft_updated_at = NULL, name = $2, description = $3,
+    await q(pool, `UPDATE rule SET draft = NULL, draft_updated_at = NULL, name = $2, description = $3, purpose = $5,
         kind = (SELECT kind FROM rule_version WHERE rule_id = $1 AND version = $4), updated_at = now() WHERE id = $1`,
-    [rule.id, rule.v_name, rule.v_description, rule.latest_version]);
+    [rule.id, rule.v_name, rule.v_description, rule.latest_version, rule.v_purpose]);
     return { ok: true };
   });
 

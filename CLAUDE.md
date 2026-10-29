@@ -24,7 +24,7 @@ These files are the project's memory. Update them as part of the work, not after
 - Ask clarifying questions **one at a time**, each with options and a recommendation, rather than a long list.
 - Use NZ English and NZ formats: dates like 29 Oct 2026, and NZD.
 - Commit and push as work lands (see Git below).
-- The user will share the contest configurator screens, data model and hierarchy over time. Build towards those, and don't invent contest form fields ahead of them.
+- The contest wizard follows `docs/screens.md`. Don't add contest fields that aren't in the screens or agreed with the user. The data model and hierarchy may still come.
 
 ## Stack and layout
 
@@ -32,6 +32,7 @@ npm workspaces monorepo, TypeScript throughout, Node 22.
 
 ```
 packages/rule-engine/   Rule definition types, validation, Spark SQL and PySpark compilers, samples. No I/O.
+packages/contest/       Contest config shape, wizard step validation, route labels, CSV parsing. No I/O.
 apps/api/               Fastify API + PostgreSQL (pg). SQL migrations in apps/api/migrations, run on start.
 apps/web/               React 18 + Vite + react-router. Proxies /api to the API.
 prototype/              The original single-file prototype (reference only).
@@ -54,7 +55,7 @@ npm run typecheck
 
 ## Conventions
 
-- **The rule engine is the only place rule logic lives.** The API compiles on publish and the web app previews with the same package. Don't duplicate compile or validation logic anywhere else.
+- **The rule engine is the only place rule logic lives, and `packages/contest` the only place contest validation lives.** The API and the web app use the same packages. Don't duplicate compile or validation logic anywhere else.
 - **The rule definition JSON is the source of truth.** `compiled_sql`, `compiled_pyspark` and `readable_text` are generated from it and saved for people to read.
 - **Published rule versions never change.** Edits go to the rule's draft, and publishing makes the next version. A published rule's output column is fixed.
 - A rule can only read the outputs of **published** rules. Its `depends_on` pins the exact versions it reads.

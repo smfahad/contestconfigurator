@@ -10,7 +10,12 @@ export type CatalogueType = 'STRING' | 'NUMBER' | 'DATE' | 'ENUM';
 export type ValueType = 'NUMBER' | 'TEXT' | 'DATE' | 'FLAG';
 export type RuleKind = 'FLAG' | 'AGGREGATE' | 'CALC';
 export type GroupMode = 'ALL' | 'ANY' | 'NONE';
-export type Anchor = 'contest.start_date' | 'contest.end_date';
+export type Anchor =
+  | 'contest.start_date' | 'contest.end_date'
+  | 'contest.submission_start_date' | 'contest.submission_end_date'
+  | 'segment.as_on_date';
+/** What a rule is for. Each contest dropdown lists rules of one purpose. */
+export type Purpose = 'ELIGIBILITY' | 'DERIVATION' | 'MILESTONE' | 'REWARD' | 'GENERAL';
 export type Unit = 'days' | 'months' | 'years';
 export type AggFn = 'SUM' | 'COUNT' | 'AVG' | 'MIN' | 'MAX';
 
@@ -26,6 +31,8 @@ export interface Field {
   group?: string;
   /** Set when the field is another rule's output */
   ruleId?: string;
+  /** Set for values the contest fills in, such as the base metric */
+  placeholder?: boolean;
 }
 
 export interface CatalogueTable {
@@ -50,6 +57,7 @@ export interface PublishedRule {
   name: string;
   output_column: string;
   kind: RuleKind;
+  purpose: Purpose;
   output_type: ValueType | null;
   output_values: string[];
   /** rule_ids this version reads */

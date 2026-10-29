@@ -1,7 +1,7 @@
-import { AGGS, FUNCS, mapT } from './registry.ts';
+import { AGGS, FUNCS, PLACEHOLDERS, PURPOSES, TYPE_LABEL, mapT } from './registry.ts';
 import type {
   Anchor, Catalogue, CondNode, CondValue, Condition, DependsOn, Expr, Field, Group, GroupMode, Issue,
-  PublishedRule, RuleDefinition, RuleHeader, RuleKind, ValueType,
+  PublishedRule, Purpose, RuleDefinition, RuleHeader, RuleKind, ValueType,
 } from './types.ts';
 
 /* ---------- Small helpers ---------- */
@@ -104,7 +104,13 @@ export interface ScopeContext {
   rules: PublishedRule[];
   /** The rule being edited, so it and the rules that use it are left out */
   ruleId?: string | null;
+  /** Decides which contest-filled placeholders the rule may use */
+  purpose?: Purpose | null;
 }
+
+const placeholderFields = (purpose?: Purpose | null): Field[] => Object.entries(PLACEHOLDERS)
+  .filter(([, p]) => p.purpose === purpose)
+  .map(([name, p]) => ({ name, label: p.label, type: 'NUMBER', description: p.description, group: 'Filled in by the contest', placeholder: true }));
 
 export function ruleOutputField(r: PublishedRule): Field {
   const f = { name: r.output_column, label: r.output_column, ruleId: r.rule_id, description: `Output of ${ruleCode(r.rule_no)} ${r.name} (v${r.version})` };
@@ -143,7 +149,7 @@ function scopeFields(def: RuleDefinition, ctx: ScopeContext): Field[] {
   const { catalogue, rules, ruleId } = ctx;
   if (def.kind === 'AGGREGATE') {
     const t = catalogue.tables.find(x => x.code === def.source);
-    return t ? t.fields.map(f => ({ ...f, group: `${t.label} columns` })) : [];
+    return [...(t ? t.fields.map(f => ({ ...f, group: `${t.label} columns` })) : []), ...placeholderFields(ctx.purpose)];
   }
   const blocked = ruleId ? dependentsOf(ruleId, rules) : new Set<string>();
   if (ruleId) blocked.add(ruleId);
@@ -153,7 +159,7 @@ function scopeFields(def: RuleDefinition, ctx: ScopeContext): Field[] {
   const outs = rules.filter(r => !blocked.has(r.rule_id) && !seen.has(r.output_column))
     .sort((a, b) => a.rule_no - b.rule_no)
     .map(r => ({ ...ruleOutputField(r), group: 'Outputs of other rules' }));
-  return [...agentCols, ...outs];
+  return [...agentCols, ...outs, ...placeholderFields(ctx.purpose)];
 }
 
 /* ---------- Types ---------- */
@@ -198,7 +204,7 @@ export function outputValues(d: RuleDefinition, scope: Scope): string[] {
 export type Shape = 'none' | 'period' | 'list' | 'range' | 'window' | 'single';
 export function shape(op: string): Shape {
   if (op === 'IS_NULL' || op === 'IS_NOT_NULL') return 'none';
-  if (op === 'IN_CONTEST_PERIOD') return 'period';
+  if (op === 'IN_CONTEST_PERIOD' || op === 'IN_SUBMISSION_PERIOD') return 'period';
   if (op === 'IN' || op === 'NOT_IN') return 'list';
   if (op === 'BETWEEN') return 'range';
   if (op === 'WITHIN') return 'window';
@@ -230,6 +236,7 @@ export interface ValidateOptions {
   /** Names already used by other rules' outputs or catalogue columns */
   takenOutputs?: Set<string>;
   sourceExists?: boolean;
+  purpose?: Purpose | null;
 }
 export function collectIssues(h: RuleHeader, d: RuleDefinition, scope: Scope, opts: ValidateOptions = {}): Issue[] {
   const out: Issue[] = [];
@@ -263,6 +270,11 @@ export function collectIssues(h: RuleHeader, d: RuleDefinition, scope: Scope, op
     });
     if (empties) out.push({ builder: true, msg: `Fill ${empties} empty slot${empties === 1 ? '' : 's'}` });
   };
+
+  const needs = opts.purpose ? PURPOSES[opts.purpose].needs : null;
+  const gives = outputType(d, scope);
+  if (needs && gives && gives !== needs)
+    out.push({ msg: `${PURPOSES[opts.purpose!].label} rules must give ${needs === 'FLAG' ? 'Yes / No' : `a ${TYPE_LABEL[needs].toLowerCase()}`}, but this one gives ${TYPE_LABEL[gives].toLowerCase()}` });
 
   if (d.kind === 'FLAG') checkGroup(d.condition!);
   else if (d.kind === 'AGGREGATE') {

@@ -1,0 +1,18 @@
+{
+  "name": "@cc/contest",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The contest configuration shape, step validation and helpers. Shared by the API and the web app.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "@types/node": "^22.10.5"
+  }
+}

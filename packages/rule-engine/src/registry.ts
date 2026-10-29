@@ -1,18 +1,53 @@
-import type { AggFn, Anchor, CatalogueType, RuleKind, Unit, ValueType } from './types.ts';
+import type { AggFn, Anchor, CatalogueType, Purpose, RuleKind, Unit, ValueType } from './types.ts';
 
 /* Operators offered for each column type, in menu order */
 export const OPS: Record<CatalogueType, [string, string][]> = {
   STRING: [['EQ', 'is'], ['NEQ', 'is not'], ['CONTAINS', 'contains'], ['STARTS_WITH', 'starts with'], ['ENDS_WITH', 'ends with'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
   ENUM: [['EQ', 'is'], ['NEQ', 'is not'], ['IN', 'is any of'], ['NOT_IN', 'is none of'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
   NUMBER: [['GTE', 'is at least'], ['GT', 'is more than'], ['LTE', 'is at most'], ['LT', 'is less than'], ['EQ', 'equals'], ['NEQ', 'does not equal'], ['BETWEEN', 'is between'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
-  DATE: [['IN_CONTEST_PERIOD', 'is within the contest period'], ['BETWEEN', 'is between'], ['GTE', 'is on or after'], ['GT', 'is after'], ['LTE', 'is on or before'], ['LT', 'is before'], ['EQ', 'is on'], ['WITHIN', 'is within the'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
+  DATE: [['IN_CONTEST_PERIOD', 'is within the contest period'], ['IN_SUBMISSION_PERIOD', 'is within the submission period'], ['BETWEEN', 'is between'], ['GTE', 'is on or after'], ['GT', 'is after'], ['LTE', 'is on or before'], ['LT', 'is before'], ['EQ', 'is on'], ['WITHIN', 'is within the'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
 };
 export const SQL_OP: Record<string, string> = { EQ: '=', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
 export const PY_OP: Record<string, string> = { EQ: '==', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
 
-export const ANCHORS: [Anchor, string][] = [['contest.start_date', 'contest start'], ['contest.end_date', 'contest end']];
-export const ANCHOR_SQL: Record<Anchor, string> = { 'contest.start_date': ':contest_start_date', 'contest.end_date': ':contest_end_date' };
-export const ANCHOR_PY: Record<Anchor, string> = { 'contest.start_date': 'start', 'contest.end_date': 'end' };
+export const ANCHORS: [Anchor, string][] = [
+  ['contest.start_date', 'contest start'], ['contest.end_date', 'contest end'],
+  ['contest.submission_start_date', 'submission start'], ['contest.submission_end_date', 'submission end'],
+  ['segment.as_on_date', 'as on date'],
+];
+export const ANCHOR_SQL: Record<Anchor, string> = {
+  'contest.start_date': ':contest_start_date', 'contest.end_date': ':contest_end_date',
+  'contest.submission_start_date': ':submission_start_date', 'contest.submission_end_date': ':submission_end_date',
+  'segment.as_on_date': ':as_on_date',
+};
+export const ANCHOR_PY: Record<Anchor, string> = {
+  'contest.start_date': 'start', 'contest.end_date': 'end',
+  'contest.submission_start_date': 'sub_start', 'contest.submission_end_date': 'sub_end',
+  'segment.as_on_date': 'as_on',
+};
+/** The two date-window operators and the parameters they compile to */
+export const PERIODS: Record<string, { sql: [string, string]; py: [string, string] }> = {
+  IN_CONTEST_PERIOD: { sql: [':contest_start_date', ':contest_end_date'], py: ['start', 'end'] },
+  IN_SUBMISSION_PERIOD: { sql: [':submission_start_date', ':submission_end_date'], py: ['sub_start', 'sub_end'] },
+};
+
+export const PURPOSES: Record<Purpose, { label: string; help: string; needs: ValueType | null }> = {
+  ELIGIBILITY: { label: 'Eligibility', help: 'Agent Rule on an eligible segment. Must be a Yes / No flag.', needs: 'FLAG' },
+  DERIVATION: { label: 'Derivation', help: 'Derivation Rule on a metric. Gives a number and can use the Base metric the contest fills in.', needs: 'NUMBER' },
+  MILESTONE: { label: 'Milestone', help: 'Common qualifications and milestone routes. A Yes / No flag that can use the Derived metric and Milestone value the contest fills in.', needs: 'FLAG' },
+  REWARD: { label: 'Reward', help: 'Reward Rule on a reward. Must be a Yes / No flag.', needs: 'FLAG' },
+  GENERAL: { label: 'General', help: 'A building block other rules read. Not offered in contest dropdowns.', needs: null },
+};
+
+/**
+ * Values a template rule leaves for the contest to fill in. In SQL, {name} is a column the
+ * pipeline substitutes and :name is a bound value; in PySpark they are variables it sets.
+ */
+export const PLACEHOLDERS: Record<string, { label: string; purpose: Purpose; sql: string; py: string; description: string }> = {
+  $BASE_METRIC: { label: 'Base metric', purpose: 'DERIVATION', sql: '{base_metric}', py: 'F.col(base_metric)', description: "The metric card's Base Metric column, for example PRODUCTION_FACT.FYP" },
+  $DERIVED_METRIC: { label: 'Derived metric', purpose: 'MILESTONE', sql: '{derived_metric}', py: 'derived_metric', description: "The route's derived metric (several are added together)" },
+  $MILESTONE_VALUE: { label: 'Milestone value', purpose: 'MILESTONE', sql: ':milestone_value', py: 'F.lit(milestone_value)', description: "The route's Milestone Value, for example 398,400" },
+};
 export const UNITS: Unit[] = ['days', 'months', 'years'];
 
 export interface FuncSpec {

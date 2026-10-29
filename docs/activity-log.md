@@ -4,6 +4,45 @@ One entry per session, newest first.
 
 ---
 
+## 29 Oct 2026 (evening): contest wizard built
+
+**Asked:** "Proceed": build the contest configurator to `docs/screens.md`.
+
+**Done:**
+- **Rule engine:**
+  - rule purposes (D-032, D-048) and new date options (submission period, as on date);
+  - template placeholders: Base metric, Derived metric and Milestone value (D-047);
+  - purpose checks on output type;
+  - 13 tests.
+- **New `packages/contest`:** the contest shape, step validation, route labels, status tabs and participant CSV parsing, with 5 tests (D-045).
+- **API:**
+  - migration `002_contest_wizard.sql`: rule purpose, `lov`, contest columns, usage-keyed `contest_rule`, `contest_file`;
+  - endpoints for lists of values, file upload and download, and the contest wizard (save, submit, approve, reject, delete, export).
+- **Seed:**
+  - the 7 lists of values;
+  - 21 rules: the 18 from the spreadsheet plus Production Rule, Milestone Threshold Rule and Highest MDRT Milestone;
+  - MDRT 2026 (bulletin 765) filled in through every step.
+- **Web:**
+  - PRUForce shell and the Contest Setup list with tabs;
+  - the six-step wizard, with the `RuleSelect` dropdown and "+ Add Rule" popup, `MultiSelect` (with All and Select All), `FileDrop` and collapsible cards;
+  - Lists of values admin page;
+  - purpose on the rule editor and library.
+- Removed the old contest page and `RuleField`.
+
+**Checked in the browser:**
+- Every step renders like the screenshots.
+- The Agent Rule dropdown shows the rule list and + Add Rule. Choosing a specific level clears All, and All clears specific levels.
+- CSV upload: a bad ID is rejected with its line number, and a good file loads with the duplicate removed.
+- "+ Add Rule" from a metric built a derivation rule with the Base metric placeholder, published it and selected it. **Fixed** a bug where a new aggregate opened without a fact table.
+- The preview matches the screenshot (routes, "Not Qualified / MDRT / COT / TOT").
+- Status flow: Create submits for approval, Reject goes back to Draft with a banner, then resubmit, then Approve, and the contest shows as Ongoing. **Fixed** the tab opened after Approve.
+- Next on an empty contest shows field errors. A duplicate bulletin number is blocked. Save & Exit keeps a partial draft.
+- Ran the full test suite, type-check and production build. Reset the database to the clean seed afterwards.
+
+**Next:** user review of the app. Open questions 10 to 14: reward option meanings, the reward type list, priority order, time zone, file clean-up.
+
+---
+
 ## 29 Oct 2026 (later): screen analysis, Overview and Agent Eligibility
 
 **Asked:** analyse the PRUForce Contest Setup screens one screen at a time, asking questions. **Don't build anything yet.** Most dropdowns are lists of values. The "+ Add Rule" options in dropdowns are where the rule builder links in.

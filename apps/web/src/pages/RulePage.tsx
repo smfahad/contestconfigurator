@@ -8,8 +8,8 @@ export function RulePage() {
     <>
       <div className="page-head">
         <div>
-          <span className="crumb"><Link to="/rules">Rule library</Link> /</span>
-          <h1>{id ? 'Edit rule' : 'New rule'}</h1>
+          <span className="crumbs"><Link to="/contests">Contest Setup</Link> &gt; <Link to="/rules">Rule Library</Link> &gt; <span>{id ? 'Edit rule' : 'New rule'}</span></span>
+          <h1 className="page-title">{id ? 'Edit rule' : 'New rule'}</h1>
         </div>
       </div>
       <RuleEditor key={id || 'new'} mode="page" ruleId={id || null}

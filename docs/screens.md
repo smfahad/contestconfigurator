@@ -2,7 +2,7 @@
 
 The user shared the PRUForce Contest Setup screens on 29 Oct 2026. This file is the spec we build from. It is filled in one screen at a time, after the questions for that screen are answered. Decisions are in `docs/decisions.md` (D-016 onwards).
 
-Status: **all six steps are analysed**, and the analysis is complete as of 29 Oct 2026. Development waits for the user to say proceed. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
+Status: all six steps are analysed and **built** (29 Oct 2026). The wizard is `apps/web/src/wizard/`, and the shared model and validation are in `packages/contest`. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
 
 ## Shell and navigation (D-021)
 
@@ -220,7 +220,7 @@ Known lists so far:
 
 ## Rule builder changes these screens need
 
-None of these are built yet.
+All of these are built (D-047, D-048).
 
 - **Purpose** on every rule: Eligibility, Derivation, Milestone or Reward (D-032).
 - **New date anchors:** submission period, "is within the submission period", and as on date (D-017, D-023).

@@ -13,7 +13,8 @@
     "@cc/rule-engine": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.1"
+    "react-router-dom": "^6.28.1",
+    "@cc/contest": "*"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",

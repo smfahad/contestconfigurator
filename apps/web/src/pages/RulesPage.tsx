@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KINDS, TYPE_LABEL, ruleCode } from '@cc/rule-engine';
+import { KINDS, PURPOSES, TYPE_LABEL, ruleCode } from '@cc/rule-engine';
 import { api, type RuleListRow } from '../api.ts';
 import { KindBadge, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
 
@@ -20,11 +20,12 @@ export function RulesPage() {
   const rules = useLoad(() => api.rules(), []);
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
+  const [purpose, setPurpose] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
 
   const list = useMemo(() => (rules.data || []).filter(r =>
-    matches(r, status) && (!kind || r.kind === kind) &&
-    (!q || `${ruleCode(r.rule_no)} ${r.name} ${r.output_column} ${r.description}`.toLowerCase().includes(q.toLowerCase()))), [rules.data, q, kind, status]);
+    matches(r, status) && (!kind || r.kind === kind) && (!purpose || r.purpose === purpose) &&
+    (!q || `${ruleCode(r.rule_no)} ${r.name} ${r.output_column} ${r.description}`.toLowerCase().includes(q.toLowerCase()))), [rules.data, q, kind, purpose, status]);
 
   async function remove(r: RuleListRow) {
     if (r.contest_count || r.rule_count) {
@@ -39,13 +40,18 @@ export function RulesPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Rule library</h1>
+          <span className="crumbs"><Link to="/contests">Contest Setup</Link> &gt; <span>Rule Library</span></span>
+          <h1 className="page-title">Rule Library</h1>
           <p className="lead">Rules are built once and reused by contests. Each publish makes a new version; contests keep the version they picked.</p>
         </div>
         <button className="btn primary" onClick={() => nav('/rules/new')}>+ New rule</button>
       </div>
       <div className="toolbar">
         <input type="search" placeholder="Search rules" aria-label="Search rules" value={q} onChange={e => setQ(e.target.value)} />
+        <select aria-label="Purpose" value={purpose} onChange={e => setPurpose(e.target.value)}>
+          <option value="">Any purpose</option>
+          {Object.entries(PURPOSES).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+        </select>
         <select aria-label="Rule type" value={kind} onChange={e => setKind(e.target.value)}>
           <option value="">Any type</option>
           {Object.entries(KINDS).map(([k, s]) => <option key={k} value={k}>{s.short}</option>)}
@@ -62,7 +68,7 @@ export function RulesPage() {
           ) : (
             <table>
               <thead><tr>
-                <th>Rule</th><th>Type</th><th>Gives</th><th className="num">Stage</th><th>Status</th><th>Used by</th><th>Updated</th><th className="actions"><span className="sr-only">Actions</span></th>
+                <th>Rule</th><th>Purpose</th><th>Type</th><th>Gives</th><th className="num">Stage</th><th>Status</th><th>Used by</th><th>Updated</th><th className="actions"><span className="sr-only">Actions</span></th>
               </tr></thead>
               <tbody>
                 {list.map(r => (
@@ -71,6 +77,7 @@ export function RulesPage() {
                       <Link className="link" to={`/rules/${r.id}`}><code>{r.output_column}</code></Link>
                       <div className="sub">{ruleCode(r.rule_no)} · {r.name}</div>
                     </td>
+                    <td>{PURPOSES[r.purpose].label}</td>
                     <td><KindBadge kind={r.kind} /></td>
                     <td>{r.output_type ? TYPE_LABEL[r.output_type] : <span className="sub">—</span>}</td>
                     <td className="num">{r.stage === null ? <span className="sub">—</span> : r.stage}</td>
