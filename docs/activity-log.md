@@ -27,7 +27,17 @@ One entry per session, newest first.
 - Rules get a purpose (Eligibility, Derivation, Milestone, Reward).
 - Recorded as D-028 to D-032.
 
-**Next:** analyse Rewards Qualification.
+**Rewards Qualification (same session):**
+- Milestones hold routes and rewards.
+- Milestone rules are templates (derived metric and value placeholders).
+- Common qualifications are gates.
+- Several metrics on a route are summed.
+- The reward rule is an extra Yes / No condition.
+- A contest can have several Reward Definition blocks.
+- Reward options are stored as codes, with draft help text for review.
+- Recorded as D-033 to D-040.
+
+**Next:** Milestones Display and Content screenshots from the user; review of the draft reward option meanings.
 
 ---
 

@@ -137,3 +137,35 @@ This lets a derived metric be calculated differently per segment. It's only allo
 ### D-032 · Rules have a purpose
 *29 Oct 2026 · user*
 Each rule has a purpose: Eligibility, Derivation, Milestone or Reward. Each contest dropdown lists only rules of its purpose: Agent Rule shows Eligibility, Derivation Rule shows Derivation, and Milestone and Reward Rule show theirs. **+ Add Rule** presets the purpose, and the Rule Library can filter by it. Eligibility rules are still Yes / No only, so D-024 now applies within Eligibility rules.
+
+### D-033 · Reward Definition is milestones, then routes and rewards
+*29 Oct 2026 · user*
+A milestone (MDRT, COT, TOT) has a Priority and a name. Alternate routes are other ways to reach the same milestone, and each route has its own segments, derived metrics, value and rule. Rewards belong to a milestone.
+
+### D-034 · Milestone rules are templates; common qualifications are gates
+*29 Oct 2026 · user*
+A milestone rule uses **Derived metric** and **Milestone value** placeholders, which each route fills in. One rule can then serve every tier. A common qualification is a Yes / No gate: every one that covers an agent's segment must be Y before that agent can reach any milestone.
+
+### D-035 · Several derived metrics on a route are summed
+*29 Oct 2026 · user*
+If a route picks several derived metrics, their total is checked against the milestone value. Separate ways to qualify use alternate routes instead.
+
+### D-036 · Each milestone has its own rewards
+*29 Oct 2026 · user*
+Reaching a milestone by any route earns that milestone's reward cards.
+
+### D-037 · Reward Rule is an extra Yes / No condition
+*29 Oct 2026 · user*
+After the milestone is reached, an agent gets the reward only if the reward rule (purpose Reward) is Y.
+
+### D-038 · A contest can have several Reward Definition blocks
+*29 Oct 2026 · user*
+Each block has its own milestones and rewards. Total Rewards (Consolidated) decides how the blocks combine for an agent.
+
+### D-039 · Route segments are multi-select
+*29 Oct 2026 · user*
+A route applies only to agents in its selected segments. This lets one milestone have different values per segment.
+
+### D-040 · Reward options are stored as codes with help text; the pipeline applies them
+*29 Oct 2026 · user*
+Reward Resolution, Cap Instance, Recurrence and Total Rewards are list values. The app stores the codes, checks basics (cap value is a whole number of at least 1) and shows one-line help. Claude drafted the help text from the option names (`docs/screens.md`) for the user to review. The data team owns the exact behaviour.

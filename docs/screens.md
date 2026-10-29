@@ -2,7 +2,7 @@
 
 The user shared the PRUForce Contest Setup screens on 29 Oct 2026. This file is the spec we build from. It is filled in one screen at a time, after the questions for that screen are answered. Decisions are in `docs/decisions.md` (D-016 onwards).
 
-Status: **Overview**, **Agent Eligibility** and **Metrics Derivation** are analysed. Rewards Qualification is next, then Milestones Display. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
+Status: **Overview**, **Agent Eligibility**, **Metrics Derivation** and **Rewards Qualification** are analysed. Milestones Display and Content are waiting for screenshots. Content has no screenshots yet. **Nothing is built yet**: wait for the user's go-ahead.
 
 ## Shell and navigation (D-021)
 
@@ -88,7 +88,87 @@ A contest has one or more **Metric** cards ("Metric 1", "Metric 2"…). Each can
 
 ## Step 4: Rewards Qualification
 
-*To be analysed.*
+This step has three sections.
+
+### 4.1 Reward Qualifications (Common): gates (D-034)
+
+These are rows. **+ New Qualifications** adds a row and the bin icon deletes one.
+
+| Field | Type | Rules |
+|---|---|---|
+| Agent Segment * | Multi-select of segments | Which agents the gate applies to. |
+| Criteria Name * | Text | For example "Minimum TPC". |
+| Milestone Rule * | Rule picker with **+ Add Rule** | A Yes / No rule whose purpose is Milestone. |
+
+Before an agent can reach **any** milestone, every common qualification that covers one of their segments must be Y.
+
+### 4.2 Reward Definition: milestones, routes and rewards (D-033)
+
+A contest can have **several Reward Definition blocks** (D-038), for example one for MDRT tiers and one for a separate incentive. Each block holds the following.
+
+```
+Reward Definition
+└── Milestone (MDRT, COT, TOT…)            "+ New Milestone"
+    ├── Route 1, Route 2…                  "+ New Alternate Route": other ways to reach the same milestone
+    └── Reward 1, Reward 2…                "+ Add Reward": what reaching the milestone earns (D-036)
+```
+
+**Milestone and route fields**
+
+| Field | Belongs to | Type | Rules |
+|---|---|---|---|
+| Priority * | Milestone | Number | 1 is the top tier. It decides "highest tier" and the order in which milestones are checked. Unique within the block. |
+| Milestone Name * | Milestone | Text | MDRT, COT, TOT… Unique within the block. |
+| Award/Segment * | Route | Multi-select of segments | The route only applies to agents in these segments. For example, MDRT can have a Rookie route with a lower value and a Non-Rookie route with a higher value (D-039). |
+| Derived Metric Name * | Route | Multi-select of this contest's derived metrics, with Select All | If several are picked, they're **added together** and the total is checked (D-035). |
+| Milestone Value * | Route | Number | For example 398,400. |
+| Milestone Rule * | Route | Rule picker with **+ Add Rule** | A **template** Milestone rule with placeholders for **Derived metric** and **Milestone value**, for example "Derived metric ≥ Milestone value". The route plugs in its metric total and value, so one rule serves MDRT, COT and TOT (D-034). |
+
+An agent reaches a milestone when they pass the common gates **and** at least one route applies to their segment and its rule is Y.
+
+**Reward fields** (each milestone has its own reward cards)
+
+| Field | Type | Rules |
+|---|---|---|
+| Reward Type * | `REWARD_TYPE` list | Only "Digital Recognition" is known so far. The full list is to come. |
+| Reward Object/Value * | Text | For example "MDRT Status Level". |
+| Reward Resolution * | `REWARD_RESOLUTION` list | See the draft meanings below. |
+| Reward Cap Value * | Whole number ≥ 1 | |
+| Reward Cap Instance * | `REWARD_CAP_INSTANCE` list | |
+| Recurrence * | `RECURRENCE` list | |
+| Reward Rule * | Rule picker with **+ Add Rule** | An extra Yes / No condition with purpose Reward. Once the milestone is reached, the agent gets this reward only if the rule is Y. For example, "Highest MDRT Milestone" gives the status only for the agent's highest milestone (D-037). |
+
+### 4.3 Reward Qualifications (Consolidated)
+
+| Field | Type | Rules |
+|---|---|---|
+| Total Rewards * | `TOTAL_REWARDS` list | How rewards from all Reward Definition blocks combine for one agent. |
+
+### Reward options: draft meanings for review (D-040)
+
+All of these are stored as list codes. **The pipeline applies them; the app only stores them** and shows the help text (D-040). These meanings are Claude's drafts from the option names. **Please correct them.**
+
+| List | Option | Draft meaning |
+|---|---|---|
+| Reward Resolution | Add All Rewards | The agent gets the rewards of every milestone they reach. |
+| | Highest Reward Wins | Of the rewards the agent earns, only the one with the highest value is given. |
+| | Highest Tier Wins | Only the rewards of the top-priority milestone the agent reaches are given. |
+| | First Qualified Route | The first route (in order) the agent qualifies through counts; later routes are ignored. |
+| | Best Route | Of the routes the agent qualifies through, the one giving the best result counts. |
+| | No Value Display | The reward is given, but no value is shown to the agent. |
+| Reward Cap Instance | Per Policy | The cap applies to each policy separately. |
+| | Per Participant | The cap applies to each agent. |
+| | Per Route | The cap applies to each qualifying route. |
+| | Per Award | The cap applies to each reward. |
+| | Per Contest | The cap applies across the whole contest, for all agents together. |
+| | Total | The cap applies to the overall total. *How this differs from Per Contest still needs confirming.* |
+| Recurrence | Once | Given at most once in the contest. |
+| | Multiple | Can be earned more than once, up to the cap. |
+| | Every Month / Quarter / Year | Checked and given once each period. |
+| | Every Active Agent | Given to every active agent who qualifies. *Needs confirming.* |
+| Total Rewards | Highest (applicable) | Only the highest applicable reward across blocks is given or shown. |
+| | Aggregate (applicable) | All applicable rewards are added together. |
+| | No Value Display | No total is shown. |
 
 ## Step 5: Milestones Display
 
@@ -107,4 +187,19 @@ Known lists so far:
 - `AGENT_LEVEL`: UM1, UM2, AM, SAM, Agent, GM
 - `BASE_METRIC`: FYP, FYC, TPC (With Repricing), TPC (Without Repricing), Total Income. These are parent + attribute pairs, so the list needs a parent and an attribute alongside the label (D-028). The PTPC and Case Count entries in the mock-up aren't in the list for now.
 
-More lists will come from later screens, including base metrics, reward type, reward resolution, cap instance, recurrence and total rewards.
+- `REWARD_TYPE`: Digital Recognition, … (full list to come)
+- `REWARD_RESOLUTION`: Add All Rewards, Highest Reward Wins, Highest Tier Wins, First Qualified Route, Best Route, No Value Display
+- `REWARD_CAP_INSTANCE`: Per Policy, Per Participant, Per Route, Per Award, Per Contest, Total
+- `RECURRENCE`: Once, Multiple, Every Month, Every Quarter, Every Year, Every Active Agent
+- `TOTAL_REWARDS`: Highest (applicable), Aggregate (applicable), No Value Display
+
+## Rule builder changes these screens need
+
+None of these are built yet.
+
+- **Purpose** on every rule: Eligibility, Derivation, Milestone or Reward (D-032).
+- **New date anchors:** submission period, "is within the submission period", and as on date (D-017, D-023).
+- **Placeholders** that the contest fills in:
+  - **Base metric**, for Derivation rules (D-029).
+  - **Derived metric** and **Milestone value**, for Milestone template rules (D-034).
+- Compiled code takes these as parameters, and the pipeline evaluates each use with its own values.
