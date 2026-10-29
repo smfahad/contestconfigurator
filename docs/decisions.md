@@ -69,3 +69,51 @@ The pipeline is the contest's pinned versions plus everything they depend on, in
 ### D-015 · Repo layout and Git
 *29 Oct 2026 · user*
 GitHub `smfahad/contestconfigurator`, cloned into the project folder itself and pushed over SSH. It's an npm workspaces monorepo (`packages/`, `apps/`, `docs/`, `prototype/`). Claude's project files are `CLAUDE.md` and `docs/memory.md`, `decisions.md`, `activity-log.md` and `open-questions.md`.
+
+### D-016 · Visible Until is the display end date
+*29 Oct 2026 · user*
+Visible Until sets how long agents can see the contest in PRUForce. It must be on or after the contest end date.
+
+### D-017 · The submission period is a separate date window for rules
+*29 Oct 2026 · user*
+If the submission period differs from the contest period, it must fall inside the contest period. Rules can use it: "is within the submission period", plus the "submission start" and "submission end" anchors (`:submission_start_date` and `:submission_end_date`). When the submission period isn't different, these equal the contest dates. This extends D-004.
+
+### D-018 · Contest status: approval, then dates
+*29 Oct 2026 · user*
+Draft → Pending Approval → Approve, or Reject back to Draft. Once approved, Scheduled, Ongoing and Ended come from today's date compared with the contest dates, and approved contests are locked. **For now the same user can do every step, including approving their own contest.** There are no roles until sign-in is added. This replaces the current app's manual status dropdown.
+
+### D-019 · Wizard saving: save any time, check on Next
+*29 Oct 2026 · user*
+Save & Exit saves a partial Draft. Next checks the current step, saves and moves on. Submit for approval checks every step. Completed steps can be revisited.
+
+### D-020 · Bulletin Number is the contest's unique key
+*29 Oct 2026 · user*
+It must be unique across all contests and may contain letters, numbers, `-` and `_`. It replaces the `code` field, and the pipeline uses it to find a contest.
+
+### D-021 · Match the PRUForce screens
+*29 Oct 2026 · user*
+The app uses the left icon nav, PRUForce header, red primary buttons, step wizard and DD/MM/YYYY dates. The Rule Library and Catalogue are reached from buttons. This replaces the current top-nav layout.
+
+### D-022 · Eligible segments are named, contest-level variables
+*29 Oct 2026 · user*
+A contest has one or more segments, and each name is unique within the contest. Later steps (metrics and rewards) pick segments by name to filter. An agent can belong to several segments. Membership: level is one of the chosen levels, AND the agent rule is Y (if set), AND the agent is in the uploaded CSV (if any).
+
+### D-023 · As On Date is the segment's snapshot date
+*29 Oct 2026 · user*
+The agent's level and the agent rule are checked as at this date. The rule builder gets an "as on date" anchor (`:as_on_date`). A rule used by several segments is evaluated once per segment, with each segment's date.
+
+### D-024 · The agent rule picker lists all rules but only allows Y/N rules
+*29 Oct 2026 · user*
+The picker lists all existing published rules, but only Yes / No flag rules can be selected. **+ Add Rule** opens the rule builder in a popup.
+
+### D-025 · Participant list CSV
+*29 Oct 2026 · user*
+The CSV has a header row (`AGENT_ID` or `AGENT_CODE`) and one ID per row, up to 10 MB. Uploads are validated (blanks and duplicates dropped, bad IDs reported with line numbers). The parsed list and the original file are stored in Postgres.
+
+### D-026 · Lists of values live in a table with an admin page
+*29 Oct 2026 · user*
+One `lov` table holds the list, code, label, order and active flag. Values are seeded and managed in an admin page. Contests store codes, not labels.
+
+### D-027 · Agent Level "All" means every level, including future ones
+*29 Oct 2026 · user*
+It is stored as `ALL`. Picking a specific level clears it.

@@ -4,6 +4,25 @@ One entry per session, newest first.
 
 ---
 
+## 29 Oct 2026 (later): screen analysis, Overview and Agent Eligibility
+
+**Asked:** analyse the PRUForce Contest Setup screens one screen at a time, asking questions. **Don't build anything yet.** Most dropdowns are lists of values. The "+ Add Rule" options in dropdowns are where the rule builder links in.
+
+**Done:**
+- Analysed the contest list and the Overview and Agent Eligibility steps, and asked the user questions one at a time.
+- Wrote the agreed behaviour to `docs/screens.md` and decisions D-016 to D-027.
+- Key outcomes:
+  - Bulletin Number is the key.
+  - Status goes through approval, then follows the dates. One user does everything for now.
+  - The submission period and As On Date become new date parameters for rules.
+  - Segments are named variables used by later steps, and an agent can be in several.
+  - Membership is level AND rule AND CSV.
+  - Lists of values live in a table with an admin page.
+
+**Next:** analyse Metrics Derivation, then Rewards Qualification.
+
+---
+
 ## 29 Oct 2026: full app, repo and project memory
 
 **Asked:**

@@ -1,11 +1,12 @@
 # Project memory
 
-What we know so far, kept current. Last updated 29 Oct 2026.
+What we know so far, kept current. Last updated 29 Oct 2026 (screens analysis started).
 
 ## The product
 
 - **Contest Configurator**: users create, edit and delete contests. Each contest's configuration is later read by a **Databricks data pipeline** that produces the contest's output, for example which agents qualify and at what milestone.
-- Contests are highly dynamic. The user will share the **data model, the hierarchy and how things depend on each other**, plus the **high-level screens**. These hadn't been shared as of 29 Oct 2026, so the contest form is still minimal: name, code, status, period, description and rules.
+- Contests are highly dynamic. The client app is **PRUForce** (Prudential). The user shared the **Contest Setup screens** on 29 Oct 2026. It's a six-step wizard: Overview, Agent Eligibility, Metrics Derivation, Rewards Qualification, Milestones Display, Content. The agreed spec is built up screen by screen in `docs/screens.md`. The data model and hierarchy are still to come.
+- The user asked for **analysis only** until they say "proceed". Don't start building the wizard before then.
 - The **rule builder** is one piece. It is used as a **form field**: some dropdowns in the contest form will open or link to the rule builder, generate a rule and store a reference to it.
 - A **rule library** lets users create, edit and delete rules ahead of time. They can also do this from the contest screen in a popup.
 - The aim is a builder that is **easy to use but flexible**. Free text was rejected as too error-prone. Users pick fields, operators and functions (including CASE / If-then), and the result compiles to logic Databricks can run. Rules are stored so the data team can read and run them.
@@ -35,5 +36,5 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 
 ## Coming next
 
-- The user will share the contest configurator **high-level screens**, then the **data model and hierarchy**.
-- After that: build the real contest form, decide which fields use `RuleField`, and decide how the pipeline reads configurations (see open questions).
+- Continue the screen analysis: Metrics Derivation, then Rewards Qualification, then Milestones Display and Content (screenshots to come). Ask questions one at a time for each screen.
+- When the user says proceed, build the wizard to `docs/screens.md`. Fields marked "+ Add Rule" in the screens use `RuleField` / the rule builder popup.
