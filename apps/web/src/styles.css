@@ -381,11 +381,15 @@ a { color: var(--accent); }
 .radios { display: flex; gap: 24px; align-items: center; min-height: 40px; }
 .radios label { display: flex; gap: 8px; align-items: center; font-size: 15px; cursor: pointer; }
 .radios input { width: 20px; height: 20px; accent-color: var(--accent); min-height: 0; }
-.wcard { border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-.wcard > .wcard-head { background: var(--g1); padding: 20px 40px; display: flex; align-items: center; gap: 12px; }
+.wcard { border: 1px solid var(--line); border-radius: 20px; }
+/* No overflow: hidden on the card, so dropdowns can spill out of it; the head rounds its own corners instead */
+.wcard > .wcard-head { background: var(--g1); padding: 20px 40px; display: flex; align-items: center; gap: 12px; border-radius: 19px 19px 0 0; }
+.wcard > .wcard-head:last-child { border-radius: 19px; }
 .wcard-head h3 { font-size: 17px; font-weight: 700; margin-right: auto; }
 .wcard > .wcard-body { padding: 24px 40px 28px; display: flex; flex-direction: column; gap: 22px; }
 .wcard .wcard { border-radius: 16px; }
+.wcard .wcard > .wcard-head { border-radius: 15px 15px 0 0; }
+.wcard .wcard > .wcard-head:last-child { border-radius: 15px; }
 .wcard .wcard > .wcard-head, .wcard .wcard > .wcard-body { padding-left: 28px; padding-right: 28px; }
 .head-btn { border: 0; background: none; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--fg); cursor: pointer; }
 .head-btn:hover:not(:disabled) { background: var(--g2); }

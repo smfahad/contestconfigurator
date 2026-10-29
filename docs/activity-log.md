@@ -4,6 +4,19 @@ One entry per session, newest first.
 
 ---
 
+## 29 Oct 2026 (late): wizard dropdowns no longer cut off
+
+**Asked:** the Derivation Rule and Agent Level dropdowns were cut off by the card around them, hiding some values.
+
+**Done:**
+- Wizard cards no longer clip what's inside them (`overflow: hidden` removed; the card head rounds its own corners).
+- `MultiSelect` and `RuleSelect` place their list under the button, or above it when the fixed footer leaves too little room. The list's height is capped to the space available, and it scrolls inside.
+- Checked in the browser: Derivation Rule opens above the button near the footer and below it higher up; Agent Level shows all seven values.
+
+**Next:** unchanged. Waiting on the priority-order answer and the other open questions.
+
+---
+
 ## 29 Oct 2026 (evening): contest wizard built
 
 **Asked:** "Proceed": build the contest configurator to `docs/screens.md`.

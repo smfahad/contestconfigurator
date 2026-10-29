@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { PURPOSES, ruleCode, type Purpose } from '@cc/rule-engine';
 import type { ContestDoc, FileRef, RuleRef } from '@cc/contest';
 import { api, ApiIssues, type Lovs, type RuleInfo, type RuleListRow } from '../api.ts';
@@ -79,6 +79,30 @@ function useOutside(ref: React.RefObject<HTMLElement>, onOut: () => void, active
   }, [active, onOut, ref]);
 }
 
+/** Places a dropdown under its button, or above it when the fixed footer leaves too little room below. */
+function usePopPlacement(ref: React.RefObject<HTMLElement>, open: boolean): CSSProperties {
+  const [style, setStyle] = useState<CSSProperties>({});
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const dd = ref.current, btn = dd?.querySelector('.fake-select');
+      if (!dd || !btn) return;
+      const box = dd.getBoundingClientRect(), b = btn.getBoundingClientRect();
+      const floor = document.querySelector('.wizard-foot')?.getBoundingClientRect().top ?? window.innerHeight;
+      const ceiling = document.querySelector('.shell-top')?.getBoundingClientRect().bottom ?? 0;
+      const below = floor - b.bottom - 16, above = b.top - ceiling - 16;
+      setStyle(below < 240 && above > below
+        ? { top: 'auto', bottom: box.bottom - b.top + 8, maxHeight: Math.min(380, above) }
+        : { top: b.bottom - box.top + 8, maxHeight: Math.min(380, Math.max(below, 160)) });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  }, [open, ref]);
+  return style;
+}
+
 export interface Option { value: string; label: string; hint?: string }
 
 /** Chips with a checkbox dropdown. `allValue` adds an "All" choice that clears the others (D-027). */
@@ -90,6 +114,7 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select Op
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useOutside(ref, () => setOpen(false), open);
+  const popStyle = usePopPlacement(ref, open);
   const known = [...(allValue ? [allValue] : []), ...options];
   const labelOf = (v: string) => known.find(o => o.value === v)?.label || `${v} (removed)`;
   const toggle = (v: string) => {
@@ -112,7 +137,7 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select Op
         )) : <span className="ph">{placeholder}</span>}
       </button>
       {open && (
-        <div className="pop" role="listbox" aria-multiselectable="true" aria-label={label}>
+        <div className="pop" style={popStyle} role="listbox" aria-multiselectable="true" aria-label={label}>
           {selectAll && options.length > 1 && <>
             <button type="button" className="opt" onClick={() => onChange(all ? [] : options.map(o => o.value))}>
               <input type="checkbox" readOnly checked={all} tabIndex={-1} /><span>Select All</span></button>
@@ -171,6 +196,7 @@ export function RuleSelect({ value, onChange, purpose, label }: {
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   useOutside(ref, () => setOpen(false), open);
+  const popStyle = usePopPlacement(ref, open);
   const needs = PURPOSES[purpose].needs;
   const options = rules.filter(r => r.purpose === purpose && r.latest_version && !r.archived_at)
     .filter(r => !q || `${r.name} ${r.output_column}`.toLowerCase().includes(q.toLowerCase()));
@@ -208,7 +234,7 @@ export function RuleSelect({ value, onChange, purpose, label }: {
         </div>
       )}
       {open && (
-        <div className="pop" role="listbox" aria-label={label}>
+        <div className="pop" style={popStyle} role="listbox" aria-label={label}>
           <div className="pop-add"><button type="button" className="add-link" onClick={() => { setOpen(false); setEditor('new'); }}>+ Add Rule</button></div>
           {rules.filter(r => r.purpose === purpose).length > 8 && (
             <div className="pop-search"><input type="search" placeholder="Search rules" aria-label="Search rules" value={q} onChange={e => setQ(e.target.value)} autoFocus /></div>
