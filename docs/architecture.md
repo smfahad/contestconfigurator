@@ -20,6 +20,8 @@ apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──
 
 ## Data model
 
+The ER diagram and notes are in [data-model.md](data-model.md).
+
 | Table | Holds |
 |---|---|
 | `catalogue_table` | Source tables. `role` is `AGENT` (one row per agent, joined into the agent table) or `FACT` (many rows per agent, read by aggregates). `physical_name` is the Databricks table. |

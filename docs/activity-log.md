@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 30 Oct 2026: data model diagram
+
+**Asked:** draw the data model and ER diagram of how the app stores data in Postgres.
+
+**Done:** added `docs/data-model.md` with an ER diagram (`docs/diagrams/data-model.drawio.png`, editable in draw.io). It shows all eight tables, coloured by area, plus the structure inside `contest.config`. Linked from the architecture doc and CLAUDE.md.
+
+**Next:** unchanged.
+
+---
+
 ## 30 Oct 2026: PostgreSQL moved off Docker
 
 **Asked:** Docker was removed by the user's company. Install PostgreSQL directly and set up the database.
