@@ -226,3 +226,7 @@ People need a hosted demo to try. The user's Plesk Windows shared hosting has on
 *30 Oct 2026 · user*
 The user set the app up on Neon with `neon init` (project `rapid-dream-98511756`, branch `production`, region ap-southeast-1, PostgreSQL 18). `neon.ts` declares only Postgres. `.env` points `DATABASE_URL` at Neon's **direct** connection, so the migrations that run on start work. The Neon skill says pooled connections break session-level work, and the API is one long-running server with a small pool. The app keeps `node-postgres` (`pg`), which is the driver the Neon skills recommend for long-running Node servers. No app code changed. The local Homebrew database (D-050) stays as a commented-out line in `.env` for offline work. The Render demo (D-051) uses the same Neon database.
 
+### D-053 · The demo is public for now
+*30 Oct 2026 · user*
+The user wants the Render demo open to anyone with the link, so `DEMO_PASSWORD` isn't set. The password check in `deploy/server.mjs` stays, but it only applies when that variable is set, so the demo can be made private again without a code change. Anyone with the link can change or delete data. If that happens, `npm run db:reset` against Neon reloads the examples. This changes D-051's setup steps, not the wrapper.
+

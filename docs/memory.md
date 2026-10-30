@@ -19,7 +19,7 @@ What we know so far, kept current. Last updated 29 Oct 2026 (contest wizard buil
   - **Admin pages:** Catalogue and Lists of values.
   - **Pipeline export:** one JSON document per contest.
 - The example data comes from `docs/reference/Contest Column.xlsx`: 18 MDRT/COT/TOT rules, a five-table catalogue and an "MDRT 2026" contest. **These rules are only examples of what someone built in the form, not fixed business logic** (the user's words). Don't hard-code them anywhere except the seed.
-- **Demo hosting:** `deploy/` runs the app on Render (free) with a Neon PostgreSQL database, behind an optional shared password (D-051). Setup steps are in `deploy/README.md`. The user's Plesk (Windows, MariaDB and MS SQL only) was ruled out for now.
+- **Demo hosting:** `deploy/` runs the app on Render (free) with a Neon PostgreSQL database, public for now (D-053); a shared password can be turned on with `DEMO_PASSWORD` (D-051). Setup steps are in `deploy/README.md`. The user's Plesk (Windows, MariaDB and MS SQL only) was ruled out for now.
 - `prototype/rule-builder.html` is the earlier clickable prototype, published as a private claude.ai artifact (https://claude.ai/artifact/S3ugLSK76FwKhG3fKkQ3Wm).
 
 ## Rule model in one paragraph

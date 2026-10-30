@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 30 Oct 2026: demo made public
+
+**Asked:** why is there a demo user and password, and can it be removed? The demo should be public for now.
+
+**Done:** the password was only ever on when `DEMO_PASSWORD` is set, so no code changed. `deploy/README.md` no longer asks for it in the Render setup, and explains how to turn it back on. Decision D-053.
+
+**Next:** unchanged. Run `neon login`, then set up Render.
+
+---
+
 ## 30 Oct 2026: app set up on Neon
 
 **Asked:** install the Neon agent skills, then set the app up on Neon (`neon init`, `neon deploy`), wire Postgres in using the skills' advice, and prove it works end to end.

@@ -7,7 +7,7 @@ What `deploy/server.mjs` does on each start:
 1. Runs the database updates, then loads the example data **only if the database is empty**.
 2. Starts the API exactly as `npm start` does.
 3. Serves the built web app and passes `/api` requests to the API, all on Render's port.
-4. If `DEMO_PASSWORD` is set, asks for a user name and password before showing anything, because the app has no sign-in yet.
+4. The demo is **public** by default (D-053). If `DEMO_PASSWORD` is set, it asks for a user name and password before showing anything. That's there for when the demo should be private again, because the app has no sign-in yet.
 
 ## Costs and limits (checked 30 Oct 2026)
 
@@ -45,14 +45,12 @@ The Neon project already exists (project `rapid-dream-98511756`, branch `product
    |---|---|
    | `NODE_VERSION` | `22` |
    | `DATABASE_URL` | the Neon connection string |
-   | `DEMO_PASSWORD` | a password to share with testers |
-   | `DEMO_USER` | optional; the user name, `demo` if left out |
    | `APP_TIMEZONE` | optional; `Pacific/Auckland` if left out |
 
 5. Under **Advanced**, set **Health check path** to `/api/health`.
 6. Click **Deploy**. The first deploy takes a few minutes. The log ends with `Demo running on port …`.
 
-The demo is then at `https://contest-configurator.onrender.com` (or whatever name Render gave it). Testers sign in with `DEMO_USER` and `DEMO_PASSWORD`.
+The demo is then at `https://contest-configurator.onrender.com` (or whatever name Render gave it). Anyone with the link can use it, and change or delete anything in it, because there's no sign-in yet.
 
 ## After that
 
@@ -63,13 +61,13 @@ The demo is then at `https://contest-configurator.onrender.com` (or whatever nam
   DATABASE_URL='<neon connection string>' npm run db:reset
   ```
 
-- **Change the password:** edit `DEMO_PASSWORD` in Render. It restarts on its own.
+- **Make it private:** in Render, add `DEMO_PASSWORD` (and optionally `DEMO_USER`, which is `demo` if left out). Render restarts it on its own, and visitors are then asked to sign in. Delete the variable to make it public again.
 
 ## Trying it locally
 
 ```bash
 npm run build
-PORT=8080 DEMO_PASSWORD=test node deploy/server.mjs
+PORT=8080 node deploy/server.mjs
 ```
 
-Then open http://localhost:8080 and sign in as `demo` / `test`. It uses the database in `.env`. Stop `npm run dev` first, or set `API_PORT=3101` so the two don't clash.
+Then open http://localhost:8080. It uses the database in `.env`. Stop `npm run dev` first, or set `API_PORT=3101` so the two don't clash.
