@@ -37,6 +37,7 @@ apps/api/               Fastify API + PostgreSQL (pg). SQL migrations in apps/ap
 apps/web/               React 18 + Vite + react-router. Proxies /api to the API.
 prototype/              The original single-file prototype (reference only).
 docs/                   Project memory, decisions, architecture, reference files.
+deploy/                 Free demo hosting (Render + Neon): a wrapper that serves the app as one service. See deploy/README.md.
 scripts/db.sh           Local PostgreSQL 16 from Homebrew on port 5433 (npm run db:up / db:down).
 ```
 

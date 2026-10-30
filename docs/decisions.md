@@ -217,3 +217,7 @@ The dark theme from the prototype was removed so the app matches the PRUForce sc
 ### D-050 · PostgreSQL runs locally from Homebrew, not Docker
 *30 Oct 2026 · user*
 The user's company removed Docker from their Mac. PostgreSQL 16 is now a Homebrew service (`postgresql@16`) on port 5433, with the same user, password and database as before, so `.env` didn't change. `npm run db:up` runs `scripts/db.sh`, which installs Postgres if needed, creates the data folder and sets the port, starts the service, and creates the user and database. `docker-compose.yml` was removed. Data now lives in `/opt/homebrew/var/postgresql@16`. Supersedes the Docker part of D-006.
+
+### D-051 · The demo runs on Render with a Neon database, through a wrapper in deploy/
+*30 Oct 2026 · user chose (recommended option)*
+People need a hosted demo to try. The user's Plesk Windows shared hosting has only MariaDB and MS SQL, and a second copy of the database code would drift from the real one. So the demo runs on Render's free web service with Neon's free PostgreSQL. `deploy/server.mjs` wraps the app without changing it: it seeds an empty database, starts the API as is, serves the built web app on Render's port and can ask for a shared password (`DEMO_PASSWORD`), because there is no sign-in yet. The free service sleeps after 15 minutes idle. This is for the demo only; real hosting is still open question 6.

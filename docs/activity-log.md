@@ -4,6 +4,19 @@ One entry per session, newest first.
 
 ---
 
+## 30 Oct 2026: free demo hosting
+
+**Asked:** can the app go on Plesk Windows shared hosting (it has MariaDB and MS SQL, no PostgreSQL)? If a rewrite is needed, keep it in a separate folder so the real stack isn't touched. Or suggest a cheap or free host for a demo.
+
+**Done:**
+- Explained the Plesk problems: no PostgreSQL, Node under IIS (iisnode), and no sign-in yet. The user chose Render + Neon instead (D-051), so no database rewrite.
+- New `deploy/` folder. `deploy/server.mjs` loads the example data on an empty database, starts the API unchanged, serves the built web app, passes `/api` through and can ask for a shared demo password. `deploy/README.md` has the Neon and Render setup steps. Nothing in `apps/` or `packages/` changed.
+- Tested locally: the password check, pages, deep links, assets, the API, a CSV upload, and a first start on an empty database (it seeded 21 rules and MDRT 2026).
+
+**Next:** the user creates the Neon and Render accounts and follows `deploy/README.md`.
+
+---
+
 ## 30 Oct 2026: data model diagram
 
 **Asked:** draw the data model and ER diagram of how the app stores data in Postgres.
