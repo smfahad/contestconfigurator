@@ -19,11 +19,9 @@ Render's own free PostgreSQL is deleted after 30 days, which is why the database
 
 ## One-off setup
 
-### 1. Neon (the database)
+### 1. Neon (the database): done
 
-1. Sign up at [neon.com](https://neon.com).
-2. Create a project. Choose **PostgreSQL 16** and the region **AWS Asia Pacific (Singapore)**.
-3. On the project dashboard, click **Connect**. Turn **Connection pooling off** and copy the connection string. It looks like `postgresql://user:password@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
+The Neon project already exists (project `rapid-dream-98511756`, branch `production`, Singapore), and the example data is loaded (D-052). Its connection string is `DATABASE_URL` in your local `.env`. Use that same string in Render. It's the direct connection (no `-pooler` in the host name), so the database updates that run on each start work.
 
 ### 2. Render (the app)
 

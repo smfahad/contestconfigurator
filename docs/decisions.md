@@ -221,3 +221,8 @@ The user's company removed Docker from their Mac. PostgreSQL 16 is now a Homebre
 ### D-051 · The demo runs on Render with a Neon database, through a wrapper in deploy/
 *30 Oct 2026 · user chose (recommended option)*
 People need a hosted demo to try. The user's Plesk Windows shared hosting has only MariaDB and MS SQL, and a second copy of the database code would drift from the real one. So the demo runs on Render's free web service with Neon's free PostgreSQL. `deploy/server.mjs` wraps the app without changing it: it seeds an empty database, starts the API as is, serves the built web app on Render's port and can ask for a shared password (`DEMO_PASSWORD`), because there is no sign-in yet. The free service sleeps after 15 minutes idle. This is for the demo only; real hosting is still open question 6.
+
+### D-052 · The app's database is the Neon project; local Homebrew is the offline fallback
+*30 Oct 2026 · user*
+The user set the app up on Neon with `neon init` (project `rapid-dream-98511756`, branch `production`, region ap-southeast-1, PostgreSQL 18). `neon.ts` declares only Postgres. `.env` points `DATABASE_URL` at Neon's **direct** connection, so the migrations that run on start work. The Neon skill says pooled connections break session-level work, and the API is one long-running server with a small pool. The app keeps `node-postgres` (`pg`), which is the driver the Neon skills recommend for long-running Node servers. No app code changed. The local Homebrew database (D-050) stays as a commented-out line in `.env` for offline work. The Render demo (D-051) uses the same Neon database.
+

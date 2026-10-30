@@ -4,6 +4,21 @@ One entry per session, newest first.
 
 ---
 
+## 30 Oct 2026: app set up on Neon
+
+**Asked:** install the Neon agent skills, then set the app up on Neon (`neon init`, `neon deploy`), wire Postgres in using the skills' advice, and prove it works end to end.
+
+**Done:**
+- Installed the Neon CLI (8.14.0) and the Neon agent skills (`.claude/skills/neon*`, `skills-lock.json`).
+- `neon init` added `neon.ts` (Postgres only), `@neon/config` and `@neon/env`, and `.neon` to `.gitignore`.
+- `neon deploy` couldn't run: the browser sign-in timed out after 60 seconds. The user supplied the connection string instead, which went into `.env` with `sslmode=verify-full`. The local database line is kept as a comment. Decision D-052.
+- Loaded the schema and example data into Neon with `npm run db:seed`.
+- Checked: `npm run build` and the type-check pass. Against Neon: health, rules, export, contest create, update and delete, and a CSV upload. The rows were confirmed in Neon itself. The Render wrapper also runs against Neon. The test upload was removed afterwards.
+
+**Next:** the user runs `neon login`, then `neon deploy` and `neon env pull` to finish the CLI link. Then create the Render service (`deploy/README.md`).
+
+---
+
 ## 30 Oct 2026: free demo hosting
 
 **Asked:** can the app go on Plesk Windows shared hosting (it has MariaDB and MS SQL, no PostgreSQL)? If a rewrite is needed, keep it in a separate folder so the real stack isn't touched. Or suggest a cheap or free host for a demo.

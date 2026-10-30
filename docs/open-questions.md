@@ -9,7 +9,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 3. **Users and permissions.** Contests have an approval step (D-018), but for now one user does everything. Later: real sign-in, maker and approver roles, and whether rule versions need approval too.
 4. **Changing approved contests.** Approved contests are locked (D-018). Can an approved or ongoing contest be reopened, and does that go back through approval?
 5. **Catalogue source.** It is seeded and editable now. Should it sync from Databricks Unity Catalog later, and who owns it (the data team?)?
-6. **Hosting.** Local PostgreSQL (Homebrew) for now, plus a free demo on Render + Neon (D-051). Where will it run: Custom D infrastructure, the client's cloud, or Databricks Apps?
+6. **Hosting.** The database is on Neon (D-052), with a free demo on Render (D-051). Where will the real app run: Custom D infrastructure, the client's cloud, or Databricks Apps?
 8. **Base metric and rule compatibility.** These are kept independent for now (D-028). Should we later warn when a derivation rule uses a column that the base metric's parent doesn't have?
 9. **TPC as a base metric.** TPC lives in the metric store, one row per agent, not in a fact table. How does a SUM-style derivation template apply to it? This needs the data team.
 10. **Reward option meanings.** Review the draft meanings for Reward Resolution, Cap Instance, Recurrence and Total Rewards in `docs/screens.md`, especially "Total" vs "Per Contest" and "Every Active Agent".

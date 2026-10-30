@@ -45,7 +45,7 @@ scripts/db.sh           Local PostgreSQL 16 from Homebrew on port 5433 (npm run 
 
 ```bash
 npm install
-npm run db:up        # install if needed and start PostgreSQL 16 from Homebrew (port 5433)
+npm run db:up        # local PostgreSQL 16 from Homebrew (port 5433), only if .env points at it; it normally points at Neon
 npm run db:reset     # wipe the database, migrate, and load the example data
 npm run dev          # API on :3001 and web on :5173
 npm test             # rule engine tests
