@@ -4,6 +4,19 @@ One entry per session, newest first.
 
 ---
 
+## 30 Oct 2026: neon deploy
+
+**Asked:** the user signed in to the Neon CLI, so retry `neon deploy`.
+
+**Done:**
+- `neon deploy` ran: branch `production` already matched `neon.ts`. It pulled `DATABASE_URL` (now pooled), `DATABASE_URL_UNPOOLED` (direct) and `NEON_BRANCH` into `.env`.
+- `migrate()` in `apps/api/src/db.ts` now uses `DATABASE_URL_UNPOOLED` when set, and the app's queries use the pooled `DATABASE_URL` (D-054). Added `DATABASE_URL_UNPOOLED` to `.env.example` and to the Render steps.
+- Checked: the type-check passes. All migrations and the seed ran on an empty local database. On Neon, migrations connect to the direct host. The app (health, export, create, upload and delete) works over the pooler host. The Render wrapper runs, with no password.
+
+**Next:** set up Render (`deploy/README.md`).
+
+---
+
 ## 30 Oct 2026: demo made public
 
 **Asked:** why is there a demo user and password, and can it be removed? The demo should be public for now.

@@ -21,7 +21,7 @@ Render's own free PostgreSQL is deleted after 30 days, which is why the database
 
 ### 1. Neon (the database): done
 
-The Neon project already exists (project `rapid-dream-98511756`, branch `production`, Singapore), and the example data is loaded (D-052). Its connection string is `DATABASE_URL` in your local `.env`. Use that same string in Render. It's the direct connection (no `-pooler` in the host name), so the database updates that run on each start work.
+The Neon project already exists (project `rapid-dream-98511756`, branch `production`, Singapore), and the example data is loaded (D-052). `neon env pull` wrote two connection strings into your local `.env`: `DATABASE_URL` is pooled (host name ends in `-pooler`) for the app's queries, and `DATABASE_URL_UNPOOLED` is direct, for the database updates that run on each start (D-054). Copy both into Render.
 
 ### 2. Render (the app)
 
@@ -44,7 +44,8 @@ The Neon project already exists (project `rapid-dream-98511756`, branch `product
    | Key | Value |
    |---|---|
    | `NODE_VERSION` | `22` |
-   | `DATABASE_URL` | the Neon connection string |
+   | `DATABASE_URL` | Neon's pooled connection string, from `.env` |
+   | `DATABASE_URL_UNPOOLED` | Neon's direct connection string, from `.env` |
    | `APP_TIMEZONE` | optional; `Pacific/Auckland` if left out |
 
 5. Under **Advanced**, set **Health check path** to `/api/health`.
@@ -55,10 +56,10 @@ The demo is then at `https://contest-configurator.onrender.com` (or whatever nam
 ## After that
 
 - **Updates:** every push to `main` redeploys automatically.
-- **Start the demo data again:** run this on your Mac with the Neon connection string. It wipes the Neon database and reloads the examples.
+- **Start the demo data again:** run this on your Mac. Your `.env` points at Neon, so it wipes the Neon database and reloads the examples.
 
   ```bash
-  DATABASE_URL='<neon connection string>' npm run db:reset
+  npm run db:reset
   ```
 
 - **Make it private:** in Render, add `DEMO_PASSWORD` (and optionally `DEMO_USER`, which is `demo` if left out). Render restarts it on its own, and visitors are then asked to sign in. Delete the variable to make it public again.

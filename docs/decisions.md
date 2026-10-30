@@ -230,3 +230,7 @@ The user set the app up on Neon with `neon init` (project `rapid-dream-98511756`
 *30 Oct 2026 · user*
 The user wants the Render demo open to anyone with the link, so `DEMO_PASSWORD` isn't set. The password check in `deploy/server.mjs` stays, but it only applies when that variable is set, so the demo can be made private again without a code change. Anyone with the link can change or delete data. If that happens, `npm run db:reset` against Neon reloads the examples. This changes D-051's setup steps, not the wrapper.
 
+### D-054 · App queries use Neon's pooled connection; migrations use the direct one
+*30 Oct 2026 · Claude, following the Neon Postgres skill*
+`neon deploy` and `neon env pull` write `DATABASE_URL` as the pooled connection (PgBouncer) and `DATABASE_URL_UNPOOLED` as the direct one. The API's pool now uses the pooled one. `migrate()` opens its own client on `DATABASE_URL_UNPOOLED`, falling back to `DATABASE_URL`, because schema changes over PgBouncer can fail. Locally against Homebrew only `DATABASE_URL` is set, so nothing changes there. This replaces the "direct connection in DATABASE_URL" part of D-052.
+
