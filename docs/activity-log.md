@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 30 Oct 2026: Pipeline export popup fixed
+
+**Asked:** clicking Pipeline export seemed to do nothing.
+
+**Done:** the popup did open, but about 6,000 px off screen to the right. The backdrop centres popups with CSS grid, and the grid column grew to the width of the longest JSON line (the compiled code). Set `grid-template-columns: minmax(0, 1fr)` on `.modal-backdrop` in `apps/web/src/styles.css`. Checked in the browser: the export popup is centred, long lines scroll inside the code box, Escape closes it, it fills the screen at phone width, and the Delete confirmation still looks right.
+
+**Next:** unchanged. Set up Render (`deploy/README.md`).
+
+---
+
 ## 30 Oct 2026: neon deploy
 
 **Asked:** the user signed in to the Neon CLI, so retry `neon deploy`.
