@@ -12,7 +12,7 @@ What we know so far, kept current. Last updated 29 Oct 2026 (contest wizard buil
 
 ## What exists (29 Oct 2026)
 
-- A working full-stack app in the PRUForce look: React + Fastify + PostgreSQL in Docker.
+- A working full-stack app in the PRUForce look: React + Fastify + PostgreSQL 16 installed locally with Homebrew (Docker was removed from the user's machine on 30 Oct 2026; D-050).
   - **Contest Setup** has status tabs (Draft, Pending Approval, Scheduled, Ongoing, Ended).
   - **The six-step wizard** builds contests to `docs/screens.md`, with submit, approve and reject.
   - **Rule Library** has purposes, drafts, publish, versions, archive and delete. The builder supports template placeholders and submission and as-on dates.
@@ -36,6 +36,7 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 - Wants questions asked **one at a time**.
 - NZ English and NZ formats.
 - Wants Claude to commit and push as work progresses, and to keep these docs current.
+- Their company removed Docker from their Mac, so don't use Docker for this project.
 - Works at Custom D. For Custom D or Caitlyn processes, search Notion first.
 
 ## Coming next

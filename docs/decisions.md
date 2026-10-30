@@ -30,7 +30,7 @@ These cover every pattern in Contest Column.xlsx:
 *28 Oct 2026 · Claude, accepted*
 A rule that reads only source tables is stage 1. A rule that reads stage-n outputs is stage n+1. Circular references are blocked: a rule's field picker leaves out the rule itself and everything built from it.
 
-### D-006 · Stack: TypeScript, React + Node (Fastify), PostgreSQL in Docker
+### D-006 · Stack: TypeScript, React + Node (Fastify), PostgreSQL in Docker (Docker part superseded by D-050)
 *29 Oct 2026 · user chose (recommended option)*
 The compiler from the prototype became a shared package (`@cc/rule-engine`). The API uses it to compile on publish, and the UI uses it for live previews, so both always agree. PostgreSQL runs in Docker with a named volume so data persists.
 
@@ -213,3 +213,7 @@ The new date options compile to `:submission_start_date`, `:submission_end_date`
 ### D-049 · The screens are light only
 *29 Oct 2026 · Claude, following D-021*
 The dark theme from the prototype was removed so the app matches the PRUForce screens.
+
+### D-050 · PostgreSQL runs locally from Homebrew, not Docker
+*30 Oct 2026 · user*
+The user's company removed Docker from their Mac. PostgreSQL 16 is now a Homebrew service (`postgresql@16`) on port 5433, with the same user, password and database as before, so `.env` didn't change. `npm run db:up` runs `scripts/db.sh`, which installs Postgres if needed, creates the data folder and sets the port, starts the service, and creates the user and database. `docker-compose.yml` was removed. Data now lives in `/opt/homebrew/var/postgresql@16`. Supersedes the Docker part of D-006.

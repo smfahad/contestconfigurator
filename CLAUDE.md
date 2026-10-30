@@ -37,14 +37,14 @@ apps/api/               Fastify API + PostgreSQL (pg). SQL migrations in apps/ap
 apps/web/               React 18 + Vite + react-router. Proxies /api to the API.
 prototype/              The original single-file prototype (reference only).
 docs/                   Project memory, decisions, architecture, reference files.
-docker-compose.yml      PostgreSQL 16 with a named volume (contest-configurator-pgdata).
+scripts/db.sh           Local PostgreSQL 16 from Homebrew on port 5433 (npm run db:up / db:down).
 ```
 
 ## Commands
 
 ```bash
 npm install
-npm run db:up        # start PostgreSQL in Docker (port 5433)
+npm run db:up        # install if needed and start PostgreSQL 16 from Homebrew (port 5433)
 npm run db:reset     # wipe the database, migrate, and load the example data
 npm run dev          # API on :3001 and web on :5173
 npm test             # rule engine tests

@@ -7,8 +7,8 @@
     "apps/*"
   ],
   "scripts": {
-    "db:up": "docker compose up -d db",
-    "db:down": "docker compose down",
+    "db:up": "sh scripts/db.sh up",
+    "db:down": "sh scripts/db.sh down",
     "db:migrate": "npm run migrate -w @cc/api",
     "db:seed": "npm run seed -w @cc/api",
     "db:reset": "npm run reset -w @cc/api",

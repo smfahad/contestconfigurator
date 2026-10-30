@@ -4,6 +4,21 @@ One entry per session, newest first.
 
 ---
 
+## 30 Oct 2026: PostgreSQL moved off Docker
+
+**Asked:** Docker was removed by the user's company. Install PostgreSQL directly and set up the database.
+
+**Done:**
+- Installed `postgresql@16` with Homebrew. Homebrew didn't create the data folder, so `initdb` was run by hand. The port is set to 5433, and it runs as a Homebrew service that starts at login.
+- Created the `contest` user and `contest_configurator` database, so `.env` is unchanged.
+- New `scripts/db.sh` behind `npm run db:up` / `db:down`, safe to re-run. Removed `docker-compose.yml`. Decision D-050.
+- Ran `npm run db:reset`. The data in the old Docker volume (including the user's "dd" draft) couldn't be recovered, because Docker is gone.
+- Checked: health, the contest list, rules, export, creating and deleting a contest, and a CSV upload.
+
+**Next:** unchanged. Waiting on the priority-order answer and the other open questions.
+
+---
+
 ## 29 Oct 2026 (late): wizard dropdowns no longer cut off
 
 **Asked:** the Derivation Rule and Agent Level dropdowns were cut off by the card around them, hiding some values.

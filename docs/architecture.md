@@ -3,7 +3,7 @@
 ## Pieces
 
 ```
-apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──▶ PostgreSQL 16 (Docker :5433)
+apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──▶ PostgreSQL 16 (Homebrew :5433)
         │                                      │
         ├────────── packages/rule-engine ◀─────┤   rule format · validation · Spark SQL / PySpark · text
         └────────── packages/contest ◀─────────┘   contest config shape · step validation · route labels · CSV parsing
