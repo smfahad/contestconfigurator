@@ -4,6 +4,24 @@ One entry per session, newest first.
 
 ---
 
+## 4 Nov 2026: database guide for developers
+
+**Asked:** a document on the database model, with an ERD, that developers can use as a guide to the structure.
+
+**Done:** rewrote `docs/data-model.md` as a database guide:
+- a Mermaid ERD of all nine tables (GitHub draws it), with foreign keys and JSON links told apart, plus the existing draw.io diagram;
+- a reference for every table: columns, keys, what each column means and what the app checks;
+- the structure inside `contest.config`, with a diagram and a cut-down MDRT 2026 example;
+- rule and contest lifecycles as state diagrams;
+- a table of the rules the app enforces rather than the database;
+- useful queries, how to make changes, and known gaps.
+
+Checked: every SQL query runs against Neon, all four diagrams render in Mermaid 11, and the claims match the code. That check found that gates use Milestone rules, not Eligibility.
+
+**Next:** unchanged. Set up Render (`deploy/README.md`).
+
+---
+
 ## 30 Oct 2026: Pipeline export popup fixed
 
 **Asked:** clicking Pipeline export seemed to do nothing.

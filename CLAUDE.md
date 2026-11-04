@@ -8,7 +8,7 @@ Read these before starting work. They hold the context from earlier sessions:
 @docs/decisions.md
 @docs/open-questions.md
 
-The contest screens spec (built up screen by screen) is in `docs/screens.md`. The session history is in `docs/activity-log.md`. The architecture is in `docs/architecture.md` (ER diagram in `docs/data-model.md`), and the rule JSON format for the data team is in `docs/rule-definition.md`.
+The contest screens spec (built up screen by screen) is in `docs/screens.md`. The session history is in `docs/activity-log.md`. The architecture is in `docs/architecture.md` (database guide and ER diagram in `docs/data-model.md`), and the rule JSON format for the data team is in `docs/rule-definition.md`.
 
 ## Keeping the record up to date
 
