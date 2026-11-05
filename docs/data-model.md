@@ -1,33 +1,21 @@
-# Database guide
+# Database model
 
-How the Contest Configurator stores its data in PostgreSQL, for developers working on the app or reading its data. Last checked against the database on 4 Nov 2026.
+How the Contest Configurator stores its data in PostgreSQL: the tables, their attributes, how they relate, what they hold, and example data. The examples come from the example data loaded by `npm run db:seed` (checked 5 Nov 2026).
 
-**Where things are defined**
+The tables are defined in `apps/api/migrations/*.sql`. The structure inside `contest.config` is defined in `packages/contest/src/index.ts`, and the rule definition format is in [rule-definition.md](rule-definition.md).
 
-| What | Where |
-|---|---|
-| Tables, columns, keys | `apps/api/migrations/*.sql` (run in name order when the API starts) |
-| The shape of `contest.config` | `packages/contest/src/index.ts` (`ContestConfig` and the types above it) |
-| The shape of a rule definition (`rule.draft`, `rule_version.definition`) | [rule-definition.md](rule-definition.md) |
-| The checks the app makes on top of the database | `apps/api/src/routes/*.ts` and `apps/api/src/library.ts` |
-| Why things are the way they are | [decisions.md](decisions.md) (D-xxx numbers below) |
+There are nine tables in four areas:
 
-**Which database**
-
-- **Normally:** the Neon project `rapid-dream-98511756`, branch `production`, running PostgreSQL 18 (D-052). `.env` holds two connection strings. `DATABASE_URL` is the pooled one, used for the app's queries. `DATABASE_URL_UNPOOLED` is the direct one, used for migrations (D-054).
-- **Offline:** local PostgreSQL 16 from Homebrew on port 5433 (`npm run db:up`, D-050). To use it, point `DATABASE_URL` at it and leave `DATABASE_URL_UNPOOLED` unset.
-- `npm run db:reset` wipes whichever database `.env` points at and loads the example data.
+| Area | Tables | What it holds |
+|---|---|---|
+| Catalogue | `catalogue_table`, `catalogue_field` | The Databricks tables and columns that rules can read |
+| Rule library | `rule`, `rule_version` | Rules, each with a working draft and numbered published versions that never change |
+| Contests | `contest`, `contest_rule` | One row per contest, plus the exact rule versions it uses |
+| Support | `lov`, `contest_file`, `schema_migrations` | Dropdown values, uploaded files, and which migrations have run |
 
 ---
 
-## 1. The big picture
-
-There are four areas:
-
-1. **Catalogue:** the Databricks tables and columns that rules can read.
-2. **Rule library:** rules, each with a working draft and numbered published versions that never change.
-3. **Contests:** one row per contest. Each pins the exact rule versions it uses.
-4. **Support tables:** dropdown values, uploaded files and the migration log.
+## Entity relationship diagram
 
 ```mermaid
 erDiagram
@@ -154,150 +142,339 @@ erDiagram
 
 **How to read it:**
 - **Solid lines** are foreign keys that Postgres enforces.
-- **Dashed lines** are links stored inside a JSON column or by name. Postgres can't check these, so the app does (see section 5).
-- `||--o{` means one to many.
+- **Dashed lines** are links stored inside a JSON column or by name. The app checks these, not the database.
+- `||--o{` means one to many, and `}o..o{` means many to many.
 
-The same diagram, coloured by area and with the inside of `contest.config` drawn out, is in draw.io format. The PNG has the diagram embedded, so open it in draw.io (desktop, or app.diagrams.net) to edit it.
+The same diagram, coloured by area and with the inside of `contest.config` drawn out, is below. The PNG has the diagram embedded, so you can open and edit it in draw.io (the desktop app, or app.diagrams.net).
 
 ![Contest Configurator data model](diagrams/data-model.drawio.png)
 
+## Relationships
+
+| From | To | How many | Linked by | Meaning |
+|---|---|---|---|---|
+| `catalogue_table` | `catalogue_field` | one to many | foreign key `table_id` | A table has many columns. Deleting the table deletes its columns. |
+| `rule` | `rule_version` | one to many | foreign key `rule_id` | Each publish adds a version. `rule.latest_version` names the current one. |
+| `rule_version` | `rule_version` | many to many | `depends_on` (JSON) | A version can read the outputs of other rules, pinned to exact versions. |
+| `rule_version` | `catalogue_table`, `catalogue_field` | many to many | `definition` (JSON), by name | A rule's definition names the fact table it reads (`"source"`) and the columns it uses (`"field"`). |
+| `contest` | `contest_rule` | one to many | foreign key `contest_id` | Every rule a contest uses. Deleting the contest deletes these rows. |
+| `rule` | `contest_rule` | one to many | foreign key `rule_id` | Which contests use a rule. A rule in use can't be deleted. |
+| `rule_version` | `contest_rule` | one to many | foreign key `rule_version_id` | The exact version each contest pins. |
+| `contest` | `lov` | many to many | codes inside `config` | The contest stores list value codes, for example `PRODUCTION_FACT.FYP`. |
+| `contest` | `contest_file` | many to many | file ids inside `config` | The logo, brochure and participant CSVs a contest uses. |
+
 ---
 
-## 2. Tables
+## Tables
 
-All IDs are `uuid` made by `gen_random_uuid()`. `created_at` and `updated_at` are set by the app (there are no triggers), so update `updated_at` in your own `UPDATE`s.
+All IDs are UUIDs. `created_at` and `updated_at` record when a row was added and last changed.
 
 ### catalogue_table
 
-The Databricks tables the rule builder offers (D-007). Managed on the Catalogue page.
+**What it holds:** one row for each Databricks table that rules can read. Managed on the Catalogue page.
 
-| Column | Type | Notes |
-|---|---|---|
-| `code` | text, unique | What rules call the table, for example `PRODUCTION_FACT`. Capital letters, numbers and `_`, starting with a letter. |
-| `label` | text | Shown in the builder ("Production"). |
-| `physical_name` | text | The real Databricks table name. |
-| `grain` | text | Plain-English note on what one row is. |
-| `role` | text | `AGENT`: one row per agent, joined into the agent's columns. `FACT`: many rows per agent, read by aggregate rules. |
-| `description`, `sort_order` | | Display only. |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `id` | uuid | yes | Primary key. |
+| `code` | text | yes | The name rules use for the table. Unique, and made of capital letters, numbers and `_`, starting with a letter. |
+| `label` | text | yes | The name shown in the rule builder. |
+| `physical_name` | text | yes | The real table name in Databricks. |
+| `grain` | text | yes | What one row is, in plain English. |
+| `role` | text | yes | `AGENT`: one row per agent, so its columns read as the agent's own. `FACT`: many rows per agent, read by aggregate rules (SUM, COUNT and so on). |
+| `description` | text | yes | Free text. Can be blank. |
+| `sort_order` | int | yes | Display order. |
 
-**Checks:** `code` and `role` can't change, and the table can't be deleted, once any rule reads it.
+**Relationships:** has many `catalogue_field` rows. Rule definitions refer to it by `code`.
+
+**Example data:**
+
+| code | label | physical_name | grain | role |
+|---|---|---|---|---|
+| `AGENT_FACT` | Agent facts | `gold.contest.agent_fact` | One row per agent | AGENT |
+| `PRODUCTION_FACT` | Production | `gold.contest.production_fact` | One row per policy event | FACT |
 
 ### catalogue_field
 
-The columns of each catalogue table.
+**What it holds:** one row for each column of a catalogue table. The column's type decides which operators the rule builder offers for it.
 
-| Column | Type | Notes |
-|---|---|---|
-| `table_id` | uuid → `catalogue_table` | Deleting the table deletes its columns. |
-| `name` | text | Unique within the table, and same pattern as `code`. Rules refer to a column by this name. |
-| `data_type` | text | `STRING`, `NUMBER`, `DATE` or `ENUM`. It decides which operators the builder offers. |
-| `allowed_values` | jsonb | `ENUM` only: `[{"value": "Y", "label": "Yes"}]`. |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `id` | uuid | yes | Primary key. |
+| `table_id` | uuid | yes | The table it belongs to (foreign key to `catalogue_table`). |
+| `name` | text | yes | The column name rules use. Unique within the table. |
+| `label` | text | yes | The name shown in the rule builder. |
+| `data_type` | text | yes | `STRING`, `NUMBER`, `DATE` or `ENUM` (a fixed list of values). |
+| `allowed_values` | jsonb | yes | For `ENUM` columns, the allowed values as `[{"value", "label"}]`. Empty for other types. |
+| `description` | text | yes | Free text. Can be blank. |
+| `sort_order` | int | yes | Display order. |
 
-**Checks:** `name` and `data_type` can't change, and the column can't be deleted, once any rule uses it. A rule's output column can't take the same name as a catalogue column.
+**Relationships:** belongs to one `catalogue_table`. Rule definitions refer to it by `name`.
+
+**Example data** (columns of `PRODUCTION_FACT`):
+
+| name | label | data_type | allowed_values |
+|---|---|---|---|
+| `AGENT_CODE` | Agent code | STRING | `[]` |
+| `BUSINESS_DATE` | Business date | DATE | `[]` |
+| `EVENTTYPEID` | Event type | ENUM | `[{"value": "NEW_BUSINESS", "label": "NEW_BUSINESS"}, {"value": "TOP_UP", …}, {"value": "REVERSAL", …}]` |
 
 ### rule
 
-One row per rule in the library. It holds the current name and settings, plus any unpublished draft (D-008).
+**What it holds:** one row per rule in the Rule Library. It holds the rule's current name and settings, plus any changes not yet published.
 
-| Column | Type | Notes |
-|---|---|---|
-| `rule_no` | serial, unique | The friendly number shown as #1, #2 and so on. |
-| `name` | text | Unique, ignoring case. |
-| `output_column` | text, unique | The column this rule produces, for example `DERIVED_FYP`. It is fixed after the first publish (D-011). |
-| `kind` | text | `FLAG` (Yes / No), `AGGREGATE` (SUM, COUNT and so on per agent) or `CALC` (a formula). It follows the draft, or the latest version when there's no draft. |
-| `purpose` | text | Which contest dropdown lists the rule (D-032, D-048). |
-| `draft` | jsonb, nullable | The definition being edited. `null` means the rule matches its latest version. |
-| `latest_version` | int, nullable | `null` until the first publish. Join on this to get the current version. |
-| `archived_at` | timestamptz, nullable | Archived rules can't be picked or published, but contests keep what they pinned (D-013). |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `id` | uuid | yes | Primary key. |
+| `rule_no` | serial | yes | A running number shown as #1, #2 and so on. Unique. |
+| `name` | text | yes | Unique, ignoring case. |
+| `output_column` | text | yes | The column this rule produces, for example `NON_ROOKIE`. It's unique, and it can't change after the first publish. |
+| `kind` | text | yes | `FLAG` (Yes / No), `AGGREGATE` (a SUM, COUNT, AVG, MIN or MAX per agent) or `CALC` (a formula). |
+| `purpose` | text | yes | Which contest dropdowns list the rule: `ELIGIBILITY`, `DERIVATION`, `MILESTONE`, `REWARD` or `GENERAL` (building blocks that other rules read). |
+| `description` | text | yes | Free text. Can be blank. |
+| `draft` | jsonb | no | The rule definition being edited. Empty when the rule matches its latest version. |
+| `draft_updated_at` | timestamptz | no | When the draft was last saved. |
+| `latest_version` | int | no | The current published version number. Empty until the first publish. |
+| `archived_at` | timestamptz | no | Set when the rule is archived. Archived rules can't be picked for new contests. |
+
+**Relationships:** has many `rule_version` rows, and is used by many `contest_rule` rows.
+
+**Example data:**
+
+```json
+{
+  "id": "858fd876-829e-4eae-b2e6-3c95d01bb2b7",
+  "rule_no": 2,
+  "name": "NON_ROOKIE_RULE",
+  "output_column": "NON_ROOKIE",
+  "kind": "FLAG",
+  "purpose": "ELIGIBILITY",
+  "description": "Example only: agents appointed before the rookie window.",
+  "draft": null,
+  "draft_updated_at": null,
+  "latest_version": 1,
+  "archived_at": null
+}
+```
 
 ### rule_version
 
-One row per publish. **Rows are never updated** (D-008). `name`, `output_column`, `kind`, `purpose` and `description` are copies taken at publish time, so a version stays readable even if the rule is renamed later.
+**What it holds:** one row per published version of a rule. **Versions never change once published.** The name, output column, kind, purpose and description are copied in at publish time, so each version stays complete on its own.
 
-| Column | Type | Notes |
-|---|---|---|
-| `rule_id`, `version` | unique together | Versions count 1, 2, 3 for each rule. |
-| `definition` | jsonb | **The source of truth** (D-002). The format is in [rule-definition.md](rule-definition.md). |
-| `depends_on` | jsonb | The exact versions of other rules this one reads: `[{"rule_id", "version", "output_column"}]` (D-012). |
-| `output_type`, `output_values` | text, jsonb | What the rule produces, for example `ENUM` with `[{"value": "Y"}, {"value": "N"}]`. |
-| `readable_text`, `compiled_sql`, `compiled_pyspark` | text | Generated from `definition` by `@cc/rule-engine`, and stored so people and the pipeline can read them. Never edit these by hand. |
-| `definition_hash` | text | Used to skip publishing when nothing has changed. |
-| `note` | text | The publisher's change note. |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `id` | uuid | yes | Primary key. Contests pin this id. |
+| `rule_id` | uuid | yes | The rule it belongs to (foreign key to `rule`). |
+| `version` | int | yes | 1, 2, 3 and so on. Unique per rule. |
+| `name`, `output_column`, `kind`, `purpose`, `description` | text | yes | Copies of the rule's settings at publish time. |
+| `output_type` | text | no | What the rule gives: `FLAG`, `NUMBER`, `STRING` and so on. |
+| `output_values` | jsonb | yes | The possible values for Yes / No and list outputs, for example `["Y", "N"]`. |
+| `definition` | jsonb | yes | **The rule itself**, as a JSON tree of conditions and expressions. This is the source of truth. See [rule-definition.md](rule-definition.md). |
+| `depends_on` | jsonb | yes | The exact versions of other rules this one reads, as `[{"rule_id", "version", "output_column"}]`. Empty if it reads only catalogue tables. |
+| `readable_text` | text | yes | The rule in plain English, generated from `definition`. |
+| `compiled_sql` | text | yes | Spark SQL generated from `definition`. |
+| `compiled_pyspark` | text | yes | PySpark generated from `definition`. |
+| `definition_hash` | text | yes | A fingerprint of `definition`, used to skip publishing when nothing has changed. |
+| `note` | text | yes | The publisher's change note. |
+| `published_at` | timestamptz | yes | When it was published. |
 
-**Stage** (run order, D-005) isn't stored. It's worked out from `depends_on` whenever it's needed: a rule that reads only source tables is stage 1, and a rule that reads stage-n outputs is stage n + 1.
+**Relationships:** belongs to one `rule`. It reads other versions through `depends_on`, refers to catalogue tables and columns by name in `definition`, and is pinned by `contest_rule` rows.
+
+**Example data:**
+
+```json
+{
+  "id": "9e56e566-3f09-4d4e-a7cd-32b5770dd3a3",
+  "rule_id": "858fd876-829e-4eae-b2e6-3c95d01bb2b7",
+  "version": 1,
+  "name": "NON_ROOKIE_RULE",
+  "output_column": "NON_ROOKIE",
+  "kind": "FLAG",
+  "purpose": "ELIGIBILITY",
+  "output_type": "FLAG",
+  "output_values": ["Y", "N"],
+  "definition": {
+    "schema_version": 1,
+    "kind": "FLAG",
+    "condition": {
+      "id": "m6t2gt2h", "type": "group", "mode": "ALL",
+      "children": [
+        { "id": "uikd69kt", "type": "condition", "field": "APPOINTMENT_DATE", "operator": "LT",
+          "value": { "type": "literal", "value": "2025-10-01" } }
+      ]
+    },
+    "source": null, "aggregate": null, "expression": null
+  },
+  "depends_on": [],
+  "readable_text": "NON_ROOKIE = Y when appointment date is before 1 Oct 2025; otherwise N.",
+  "compiled_sql": "SELECT AGENT_CODE, CASE WHEN APPOINTMENT_DATE < DATE'2025-10-01' THEN 'Y' ELSE 'N' END AS NON_ROOKIE FROM contest_agent_table;",
+  "compiled_pyspark": "df = df.withColumn(\"NON_ROOKIE\", F.when(F.col(\"APPOINTMENT_DATE\") < F.to_date(F.lit(\"2025-10-01\")), F.lit(\"Y\")).otherwise(F.lit(\"N\")))",
+  "definition_hash": "fnv1a:ee461f2c",
+  "note": "Example data",
+  "published_at": "2026-10-30T08:22:40Z"
+}
+```
+
+A rule that reads other rules has a `depends_on` like this:
+
+```json
+[
+  { "rule_id": "9cc67189-b841-4f05-946b-505682b81357", "version": 1, "output_column": "ROOKIE_AGENT" },
+  { "rule_id": "858fd876-829e-4eae-b2e6-3c95d01bb2b7", "version": 1, "output_column": "NON_ROOKIE" }
+]
+```
 
 ### contest
 
-One row per contest. The **Overview** step is stored in columns, and steps 2 to 6 are stored in `config` (section 3, D-045).
+**What it holds:** one row per contest. The Overview step of the wizard is stored in columns. Steps 2 to 6 (Agent Eligibility, Metrics Derivation, Rewards Qualification, Milestones Display and Content) are stored together in `config` (see [Inside contest.config](#inside-contestconfig)).
 
-| Column | Type | Notes |
-|---|---|---|
-| `bulletin_number` | text | The contest's business key, which the pipeline uses to find it (D-020). It is unique ignoring case, but only once filled in: drafts may leave it blank. |
-| `name`, `start_date`, `end_date`, `visible_until` | | `visible_until` must be on or after `end_date` (D-016). |
-| `submission_different`, `submission_start_date`, `submission_end_date` | | A separate date window for rules, which must sit inside the contest period (D-017). When `submission_different` isn't true, the export uses the contest dates instead. |
-| `status` | text | `DRAFT`, `PENDING_APPROVAL` or `APPROVED` (section 4). |
-| `config` | jsonb | Segments, metrics, gates, reward definitions, total rewards and content. |
-| `submitted_at`, `approved_at`, `rejection_comment` | | The approval trail. |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `id` | uuid | yes | Primary key. |
+| `bulletin_number` | text | no | The contest's business key, which the pipeline uses to find it. Unique, ignoring case, once filled in. Drafts may leave it blank. |
+| `name` | text | yes | The contest name. Can be blank in a draft. |
+| `start_date`, `end_date` | date | no | The contest period. |
+| `visible_until` | date | no | How long agents can see the contest in PRUForce. On or after `end_date`. |
+| `submission_different` | boolean | no | Whether the submission period differs from the contest period. |
+| `submission_start_date`, `submission_end_date` | date | no | The submission period, inside the contest period. Only used when `submission_different` is true. |
+| `status` | text | yes | `DRAFT` (being built), `PENDING_APPROVAL` (submitted) or `APPROVED` (locked). Scheduled, Ongoing and Ended aren't stored: they come from today's date compared with the contest dates. |
+| `config` | jsonb | yes | Wizard steps 2 to 6: segments, metrics, gates, reward definitions, total rewards and content. |
+| `submitted_at` | timestamptz | no | When it was submitted for approval. |
+| `approved_at` | timestamptz | no | When it was approved. |
+| `rejection_comment` | text | yes | Why it was last rejected. Blank otherwise. |
 
-**Not stored:** Scheduled, Ongoing and Ended. They come from today's date (in `APP_TIMEZONE`) compared with `start_date` and `end_date` (`tabFor()` in `packages/contest`).
+**Relationships:** has many `contest_rule` rows. `config` refers to `lov` codes and `contest_file` ids.
 
-**Checks** (in the app, because drafts can be half-filled): dates, required fields and every rule reference are checked when the contest is submitted, not when it's saved (D-019).
+**Example data** (`config` is shown in the next section):
+
+```json
+{
+  "id": "1499e2b7-ac6c-45fe-bfd2-791a148d788a",
+  "bulletin_number": "765",
+  "name": "MDRT 2026",
+  "start_date": "2026-01-01",
+  "end_date": "2026-12-31",
+  "visible_until": "2027-03-31",
+  "submission_different": false,
+  "submission_start_date": null,
+  "submission_end_date": null,
+  "status": "DRAFT",
+  "config": { "…": "see Inside contest.config" },
+  "submitted_at": null,
+  "approved_at": null,
+  "rejection_comment": ""
+}
+```
 
 ### contest_rule
 
-A copy of every rule pick inside `contest.config`, one row per place it's used. It lets the rule library answer "which contests use this rule, at which version?" with a join, and stops a rule in use from being deleted.
+**What it holds:** one row for every place a contest uses a rule, with the version it pins. It copies the rule picks inside `contest.config`, so it's always rewritten when the contest is saved. It lets the Rule Library see which contests use a rule, and at which version.
 
-| Column | Type | Notes |
-|---|---|---|
-| `contest_id` | uuid → `contest` | Deleting the contest deletes its rows. |
-| `usage` | text | Where in the config: `segment:<id>`, `metric:<id>`, `gate:<id>`, `route:<id>` or `reward:<id>`. The id is the 8-character id of that item inside `config`. |
-| `rule_id` | uuid → `rule` | No cascade, so the database itself refuses to delete a rule a contest uses. |
-| `rule_version_id` | uuid → `rule_version` | The pinned version. |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `contest_id` | uuid | yes | The contest (foreign key to `contest`). Part of the primary key. |
+| `usage` | text | yes | Where in the contest the rule is used: `segment:<id>`, `metric:<id>`, `gate:<id>`, `route:<id>` or `reward:<id>`. The id is that item's id inside `config`. Part of the primary key. |
+| `rule_id` | uuid | yes | The rule (foreign key to `rule`). |
+| `rule_version_id` | uuid | yes | The pinned version (foreign key to `rule_version`). |
 
-**Primary key:** (`contest_id`, `usage`). **Index:** `rule_id`.
+**Relationships:** belongs to one `contest`, one `rule` and one `rule_version`.
 
-**How it's kept in step:** every contest save deletes the contest's rows and re-inserts them from `ruleRefs(config)`, inside the same transaction. Never write to it directly.
+**Example data** (some of MDRT 2026's rows):
+
+| contest_id | usage | rule_id | rule_version_id |
+|---|---|---|---|
+| `1499e2b7-…` | `segment:kzrhjdt8` | `858fd876-…` (NON_ROOKIE_RULE) | `9e56e566-…` (v1) |
+| `1499e2b7-…` | `metric:r0opom3r` | `20a23a43-…` | `134842bb-…` |
+| `1499e2b7-…` | `gate:cd6wyurg` | `02c79336-…` | `98679a6d-…` |
+| `1499e2b7-…` | `route:qf0pnvp6` | `48645edf-…` (Milestone Threshold Rule) | `90bf65e8-…` |
 
 ### lov
 
-Lists of values for the wizard's dropdowns (D-026). Managed on the Lists of values page. Contests store the `code`, never the label.
+**What it holds:** the values for the wizard's dropdowns ("lists of values"), managed on the Lists of values page. Contests store the `code`, never the label, so labels can be changed safely.
 
-| Column | Type | Notes |
-|---|---|---|
-| `list_code`, `code` | unique together | `list_code` names the list. `code` is what contests store. |
-| `label` | text | What people see. |
-| `active` | boolean | Inactive values stay valid in old contests but aren't offered for new ones. |
-| `attrs` | jsonb | Extras per list (below). |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `id` | uuid | yes | Primary key. |
+| `list_code` | text | yes | Which list the value belongs to. |
+| `code` | text | yes | What contests store. Unique within its list. |
+| `label` | text | yes | What people see. |
+| `sort_order` | int | yes | Display order within the list. |
+| `active` | boolean | yes | Inactive values stay valid in old contests but aren't offered for new ones. |
+| `attrs` | jsonb | yes | Extra details for some lists (below). Empty for the rest. |
 
-| `list_code` | Values in the example data | `attrs` |
-|---|---|---|
-| `AGENT_LEVEL` | 6 (UM1, UM2, AM, SAM, Agent, GM) | none. `ALL` isn't a row: it's stored on the segment directly (D-027). |
-| `BASE_METRIC` | 5 (FYP, FYC, two TPCs, Total Income) | `{"parent": "PRODUCTION_FACT", "attribute": "FYP"}`. The code is `PARENT.ATTRIBUTE` (D-028). |
-| `REWARD_TYPE` | 1 | none |
-| `REWARD_RESOLUTION`, `REWARD_CAP_INSTANCE`, `RECURRENCE`, `TOTAL_REWARDS` | 6, 6, 6, 3 | `{"help": "..."}`, the one-line help shown in the wizard (D-040). |
+**The lists:**
 
-**Checks:** a value that any contest uses can't be deleted, only made inactive.
+| list_code | Used for | Values | attrs |
+|---|---|---|---|
+| `AGENT_LEVEL` | Segment agent levels | UM1, UM2, AM, SAM, GM, Agent | none. "All levels" isn't a row: it's stored as `ALL` on the segment. |
+| `BASE_METRIC` | Metric base metric | FYP, FYC, TPC (With Repricing), TPC (Without Repricing), Total Income | `parent` (a catalogue table) and `attribute` (a column). The code is `PARENT.ATTRIBUTE`. |
+| `REWARD_TYPE` | Reward type | Digital Recognition | none |
+| `REWARD_RESOLUTION` | Reward resolution | 6 values | `help`: one line shown in the wizard |
+| `REWARD_CAP_INSTANCE` | Reward cap instance | 6 values | `help` |
+| `RECURRENCE` | Reward recurrence | 6 values | `help` |
+| `TOTAL_REWARDS` | Total rewards across reward definitions | 3 values | `help` |
+
+**Relationships:** contests refer to values by `code` inside `config`.
+
+**Example data:**
+
+| list_code | code | label | sort_order | active | attrs |
+|---|---|---|---|---|---|
+| `AGENT_LEVEL` | `UM1` | UM1 | 1 | true | `{}` |
+| `BASE_METRIC` | `PRODUCTION_FACT.FYP` | FYP | 1 | true | `{"parent": "PRODUCTION_FACT", "attribute": "FYP"}` |
+| `BASE_METRIC` | `INCOME_FACT.QUALIFYING_INCOME` | Total Income | 5 | true | `{"parent": "INCOME_FACT", "attribute": "QUALIFYING_INCOME"}` |
+| `REWARD_RESOLUTION` | `HIGHEST_TIER_WINS` | Highest Tier Wins | 3 | true | `{"help": "Only the rewards of the top-priority milestone reached are given."}` |
 
 ### contest_file
 
-Uploaded files (D-044, D-025). Files are uploaded before the contest is saved, so there's no `contest_id`. `contest.config` refers to them by `id`.
+**What it holds:** uploaded files: contest logos, brochures and participant lists. Files are uploaded before the contest is saved, so a file isn't tied to a contest here. Instead, the contest's `config` stores the file's `id`.
 
-| Column | Type | Notes |
-|---|---|---|
-| `kind` | text | `LOGO` (JPG or PNG, up to 5 MB), `BROCHURE` (PDF, JPG or PNG, up to 10 MB) or `PARTICIPANTS` (CSV, up to 10 MB). |
-| `name`, `mime`, `size` | | The original file name, type and size in bytes. |
-| `data` | bytea | The file itself. Reads go through `GET /api/files/:id`, so it can move to object storage later. |
-| `agent_ids` | jsonb | `PARTICIPANTS` only: the parsed agent IDs, with blanks and duplicates removed, for example `["A100", "A101"]`. |
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `id` | uuid | yes | Primary key. Stored in `contest.config`. |
+| `kind` | text | yes | `LOGO` (JPG or PNG, up to 5 MB), `BROCHURE` (PDF, JPG or PNG, up to 10 MB) or `PARTICIPANTS` (a CSV of agent IDs, up to 10 MB). |
+| `name` | text | yes | The original file name. |
+| `mime` | text | yes | The file type, for example `text/csv`. |
+| `size` | int | yes | Size in bytes. |
+| `data` | bytea | yes | The file itself. |
+| `agent_ids` | jsonb | no | For `PARTICIPANTS` only: the agent IDs read from the CSV, with blanks and duplicates removed. |
+
+**Relationships:** contests refer to files by `id` inside `config` (segment participants, and the content logo and brochure).
+
+**Example data** (a participant list; the example contest has none):
+
+```json
+{
+  "id": "3a8fe549-3dd5-49cf-8d28-3cca1fb7718d",
+  "kind": "PARTICIPANTS",
+  "name": "rookie-agents.csv",
+  "mime": "text/csv",
+  "size": 24,
+  "data": "<the CSV file's bytes>",
+  "agent_ids": ["A100", "A101", "A102"]
+}
+```
 
 ### schema_migrations
 
-Which files in `apps/api/migrations` have run (`name`, `applied_at`). The API applies the missing ones in name order when it starts.
+**What it holds:** one row for each migration file in `apps/api/migrations` that has been run. The API runs any missing ones, in name order, when it starts.
+
+| Attribute | Type | Required | Description |
+|---|---|---|---|
+| `name` | text | yes | The file name. Primary key. |
+| `applied_at` | timestamptz | yes | When it ran. |
+
+**Example data:**
+
+| name | applied_at |
+|---|---|
+| `001_init.sql` | 2026-10-30 08:22 UTC |
+| `002_contest_wizard.sql` | 2026-10-30 08:22 UTC |
 
 ---
 
-## 3. Inside contest.config
+## Inside contest.config
 
-`config` is one JSON document per contest. It's always read and saved whole. Its TypeScript types are in `packages/contest/src/index.ts`, and `normaliseConfig()` fills in any missing parts when a contest is loaded or saved.
+`config` is one JSON document per contest. It holds wizard steps 2 to 6, and it's always read and saved as a whole.
 
 ```mermaid
 erDiagram
@@ -338,6 +515,9 @@ erDiagram
         RuleRef rule "MILESTONE"
         array segment_ids
     }
+    reward_definition {
+        string id
+    }
     milestone {
         string id
         int priority
@@ -367,44 +547,112 @@ erDiagram
     }
 ```
 
-**How the links inside config work:**
-- **Item ids** are 8-character random strings made by `newId()` in the browser, for example `kzrhjdt8`. They're unique within the contest, not globally.
-- **A RuleRef** is `{"rule_id", "rule_version_id"}`, which pins one published version. Each one is mirrored in `contest_rule`.
-- **A FileRef** is `{"id", "name", "count"}`. `id` is a `contest_file.id`, and `count` is the number of agent IDs (participants only).
-- **`segment_ids`** point at `segments[].id` in the same contest.
-- **`derived_names`** on a route point at metrics **by `derived_name`**, not by id. That's because several metric cards can share one derived name for different segments (D-031).
-- **The derived column name** comes from the derived name: `derivedColumn("Derived FYP")` gives `DERIVED_FYP`.
+### Building blocks
 
-**Example**, cut down from the MDRT 2026 contest in the example data (one item of each list):
+| Name | Shape | What it holds |
+|---|---|---|
+| Item `id` | string | An 8-character id, for example `kzrhjdt8`, unique within the contest. `contest_rule.usage` uses it. |
+| `RuleRef` | `{"rule_id", "rule_version_id"}` | A pinned published rule version. Every one is also a row in `contest_rule`. |
+| `FileRef` | `{"id", "name", "count"}` | An uploaded file. `id` is a `contest_file.id`, and `count` is the number of agent IDs (participant lists only). |
+
+### Objects and attributes
+
+| Object | Attribute | Type | Description |
+|---|---|---|---|
+| **config** | `segments` | segment[] | Agent Eligibility step. At least one. |
+| | `metrics` | metric[] | Metrics Derivation step. |
+| | `gates` | gate[] | Common qualifications on the Rewards Qualification step. |
+| | `reward_definitions` | reward_definition[] | Rewards Qualification step. |
+| | `total_rewards` | string | How several reward definitions combine for an agent (`TOTAL_REWARDS` code). |
+| | `content` | content | Content step. |
+| **segment** | `id` | string | |
+| | `name` | string | Unique within the contest. Later steps pick segments by it. |
+| | `levels` | string[] | `AGENT_LEVEL` codes, or `["ALL"]` for every level, including levels added later. |
+| | `as_on_date` | date | The date the agent's level and agent rule are checked on. |
+| | `agent_rule` | RuleRef, optional | An Eligibility rule. The agent must have Y. |
+| | `participants` | FileRef, optional | A participant list. The agent must be in it. |
+| **metric** | `id` | string | |
+| | `base_metric` | string | A `BASE_METRIC` code, for example `PRODUCTION_FACT.FYP`. |
+| | `derived_name` | string | The metric's name, for example "Derived FYP". Its column name is this in capitals with `_` (`DERIVED_FYP`). Several metrics can share a name if their segments differ. |
+| | `rule` | RuleRef | A Derivation rule that works out the value. |
+| | `segment_ids` | string[] | The segments the metric is worked out for. |
+| **gate** | `id` | string | |
+| | `criteria_name` | string | The qualification's name, for example "Minimum TPC". |
+| | `rule` | RuleRef | A Milestone rule that must be Y before an agent can reach any milestone. |
+| | `segment_ids` | string[] | The segments it applies to. |
+| **reward_definition** | `id` | string | |
+| | `milestones` | milestone[] | |
+| **milestone** | `id` | string | |
+| | `priority` | int | The milestone's order, for example 1, 2, 3. |
+| | `name` | string | For example MDRT, COT or TOT. |
+| | `routes` | route[] | The ways to reach the milestone. |
+| | `rewards` | reward[] | What reaching it earns. |
+| **route** | `id` | string | |
+| | `segment_ids` | string[] | The segments the route applies to. |
+| | `derived_names` | string[] | The metrics checked, by `derived_name`. Several are added together. |
+| | `value` | number | The milestone value to reach, for example 2,390,400. |
+| | `rule` | RuleRef | A Milestone rule that compares the metrics with the value. |
+| **reward** | `id` | string | |
+| | `type` | string | A `REWARD_TYPE` code. |
+| | `object_value` | string | What is given, for example "TOT Status Level". |
+| | `resolution` | string | A `REWARD_RESOLUTION` code. |
+| | `cap_value` | int | The reward cap, a whole number of at least 1. |
+| | `cap_instance` | string | A `REWARD_CAP_INSTANCE` code: what the cap counts per. |
+| | `recurrence` | string | A `RECURRENCE` code. |
+| | `rule` | RuleRef | A Reward rule. The agent must also have Y. |
+| **content** | `logo` | FileRef, optional | The contest logo. |
+| | `brochure` | FileRef, optional | The contest brochure. |
+| | `notes` | string | Free text. |
+
+### Example data
+
+From MDRT 2026, cut down to one item of each list:
 
 ```json
 {
   "segments": [{
-    "id": "kzrhjdt8", "name": "Non-Rookie Agent", "levels": ["ALL"], "as_on_date": "2026-12-31",
-    "agent_rule": { "rule_id": "858fd876-…", "rule_version_id": "9e56e566-…" },
+    "id": "kzrhjdt8",
+    "name": "Non-Rookie Agent",
+    "levels": ["ALL"],
+    "as_on_date": "2026-12-31",
+    "agent_rule": { "rule_id": "858fd876-829e-4eae-b2e6-3c95d01bb2b7", "rule_version_id": "9e56e566-3f09-4d4e-a7cd-32b5770dd3a3" },
     "participants": null
   }],
   "metrics": [{
-    "id": "r0opom3r", "base_metric": "PRODUCTION_FACT.FYP", "derived_name": "Derived FYP",
-    "rule": { "rule_id": "20a23a43-…", "rule_version_id": "134842bb-…" },
+    "id": "r0opom3r",
+    "base_metric": "PRODUCTION_FACT.FYP",
+    "derived_name": "Derived FYP",
+    "rule": { "rule_id": "20a23a43-23e0-4e47-8925-c0a1ba9ea08e", "rule_version_id": "134842bb-a83b-467d-9319-fe4eb52ff94c" },
     "segment_ids": ["7af2w12g", "kzrhjdt8"]
   }],
   "gates": [{
-    "id": "cd6wyurg", "criteria_name": "Minimum TPC", "segment_ids": ["7af2w12g", "kzrhjdt8"],
-    "rule": { "rule_id": "02c79336-…", "rule_version_id": "98679a6d-…" }
+    "id": "cd6wyurg",
+    "criteria_name": "Minimum TPC",
+    "rule": { "rule_id": "02c79336-65ad-4fbd-95a7-b276302e4829", "rule_version_id": "98679a6d-9db6-4842-8af2-ea118695eddc" },
+    "segment_ids": ["7af2w12g", "kzrhjdt8"]
   }],
   "reward_definitions": [{
     "id": "c9aytz24",
     "milestones": [{
-      "id": "ane3h1b4", "priority": 1, "name": "TOT",
+      "id": "ane3h1b4",
+      "priority": 1,
+      "name": "TOT",
       "routes": [{
-        "id": "qf0pnvp6", "segment_ids": ["7af2w12g", "kzrhjdt8"], "derived_names": ["Derived FYP"], "value": 2390400,
-        "rule": { "rule_id": "48645edf-…", "rule_version_id": "90bf65e8-…" }
+        "id": "qf0pnvp6",
+        "segment_ids": ["7af2w12g", "kzrhjdt8"],
+        "derived_names": ["Derived FYP"],
+        "value": 2390400,
+        "rule": { "rule_id": "48645edf-8f34-4aee-8b40-7762d1c84ff5", "rule_version_id": "90bf65e8-d8eb-451f-a732-bae5cdc78078" }
       }],
       "rewards": [{
-        "id": "y281oo4o", "type": "DIGITAL_RECOGNITION", "object_value": "TOT Status Level",
-        "resolution": "HIGHEST_TIER_WINS", "cap_value": 1, "cap_instance": "PER_PARTICIPANT", "recurrence": "ONCE",
-        "rule": { "rule_id": "cf963f44-…", "rule_version_id": "9992776e-…" }
+        "id": "y281oo4o",
+        "type": "DIGITAL_RECOGNITION",
+        "object_value": "TOT Status Level",
+        "resolution": "HIGHEST_TIER_WINS",
+        "cap_value": 1,
+        "cap_instance": "PER_PARTICIPANT",
+        "recurrence": "ONCE",
+        "rule": { "rule_id": "cf963f44-174b-4ea2-9fb6-d34b2239e4ca", "rule_version_id": "9992776e-c658-4ded-9d74-c6e834c6e3d6" }
       }]
     }]
   }],
@@ -413,155 +661,4 @@ erDiagram
 }
 ```
 
-**Why one JSON column:** the later steps nest four levels deep (reward definition → milestone → route or reward → lists of segments and metrics). They change as the screens are refined, and they're always read and written as a whole. Keeping them in `config` means a screen change needs no migration. `packages/contest` validates the document, and `contest_rule` keeps the rule links queryable (D-045).
-
----
-
-## 4. Lifecycles
-
-### Rules
-
-```mermaid
-stateDiagram-v2
-    [*] --> Draft: create (rule row, draft set, latest_version null)
-    Draft --> Published: publish (adds rule_version 1, draft cleared)
-    Published --> Editing: save changes (draft set again)
-    Editing --> Published: publish (adds the next rule_version)
-    Editing --> Published: discard draft
-    Published --> Archived: archive (archived_at set)
-    Archived --> Published: unarchive
-    Draft --> [*]: delete
-    Published --> [*]: delete, only if nothing uses it
-```
-
-- **Publishing** checks and compiles the draft with `@cc/rule-engine`, then inserts a `rule_version` and sets `rule.latest_version` (`publishRule()` in `apps/api/src/library.ts`). If the definition, name, description and purpose match the latest version, no version is added.
-- **A draft may only read published rules**, and publishing records their exact versions in `depends_on` (D-012).
-- **Deleting a rule** is blocked if any contest pins it (`contest_rule`) or any published version of another rule reads it (`depends_on`). Archive it instead (D-013). When a delete is allowed, its versions go with it (`ON DELETE CASCADE`).
-
-### Contests
-
-```mermaid
-stateDiagram-v2
-    [*] --> DRAFT: create
-    DRAFT --> DRAFT: save (any time, partial is fine)
-    DRAFT --> PENDING_APPROVAL: submit (every step checked, submitted_at set)
-    PENDING_APPROVAL --> APPROVED: approve (approved_at set)
-    PENDING_APPROVAL --> DRAFT: reject (rejection_comment set)
-    APPROVED --> APPROVED: locked. Scheduled, Ongoing or Ended come from the dates
-    DRAFT --> [*]: delete
-    PENDING_APPROVAL --> [*]: delete
-```
-
-- **Only drafts can be changed.** Approved contests can't be changed or deleted (D-018). Whether they can be reopened is open question 4.
-- **One person can do every step for now**, including approving their own contest, because there's no sign-in yet (open question 3).
-
----
-
-## 5. Rules the app enforces (not the database)
-
-Postgres enforces the primary keys, foreign keys, unique indexes and `CHECK`s shown above. Everything below is checked in the API instead, so **go through the API**, or copy these checks, if you ever write to the database another way.
-
-| Rule | Where it's checked |
-|---|---|
-| Published versions never change | No route updates `rule_version`. |
-| `output_column` is fixed after the first publish, and never clashes with another rule or a catalogue column | `PUT /api/rules/:id`, `checkHeader()` in `routes/rules.ts` |
-| Rule definitions are valid, and their purpose matches their output (Eligibility, Milestone and Reward give Yes / No; Derivation gives a number) | `publishRule()` via `@cc/rule-engine` (D-048) |
-| Catalogue columns and tables that rules use can't be renamed, retyped or deleted | `routes/catalogue.ts`, by searching rule definitions and drafts for `"field": "NAME"` and `"source": "CODE"` |
-| A rule in use can't be deleted | `DELETE /api/rules/:id` (and the `contest_rule.rule_id` foreign key) |
-| `contest_rule` matches `config` | Rewritten on every contest save in `save()`, `routes/contests.ts` |
-| A pinned rule version must exist and belong to the rule | `save()`, `routes/contests.ts` |
-| Bulletin numbers are unique (with a friendlier message than the index gives) | `save()`, `routes/contests.ts` |
-| Every step is complete, dates are in order, segment names are unique, lov codes exist, and rules have the right purpose | `validateAll()` in `packages/contest`, on submit (and in the wizard on Next) |
-| Only drafts can be edited. Only pending contests can be approved or rejected. Approved contests can't be deleted | `routes/contests.ts` |
-| A lov value in use can't be deleted | `DELETE /api/lovs/:id`, by searching `contest.config` for `"CODE"` |
-| Uploads are the right type and size, and participant CSVs parse | `POST /api/files` and `parseParticipants()` |
-
----
-
-## 6. Useful queries
-
-**The current version of every rule that isn't archived:**
-
-```sql
-SELECT r.rule_no, r.name, r.purpose, v.version, v.output_column, v.published_at
-FROM rule r
-JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version
-WHERE r.archived_at IS NULL
-ORDER BY r.rule_no;
-```
-
-**Rules with unpublished changes:**
-
-```sql
-SELECT rule_no, name, latest_version, draft_updated_at FROM rule WHERE draft IS NOT NULL;
-```
-
-**Where a rule is used, and at which version:**
-
-```sql
-SELECT c.bulletin_number, c.name, cr.usage, v.version
-FROM contest_rule cr
-JOIN contest c ON c.id = cr.contest_id
-JOIN rule_version v ON v.id = cr.rule_version_id
-JOIN rule r ON r.id = cr.rule_id
-WHERE r.output_column = 'MILESTONE_REACHED';
-```
-
-**Published versions that read a rule** (the `@>` operator checks whether one JSON array contains another):
-
-```sql
-SELECT r.name, v.version
-FROM rule_version v JOIN rule r ON r.id = v.rule_id
-WHERE v.depends_on @> jsonb_build_array(jsonb_build_object('rule_id', (SELECT id FROM rule WHERE output_column = 'NON_ROOKIE')));
-```
-
-**A contest's segments, with participant counts:**
-
-```sql
-SELECT s->>'name' AS segment, s->'levels' AS levels, s->>'as_on_date' AS as_on_date,
-       jsonb_array_length(f.agent_ids) AS participants
-FROM contest c
-CROSS JOIN jsonb_array_elements(c.config->'segments') s
-LEFT JOIN contest_file f ON f.id = (s->'participants'->>'id')::uuid
-WHERE c.bulletin_number = '765';
-```
-
-**Every route of a contest, with its milestone and value:**
-
-```sql
-SELECT m->>'name' AS milestone, (m->>'priority')::int AS priority, r->'derived_names' AS metrics, (r->>'value')::numeric AS value
-FROM contest c
-CROSS JOIN jsonb_array_elements(c.config->'reward_definitions') d
-CROSS JOIN jsonb_array_elements(d->'milestones') m
-CROSS JOIN jsonb_array_elements(m->'routes') r
-WHERE c.bulletin_number = '765'
-ORDER BY priority;
-```
-
-**Uploads no contest refers to** (see open question 14):
-
-```sql
-SELECT f.id, f.kind, f.name, f.created_at
-FROM contest_file f
-WHERE NOT EXISTS (SELECT 1 FROM contest c WHERE c.config::text LIKE '%' || f.id || '%');
-```
-
-For the pipeline, don't query these tables directly. Use `GET /api/contests/:id/export`, which brings together the config, every pinned rule version and the versions they read, the stages, the base metric parents and the participant IDs in one document (D-046).
-
----
-
-## 7. Making changes
-
-- **A new table or column:** add the next numbered file to `apps/api/migrations/` (for example `003_xxx.sql`). Never edit a migration that has already run, because `schema_migrations` won't re-run it. Test it on a Neon branch first, and remember migrations run over `DATABASE_URL_UNPOOLED`.
-- **A new wizard field:** usually no migration. Add it to the types and `emptyX()` helpers in `packages/contest`, default it in `normaliseConfig()` so older contests still load, and add its checks to `validateAll()`. If it pins a rule, add it to `ruleRefs()` with a new `usage` prefix.
-- **A new dropdown list:** add rows to `lov` with a new `list_code` (in the seed, or on the Lists of values page). Then reference the `list_code` in `packages/contest` validation.
-- **A new kind of upload:** add it to the `kind` check (in a migration) and to `KINDS` in `routes/files.ts`.
-- **Example data:** `apps/api/src/scripts/seed.ts`. `npm run db:seed` loads it only into an empty database, and `npm run db:reset` wipes the database first.
-
-## 8. Known gaps
-
-- **Links inside JSON aren't checked by Postgres:** file ids, segment ids, derived names and lov codes in `config`, and columns in rule definitions. The app checks them (section 5).
-- **Some in-use checks search JSON text:** the catalogue and lov delete checks use `LIKE` over JSON. That's fine at this size, but it would need an index or a lookup table if the data grows a lot.
-- **Uploads are never cleaned up:** abandoned uploads stay in `contest_file` (open question 14).
-- **There's no history of edits** to drafts or contests, only to published rule versions. The approval trail is just `submitted_at`, `approved_at` and the last `rejection_comment`.
-- **There are no users yet**, so nothing records who created, published or approved what (open question 3).
+A segment with a participant list has a FileRef like this: `"participants": { "id": "3a8fe549-3dd5-49cf-8d28-3cca1fb7718d", "name": "rookie-agents.csv", "count": 3 }`.

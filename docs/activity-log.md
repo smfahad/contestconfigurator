@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 5 Nov 2026: database guide narrowed to the model
+
+**Asked:** no queries in the database guide. Just the model, attributes, relationships, what each table holds and example data.
+
+**Done:** rewrote `docs/data-model.md`. It now has the ERD, a relationships table, and for every table what it holds, its attributes (type, required, description), its relationships and example data from the seed. `contest.config` gets the same treatment. Removed the queries, lifecycles, app-enforced rules, how-to-change and known-gaps sections. Both Mermaid diagrams render.
+
+**Next:** unchanged. Set up Render (`deploy/README.md`).
+
+---
+
 ## 4 Nov 2026: database guide for developers
 
 **Asked:** a document on the database model, with an ERD, that developers can use as a guide to the structure.
