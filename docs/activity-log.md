@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 5 Nov 2026: database model as a Word file
+
+**Asked:** a .docx of the data model.
+
+**Done:** added `docs/data-model.docx`, built from `docs/data-model.md`. It's A4, 14 pages, with the ERDs as images, the coloured draw.io overview on a landscape page, and every attribute table and example. It passes the Word format checks and was checked page by page through Word's PDF export. It's a snapshot: if `data-model.md` changes, the .docx needs rebuilding.
+
+**Next:** unchanged. Set up Render (`deploy/README.md`).
+
+---
+
 ## 5 Nov 2026: database guide narrowed to the model
 
 **Asked:** no queries in the database guide. Just the model, attributes, relationships, what each table holds and example data.
