@@ -9,6 +9,7 @@
   "scripts": {
     "db:up": "sh scripts/db.sh up",
     "db:down": "sh scripts/db.sh down",
+    "db:mock": "node scripts/mock-db.mjs",
     "db:migrate": "npm run migrate -w @cc/api",
     "db:seed": "npm run seed -w @cc/api",
     "db:reset": "npm run reset -w @cc/api",
@@ -18,6 +19,8 @@
     "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.15",
+    "@electric-sql/pglite-socket": "^0.2.18",
     "concurrently": "^9.1.2",
     "typescript": "^5.7.3"
   },

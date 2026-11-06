@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
   AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
-  C, G, type AggFn, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind,
+  C, G, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind,
 } from '@cc/rule-engine';
 import { api, ApiError, type RuleDetail } from '../api.ts';
 import { CodePane, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
-import { BuilderProvider, ExprView, GroupView } from './Builder.tsx';
+import { AggPicker, BuilderProvider, ExprView, GroupView } from './Builder.tsx';
+import { Palette } from './Palette.tsx';
 import { Summary } from './Summary.tsx';
 
 export interface PublishedRef { rule_id: string; rule_version_id: string; version: number; output_column: string }
@@ -163,17 +164,17 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
   let builder;
   if (def.kind === 'FLAG') {
     builder = <>
-      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span><span className="yn">Y</span><span>when</span></div>
-      <GroupView g={def.condition!} depth={0} />
+      <div className="tokens">
+        <span className="pill">Select</span><span className="pill pill-field">{h.output_column || 'OUTPUT'}</span><span className="pill">if</span>
+        <GroupView g={def.condition!} depth={0} />
+      </div>
       <div className="otherwise">Otherwise <span className="yn n">N</span></div>
     </>;
   } else if (def.kind === 'AGGREGATE') {
     const a = def.aggregate!;
     builder = <>
       <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span>
-        <select aria-label="Aggregation" value={a.fn} onChange={e => { a.fn = e.target.value as AggFn; changed(); }}>
-          {Object.entries(AGGS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
-        </select>
+        <AggPicker a={a} />
         <span className="muted">per agent, from {def.source || '…'}</span>
       </div>
       <div className="col-expr"><ExprView e={a.expr} expected={AGGS[a.fn].arg} label="value" /></div>
@@ -315,7 +316,13 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
             <h3>Builder</h3>
             <p className="muted">{builderSub}</p>
           </div>
-          <div>{builder}</div>
+          <div className="builder-layout">
+            <Palette scope={scope} kind={def.kind} />
+            <div className="canvas">
+              <div className="canvas-head"><h4>Create Rule Here</h4><span className="muted">Use Rule elements</span></div>
+              {builder}
+            </div>
+          </div>
         </section>
 
         <div className="side">

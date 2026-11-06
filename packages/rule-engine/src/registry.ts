@@ -7,6 +7,12 @@ export const OPS: Record<CatalogueType, [string, string][]> = {
   NUMBER: [['GTE', 'is at least'], ['GT', 'is more than'], ['LTE', 'is at most'], ['LT', 'is less than'], ['EQ', 'equals'], ['NEQ', 'does not equal'], ['BETWEEN', 'is between'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
   DATE: [['IN_CONTEST_PERIOD', 'is within the contest period'], ['IN_SUBMISSION_PERIOD', 'is within the submission period'], ['BETWEEN', 'is between'], ['GTE', 'is on or after'], ['GT', 'is after'], ['LTE', 'is on or before'], ['LT', 'is before'], ['EQ', 'is on'], ['WITHIN', 'is within the'], ['IS_NULL', 'is empty'], ['IS_NOT_NULL', 'is not empty']],
 };
+/** How the builder shows each operator on its chips, in palette order. The plain-English wording stays in OPS. */
+export const OP_SYMBOL: Record<string, string> = {
+  EQ: '=', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=',
+  BETWEEN: 'BETWEEN', CONTAINS: 'CONTAINS', STARTS_WITH: 'STARTS WITH', ENDS_WITH: 'ENDS WITH', IS_NULL: 'IS NULL', IS_NOT_NULL: 'IS NOT NULL',
+  IN: 'IN', NOT_IN: 'NOT IN', IN_CONTEST_PERIOD: 'IN CONTEST PERIOD', IN_SUBMISSION_PERIOD: 'IN SUBMISSION PERIOD', WITHIN: 'WITHIN',
+};
 export const SQL_OP: Record<string, string> = { EQ: '=', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
 export const PY_OP: Record<string, string> = { EQ: '==', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
 

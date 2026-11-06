@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 6 Nov 2026: developer's drag-and-drop builder on a branch
+
+**Asked:** put the developer's changes (sent as `contestconfigurator-main.zip`) on a new `dragdrop` branch and deploy it to Render for the team to try.
+
+**Done:** made `dragdrop` from `main` and took the developer's code: their drag-and-drop rule builder (`Palette.tsx`, `dnd.ts`, `Builder.tsx`, `RuleEditor.tsx`, styles), `OP_SYMBOL` in the rule engine registry, their D-055, and an in-memory mock database (`npm run db:mock`, PGlite on port 5434). The zip was made from an older copy, so `main`'s newer `CLAUDE.md`, `docs/data-model.md`, `docs/activity-log.md` and `docs/data-model.docx` were kept rather than reverted. Typecheck, tests (5 + 13) and the build pass, and the app ran through `deploy/server.mjs`.
+
+**Next:** the Render service for this branch. This is separate from Claude's own two-mode builder (Blocks and Chips), which is still uncommitted on `main`. The two D-055 entries will need reconciling if both are kept.
+
+---
+
 ## 5 Nov 2026: database model as a Word file
 
 **Asked:** a .docx of the data model.

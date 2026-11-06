@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
-  ANCHORS, FUNCS, OPS, TYPE_LABEL, UNITS, C, G, X, become, defaultValue, enumLabel, fmtDate, inferType, lc, lit, mapT, nid,
-  shape, type CondValue, type Condition, type Expr, type Field, type Group, type Scope, type ValueType,
+  AGGS, ANCHORS, FUNCS, OPS, OP_SYMBOL, TYPE_LABEL, UNITS, C, G, X, become, defaultValue, enumLabel, fmtDate, inferType, lc, lit, mapT, nid,
+  shape, type AggFn, type CondValue, type Condition, type Expr, type Field, type Group, type Scope, type ValueType,
 } from '@cc/rule-engine';
+import { useDropZone, type DragItem } from './dnd.ts';
 
 /*
  * The condition and expression builders. The rule definition is edited in place
@@ -41,85 +42,100 @@ export function NumInput({ value, onChange, className, ...rest }: {
     onChange={e => { setText(e.target.value); onChange(e.target.value === '' ? null : Number(e.target.value)); }} />;
 }
 
-function FieldOptions({ fields, optionValue = (f: Field) => f.name }: { fields: Field[]; optionValue?: (f: Field) => string }) {
-  const groups = [...new Set(fields.map(f => f.group || 'Columns'))];
-  return <>{groups.map(g => (
-    <optgroup key={g} label={g}>
-      {fields.filter(f => (f.group || 'Columns') === g).map(f => <option key={f.name} value={optionValue(f)} title={f.description || f.name}>{f.label}</option>)}
-    </optgroup>
-  ))}</>;
-}
-
 /* ---------- Groups and conditions ---------- */
 export function GroupView({ g, depth, prefix, onRemove }: { g: Group; depth: number; prefix?: string; onRemove?: () => void }) {
-  const { changed } = useB();
-  const joiner = g.mode === 'ALL' ? 'and' : 'or';
+  const { scope, changed } = useB();
+  const joiner = g.mode === 'ALL' ? 'AND' : 'OR';
   const removeAt = (i: number) => { g.children.splice(i, 1); changed(); };
+  const blank = g.children.find((c): c is Condition => c.type === 'condition' && !c.field);
+  const empty = g.children.length === 0 || (g.children.length === 1 && !!blank);
+  // A dropped column fills the blank condition or becomes a new one; a dropped connector becomes a new group inside this one
+  const body = useDropZone(
+    i => (i.kind === 'field' && !!scope.fd(i.name)) || (i.kind === 'mode' && depth < 2),
+    i => {
+      if (i.kind === 'field') {
+        const f = scope.fd(i.name)!;
+        const op = OPS[f.type][0][0];
+        if (blank) { blank.field = f.name; blank.operator = op; blank.value = defaultValue(f, op); }
+        else g.children.push(C(f.name, op, defaultValue(f, op)));
+      } else if (i.kind === 'mode') {
+        // A group that only holds the blank starter condition gets the new group in its place
+        if (blank && g.children.length === 1) g.children[0] = G(i.mode, [C()]);
+        else g.children.push(G(i.mode, [C()]));
+      }
+      changed();
+    });
+  // Dropping AND / OR / NOT on a bracket or on the joining word changes how this group's conditions combine
+  const head = useDropZone(i => i.kind === 'mode', i => { if (i.kind === 'mode') { g.mode = i.mode; changed(); } });
+  const modeTip = 'Drop AND, OR or NOT here to change how the conditions combine';
   return (
-    <div className={`group d${Math.min(depth, 2)}`}>
-      <div className="group-head">
-        {prefix && <span>{prefix}</span>}
-        <select value={g.mode} aria-label="How conditions combine" onChange={e => { g.mode = e.target.value as Group['mode']; changed(); }}>
-          <option value="ALL">all</option><option value="ANY">any</option><option value="NONE">none</option>
-        </select>
-        <span>of the following are true</span>
-        {onRemove && <button className="icon-btn" onClick={onRemove} aria-label="Remove group" title="Remove group"><TrashIcon /></button>}
-      </div>
-      <div className="group-body">
-        {g.children.length ? g.children.map((c, i) => (
-          <div key={c.id} style={{ display: 'contents' }}>
-            {i > 0 && <div className="joiner" aria-hidden="true">{joiner}</div>}
+    <span className={`tok-group d${Math.min(depth, 2)}${body.cls}`} {...body.props}>
+      {prefix && <span className="pill">{prefix}</span>}
+      {g.mode === 'NONE' && <span className={`pill pill-mode${head.cls}`} {...head.props} title={modeTip}>NOT</span>}
+      <span className={`pill pill-mode${head.cls}`} {...head.props} title={modeTip}>(</span>
+      {empty
+        ? <span className="canvas-empty"><b>Drag &amp; Drop here to create the rule</b><span>Use Rule elements</span></span>
+        : g.children.map((c, i) => (
+          <Fragment key={c.id}>
+            {i > 0 && <span className={`pill pill-mode${head.cls}`} {...head.props} title={modeTip}>{joiner}</span>}
             {c.type === 'group'
               ? <GroupView g={c} depth={depth + 1} onRemove={() => removeAt(i)} />
               : <CondView c={c} onRemove={() => removeAt(i)} />}
-          </div>
-        )) : <p className="empty-note">This group is empty. Add a condition.</p>}
-      </div>
-      <div className="group-foot">
-        <button className="add-btn" onClick={() => { g.children.push(C()); changed(); }}>+ Condition</button>
-        {depth < 2 && <button className="add-btn" onClick={() => { g.children.push(G('ANY', [C()])); changed(); }}>+ Group</button>}
-      </div>
-    </div>
+          </Fragment>
+        ))}
+      <span className="pill pill-mode">)</span>
+      {onRemove && <button className="icon-btn" onClick={onRemove} aria-label="Remove group" title="Remove group"><TrashIcon /></button>}
+    </span>
   );
 }
 
 function CondView({ c, onRemove }: { c: Condition; onRemove: () => void }) {
   const { scope, changed, incomplete, period } = useB();
   const f = scope.fd(c.field);
+  const setField = (nf: Field) => { c.field = nf.name; c.operator = OPS[nf.type][0][0]; c.value = defaultValue(nf, c.operator); changed(); };
+  const setOperator = (f: Field, op: string) => {
+    const prev = c.operator;
+    c.operator = op;
+    if (shape(prev) !== shape(op)) c.value = defaultValue(f, op);
+    changed();
+  };
+  // A dropped column replaces the field; a dropped operator replaces the operator if it suits the field's type
+  const zone = useDropZone(
+    i => (i.kind === 'field' && !!scope.fd(i.name)) || (i.kind === 'op' && !!f && OPS[f.type].some(([k]) => k === i.op)),
+    i => { if (i.kind === 'field') setField(scope.fd(i.name)!); else if (i.kind === 'op' && f) setOperator(f, i.op); });
   let hint: ReactNode = null;
   if (f && (c.operator === 'NEQ' || c.operator === 'NOT_IN'))
-    hint = <p className="hint">Rows with an empty {lc(f.label)} won't match this either. To keep them, put this in an <b>any</b> group with "{lc(f.label)} is empty".</p>;
+    hint = <span className="hint tok-hint">Rows with an empty {lc(f.label)} won't match this either. To keep them, put this in an <b>any</b> group with "{lc(f.label)} is empty".</span>;
   else if (f && c.operator === 'IN_SUBMISSION_PERIOD')
-    hint = <p className="hint">Uses the contest's submission period. When a contest's submission period isn't different, this is the contest period.</p>;
+    hint = <span className="hint tok-hint">Uses the contest's submission period. When a contest's submission period isn't different, this is the contest period.</span>;
   else if (f && c.operator === 'IN_CONTEST_PERIOD')
-    hint = <p className="hint">{period?.start || period?.end
+    hint = <span className="hint tok-hint">{period?.start || period?.end
       ? <>Uses this contest's dates ({fmtDate(period.start) || '…'} to {fmtDate(period.end) || '…'}).</>
-      : <>Uses the dates of whichever contest runs the rule, so one rule works for every contest.</>}</p>;
+      : <>Uses the dates of whichever contest runs the rule, so one rule works for every contest.</>}</span>;
   return (
-    <div className={`cond${incomplete.has(c.id) ? ' incomplete' : ''}`}>
-      <div className="cond-row">
-        <select className="sel-field" aria-label="Field" value={f ? c.field : ''} onChange={e => {
-          const nf = scope.fd(e.target.value)!;
-          c.field = nf.name; c.operator = OPS[nf.type][0][0]; c.value = defaultValue(nf, c.operator); changed();
-        }}>
-          {!f && <option value="" disabled>{c.field ? `${c.field} (not available)` : 'Choose a field'}</option>}
-          <FieldOptions fields={scope.fields} />
-        </select>
-        {f ? (
-          <select aria-label="Operator" value={c.operator} onChange={e => {
-            const prev = c.operator;
-            c.operator = e.target.value;
-            if (shape(prev) !== shape(c.operator)) c.value = defaultValue(f, c.operator);
-            changed();
-          }}>
-            {OPS[f.type].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        ) : <select disabled aria-label="Operator"><option>operator</option></select>}
-        {f && <ValueInput c={c} f={f} />}
-        <button className="icon-btn" onClick={onRemove} aria-label="Remove condition" title="Remove condition"><TrashIcon /></button>
-      </div>
+    <span className={`tok-cond${incomplete.has(c.id) ? ' incomplete' : ''}${zone.cls}`} {...zone.props}>
+      {f
+        ? <span className="pill pill-field" title={f.name}>{f.label}</span>
+        : <span className="drop-ph">{c.field ? `${c.field} (not available)` : 'Drag a column here'}</span>}
+      {f
+        ? <span className="pill pill-op" title={`${OPS[f.type].find(([k]) => k === c.operator)?.[1] ?? c.operator}. Drop an operator here to change it.`}>{OP_SYMBOL[c.operator] ?? c.operator}</span>
+        : <span className="drop-ph dim">then an operator</span>}
+      {f && <ValueInput c={c} f={f} />}
+      <button className="icon-btn" onClick={onRemove} aria-label="Remove condition" title="Remove condition"><TrashIcon /></button>
       {hint}
-    </div>
+    </span>
+  );
+}
+
+/** A short pick-list (compare with, unit, contest date…) as a dropdown */
+function Choice<T extends string | number>({ label, options, value, onPick }: {
+  label: string; options: [T, string][]; value: T | null | undefined; onPick: (k: T) => void;
+}) {
+  return (
+    <select aria-label={label} value={value == null ? '' : String(value)} onChange={e => onPick(options.find(([k]) => String(k) === e.target.value)![0])}>
+      {value == null && <option value="" disabled>Choose…</option>}
+      {options.map(([k, l]) => <option key={String(k)} value={String(k)}>{l}</option>)}
+    </select>
   );
 }
 
@@ -127,18 +143,35 @@ function RelInputs({ v, within }: { v: Extract<CondValue, { type: 'relative_date
   const { changed } = useB();
   return <>
     <NumInput className="num-s" min={0} aria-label="Amount" value={v.amount} onChange={n => { v.amount = n; changed(); }} />
-    <select aria-label="Unit" value={v.unit} onChange={e => { v.unit = e.target.value as any; changed(); }}>
-      {UNITS.map(u => <option key={u} value={u}>{u}</option>)}
-    </select>
+    <Choice label="Unit" options={UNITS.map(u => [u, u] as [string, string])} value={v.unit} onPick={u => { v.unit = u as any; changed(); }} />
     {within || v.type !== 'relative_date'
       ? <span className="word">before</span>
-      : <select aria-label="Before or after" value={v.dir} onChange={e => { v.dir = e.target.value as any; changed(); }}>
-        <option value="before">before</option><option value="after">after</option>
-      </select>}
-    <select aria-label="Contest date" value={v.anchor} onChange={e => { v.anchor = e.target.value as any; changed(); }}>
-      {ANCHORS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-    </select>
+      : <Choice label="Before or after" options={[['before', 'before'], ['after', 'after']]} value={v.dir} onPick={d => { v.dir = d as any; changed(); }} />}
+    <Choice label="Contest date" options={ANCHORS as [string, string][]} value={v.anchor} onPick={a => { v.anchor = a as any; changed(); }} />
   </>;
+}
+
+/** "Compare with another field": also takes a column dropped on it, if it's the same type */
+function OtherField({ v, f }: { v: Extract<CondValue, { type: 'field' }>; f: Field }) {
+  const { scope, changed } = useB();
+  const fits = (name: string) => { const x = scope.fd(name); return !!x && x.type === f.type && x.name !== f.name; };
+  const zone = useDropZone(i => i.kind === 'field' && fits(i.name), i => { if (i.kind === 'field') { v.field = i.name; changed(); } });
+  return (
+    <span className={`dz-wrap${zone.cls}`} {...zone.props}>
+      {scope.fd(v.field) ? <span className="pill pill-field">{scope.fd(v.field)!.label}</span> : <span className="drop-ph">Drag a column here</span>}
+    </span>
+  );
+}
+
+/** The "Sum of / Count of…" choice of an aggregated metric; also takes an aggregation dropped on it */
+export function AggPicker({ a }: { a: { fn: AggFn } }) {
+  const { changed } = useB();
+  const zone = useDropZone(i => i.kind === 'agg', i => { if (i.kind === 'agg') { a.fn = i.fn; changed(); } });
+  return (
+    <span className={`dz-wrap${zone.cls}`} {...zone.props}>
+      <span className="pill pill-op" title="Drop an aggregation here to change it">{AGGS[a.fn].label}</span>
+    </span>
+  );
 }
 
 function ValueInput({ c, f }: { c: Condition; f: Field }) {
@@ -150,6 +183,7 @@ function ValueInput({ c, f }: { c: Condition; f: Field }) {
   if (v.type === 'literal' && f.type === 'ENUM') {
     if (s === 'list') {
       const list = (Array.isArray(v.value) ? v.value : []) as string[];
+      // Chosen values show as removable chips; the dropdown adds another
       const rest = (f.values || []).filter(x => !list.includes(x.value));
       return (
         <div className="chips">
@@ -192,39 +226,17 @@ function ValueInput({ c, f }: { c: Condition; f: Field }) {
   };
   let input: ReactNode;
   if (v.type === 'relative_date') input = <RelInputs v={v} within={false} />;
-  else if (v.type === 'field') input = (
-    <select aria-label="Other field" value={scope.fd(v.field) ? v.field : ''} onChange={e => { v.field = e.target.value; changed(); }}>
-      {!scope.fd(v.field) && <option value="" disabled>Choose a field</option>}
-      <FieldOptions fields={scope.fields.filter(x => x.type === f.type && x.name !== f.name)} />
-    </select>
-  );
+  else if (v.type === 'field') input = <OtherField v={v} f={f} />;
   else if (f.type === 'DATE') input = <input type="date" aria-label="Date" value={(v.value as string) || ''} onChange={e => { v.value = e.target.value; changed(); }} />;
   else input = <NumInput aria-label="Value" value={v.value as number | null} onChange={n => { v.value = n; changed(); }} />;
   return <>
-    <select aria-label="Compare with" value={v.type} onChange={e => setMode(e.target.value)}>
-      {modes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-    </select>
+    <Choice label="Compare with" options={modes} value={v.type} onPick={setMode} />
     {input}
   </>;
 }
 
 /* ---------- Expressions: every slot only offers choices of the type it needs ---------- */
-const slotPlaceholder = (t: string) => ({ NUMBER: '+ Number', TEXT: '+ Text', DATE: '+ Date' } as Record<string, string>)[t] || '+ Choose…';
-
-function PickerOptions({ expected, caseDepth }: { expected: ValueType | 'ANY'; caseDepth: number }) {
-  const { scope } = useB();
-  const fits = (t: string) => expected === 'ANY' || t === 'T' || t === expected;
-  const fns = (cat: string) => Object.entries(FUNCS).filter(([, s]) => s.cat === cat && fits(s.returns));
-  const values = (['NUMBER', 'TEXT', 'DATE'] as const).filter(fits);
-  return <>
-    <FieldOptions fields={scope.fields.filter(f => fits(mapT(f.type)))} optionValue={f => `field:${f.name}`} />
-    {values.length > 0 && <optgroup label="Type a value">{values.map(t => <option key={t} value={`lit:${t}`}>{TYPE_LABEL[t]}…</option>)}</optgroup>}
-    {fits('DATE') && <optgroup label="Contest dates">{ANCHORS.map(([k, l]) => <option key={k} value={`param:${k}`}>{l[0].toUpperCase() + l.slice(1)}</option>)}</optgroup>}
-    {fns('Maths').length > 0 && <optgroup label="Maths">{fns('Maths').map(([k, s]) => <option key={k} value={`fn:${k}`}>{`${s.label}  ${s.name}`}</option>)}</optgroup>}
-    {fns('Functions').length > 0 && <optgroup label="Functions">{fns('Functions').map(([k, s]) => <option key={k} value={`fn:${k}`} title={s.note}>{s.label}</option>)}</optgroup>}
-    {caseDepth < 2 && <optgroup label="Logic"><option value="case">If / then (CASE)</option></optgroup>}
-  </>;
-}
+const slotPlaceholder = (t: string) => ({ NUMBER: 'Drag a column, number or formula here', TEXT: 'Drag a column or text here', DATE: 'Drag a date column or contest date here' } as Record<string, string>)[t] || 'Drag an element here';
 
 export function ExprView({ e, expected, cd = 0, parentInfix = false, label }: {
   e: Expr; expected: ValueType | 'ANY'; cd?: number; parentInfix?: boolean; label: string;
@@ -233,19 +245,27 @@ export function ExprView({ e, expected, cd = 0, parentInfix = false, label }: {
   const set = (choice: string) => { become(e, choice); changed(); };
   const clear = <button className="x" onClick={() => set('empty')} aria-label={`Clear ${label}`} title="Clear">×</button>;
 
+  // Empty slots and single values take a dropped item that fits; functions and If / then are never
+  // overwritten, so a drop can't wipe out something already built (drop on their empty slots instead)
+  const fitsHere = (t: ValueType | 'T') => expected === 'ANY' || t === 'T' || t === expected;
+  const zone = useDropZone(
+    i => (e.type === 'empty' || e.type === 'field' || e.type === 'literal' || e.type === 'param')
+      && (i.kind === 'field' ? (() => { const f = scope.fd(i.name); return !!f && fitsHere(mapT(f.type)); })()
+        : i.kind === 'expr' && fitsHere(i.returns) && (i.choice !== 'case' || cd < 2)),
+    i => { if (i.kind === 'field') set(`field:${i.name}`); else if (i.kind === 'expr') set(i.choice); });
+
   if (e.type === 'empty') return (
-    <select className="slot" aria-label={`Choose ${label}`} value="" onChange={ev => set(ev.target.value)}>
-      <option value="" disabled>{slotPlaceholder(expected)}</option>
-      <PickerOptions expected={expected} caseDepth={cd} />
-    </select>
+    <span className={`dz-wrap${zone.cls}`} {...zone.props}>
+      <span className="drop-ph" aria-label={`Drop ${label} here`}>{slotPlaceholder(expected)}</span>
+    </span>
   );
   if (e.type === 'field') {
     const f = scope.fd(e.field);
-    if (!f) return <span className="blk blk-missing" title="Not available in this rule">{e.field} (not available){clear}</span>;
-    return <span className="blk blk-field" title={f.name}>{f.label}{clear}</span>;
+    if (!f) return <span className={`blk blk-missing${zone.cls}`} {...zone.props} title="Not available in this rule">{e.field} (not available){clear}</span>;
+    return <span className={`blk blk-field${zone.cls}`} {...zone.props} title={f.name}>{f.label}{clear}</span>;
   }
   if (e.type === 'literal') {
-    return <span className="blk blk-lit">
+    return <span className={`blk blk-lit${zone.cls}`} {...zone.props}>
       {e.kind === 'NUMBER'
         ? <NumInput aria-label={label} value={e.value as number | null} autoFocus={e.value == null} onChange={n => { e.value = n; changed(); }} />
         : <input type={e.kind === 'DATE' ? 'date' : 'text'} aria-label={label} placeholder={e.kind === 'TEXT' ? 'Text' : undefined}
@@ -254,10 +274,9 @@ export function ExprView({ e, expected, cd = 0, parentInfix = false, label }: {
     </span>;
   }
   if (e.type === 'param') return (
-    <span className="blk blk-param">
-      <select aria-label="Contest date" value={e.anchor} onChange={ev => { e.anchor = ev.target.value as any; changed(); }}>
-        {ANCHORS.map(([k, l]) => <option key={k} value={k}>{l[0].toUpperCase() + l.slice(1)}</option>)}
-      </select>{clear}
+    <span className={`blk blk-param${zone.cls}`} {...zone.props}>
+      <Choice label="Contest date" options={ANCHORS.map(([k, l]) => [k, l[0].toUpperCase() + l.slice(1)] as [string, string])} value={e.anchor}
+        onPick={a => { e.anchor = a as any; changed(); }} />{clear}
     </span>
   );
   if (e.type === 'call') {
@@ -280,9 +299,7 @@ export function ExprView({ e, expected, cd = 0, parentInfix = false, label }: {
         <span className="fn">{s.label}</span><span className="br">(</span>
         {args.map((a, i) => <span key={i} style={{ display: 'contents' }}>{i > 0 && <span className="comma">,</span>}{a}</span>)}
         {s.scale && <><span className="comma">,</span>
-          <select className="dp" aria-label="Decimal places" value={String(e.dp ?? 0)} onChange={ev => { e.dp = Number(ev.target.value); changed(); }}>
-            {[0, 1, 2, 3].map(n => <option key={n} value={n}>{n} dp</option>)}
-          </select></>}
+          <Choice label="Decimal places" options={[0, 1, 2, 3].map(n => [n, `${n} dp`] as [number, string])} value={e.dp ?? 0} onPick={n => { e.dp = n; changed(); }} /></>}
         <span className="br">)</span>{clear}
       </span>
     );
