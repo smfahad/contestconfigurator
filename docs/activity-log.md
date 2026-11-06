@@ -10,7 +10,9 @@ One entry per session, newest first.
 
 **Done:** made `dragdrop` from `main` and took the developer's code: their drag-and-drop rule builder (`Palette.tsx`, `dnd.ts`, `Builder.tsx`, `RuleEditor.tsx`, styles), `OP_SYMBOL` in the rule engine registry, their D-055, and an in-memory mock database (`npm run db:mock`, PGlite on port 5434). The zip was made from an older copy, so `main`'s newer `CLAUDE.md`, `docs/data-model.md`, `docs/activity-log.md` and `docs/data-model.docx` were kept rather than reverted. Typecheck, tests (5 + 13) and the build pass, and the app ran through `deploy/server.mjs`.
 
-**Next:** the Render service for this branch. This is separate from Claude's own two-mode builder (Blocks and Chips), which is still uncommitted on `main`. The two D-055 entries will need reconciling if both are kept.
+**Then:** the user asked to swap instead of adding a Render service. The old `main` is now the `v1` branch, and this work moved to `main`, which the existing Render service deploys (D-056).
+
+**Next:** the team tries it on Render. This is separate from Claude's own two-mode builder (Blocks and Chips), which is still uncommitted on `main`. The two D-055 entries will need reconciling if both are kept.
 
 ---
 
