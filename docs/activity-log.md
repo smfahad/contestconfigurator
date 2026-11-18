@@ -18,8 +18,15 @@ One entry per session, newest first.
 - The publish message lists what was updated.
 - Tested on a PGlite copy of the example data: 26 checks covering a chain, a diamond, a draft, an archived reader, an approved contest and the unchanged case. Also tested the refresh dry run and real run, and the message in the browser.
 - The local server is stopped while working, because it runs migrations against Neon on every restart.
+- The advisor review found that a rule that couldn't be updated would be reported on every later publish. It's now reported only when it reads something that changed. That took the linkage test to 27 checks.
 
-**Next:** an advisor review. Then snapshot Neon, refresh production (dry run, then apply), push, and check Render.
+**Production:**
+- Snapshot branch `backup-before-d060-2026-11-18` on Neon, which expires 18 Dec 2026.
+- `db:refresh` dry run, then `--apply`: 0 rules updated, 0 contests moved, combined code stored for all 26 versions.
+- Read-only checks afterwards: 0 versions with empty combined code, 0 old pins, and 26/26 stored versions still matching a fresh compile.
+- Pushed `main` (aea0a80) for Render. The dashboard isn't signed in, so the deploy couldn't be confirmed there.
+
+**Next:** the user checks the demo. Draft contests also move when a rule is published by hand; the user can ask to limit that to automatic versions. Nothing has been run on Databricks.
 
 ---
 
