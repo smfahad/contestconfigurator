@@ -97,43 +97,52 @@ async function insertVersion(db: Db, ruleId: string, version: number, h: Header 
 export interface AutoUpdate { rule_id: string; rule_no: number; output_column: string; version: number; reads: string[] }
 export interface Skipped { rule_id: string; rule_no: number; output_column: string; why: string }
 
+const STALE = `EXISTS (SELECT 1 FROM jsonb_array_elements(v.depends_on) d JOIN rule x ON x.id = (d->>'rule_id')::uuid
+  WHERE (d->>'version')::int < x.latest_version)`;
+
 /**
  * Gives every rule whose latest version reads an older version of another rule a new version
  * that reads the latest one, all the way down the chain (D-060). Rules go in stage order, so
  * a rule that reads two updated rules gets one new version reading both. Old versions never
- * change. A rule with an unpublished draft keeps its draft. Archived rules, and rules that no
- * longer compile against the new versions, are skipped and reported.
+ * change. A rule with an unpublished draft keeps its draft. Archived rules keep their pins, and
+ * rules that no longer compile against the new versions are left as they are. Both are reported
+ * when they read a rule changed now (`changed`: the rule just published), or always when
+ * `changed` isn't given, as in the refresh script.
  */
-export async function updateDependents(db: Db) {
+export async function updateDependents(db: Db, changed?: string[]) {
   const updated: AutoUpdate[] = [], skipped: Skipped[] = [];
+  const touched = changed ? new Set(changed) : null;
+  const readsChanged = (deps: DependsOn[]) => !touched || deps.some(d => touched.has(d.rule_id));
   const skip = new Set<string>();
-  const report = new Set<string>();
   for (;;) {
-    const stale = await q(db, `SELECT r.id, r.rule_no, r.latest_version, r.archived_at, v.name, v.description, v.purpose, v.output_column, v.definition, v.depends_on
+    const stale = await q(db, `SELECT r.id, r.rule_no, r.latest_version, v.name, v.description, v.purpose, v.output_column, v.definition, v.depends_on
       FROM rule r JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version
-      WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(v.depends_on) d JOIN rule x ON x.id = (d->>'rule_id')::uuid
-        WHERE (d->>'version')::int < x.latest_version)`);
+      WHERE r.archived_at IS NULL AND ${STALE}`);
     const stages = await libraryStages(db);
     const next = stale.filter(r => !skip.has(r.id))
       .sort((a, b) => (stages.get(a.id) ?? 0) - (stages.get(b.id) ?? 0) || a.rule_no - b.rule_no)[0];
     if (!next) break;
-    const reportSkip = (why: string) => {
-      skip.add(next.id);
-      if (!report.has(next.id)) { report.add(next.id); skipped.push({ rule_id: next.id, rule_no: next.rule_no, output_column: next.output_column, why }); }
-    };
-    if (next.archived_at) { reportSkip('It is archived, so it keeps reading the older versions'); continue; }
     await one(db, 'SELECT id FROM rule WHERE id = $1 FOR UPDATE', [next.id]);
     const ctx = await engineContext(db);
     const header = { rule_no: next.rule_no, name: next.name, output_column: next.output_column, description: next.description };
     const c = compileRule(header, next.definition as RuleDefinition, { ...ctx, ruleId: next.id, purpose: next.purpose });
-    if (c.issues.length) { reportSkip(`It no longer works with the new versions: ${c.issues[0].msg}`); continue; }
+    if (c.issues.length) {
+      skip.add(next.id);
+      if (readsChanged(next.depends_on)) skipped.push({ rule_id: next.id, rule_no: next.rule_no, output_column: next.output_column, why: `It no longer works with the new versions: ${c.issues[0].msg}` });
+      continue;
+    }
     const before = new Map((next.depends_on as DependsOn[]).map(d => [d.rule_id, d.version]));
     const reads = c.depends_on.filter(d => before.get(d.rule_id) !== d.version).map(d => `${d.output_column} v${d.version}`);
     const version = next.latest_version + 1;
     await insertVersion(db, next.id, version, { ...next }, c, `Updated automatically: reads ${reads.join(', ')}`, ctx.catalogue);
     await q(db, 'UPDATE rule SET latest_version = $2, updated_at = now() WHERE id = $1', [next.id, version]);
+    touched?.add(next.id);
     updated.push({ rule_id: next.id, rule_no: next.rule_no, output_column: next.output_column, version, reads });
   }
+  const archived = await q(db, `SELECT r.id, r.rule_no, v.output_column, v.depends_on FROM rule r
+    JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version WHERE r.archived_at IS NOT NULL AND ${STALE} ORDER BY r.rule_no`);
+  for (const a of archived.filter(x => readsChanged(x.depends_on)))
+    skipped.push({ rule_id: a.id, rule_no: a.rule_no, output_column: a.output_column, why: 'It is archived, so it keeps reading the older versions' });
   return { updated, skipped };
 }
 
@@ -185,7 +194,7 @@ export async function publishRule(db: Db, ruleId: string, note = '') {
   const v = await insertVersion(db, ruleId, version, rule, c, note, ctx.catalogue);
   await q(db, `UPDATE rule SET latest_version = $2, kind = $3, draft = NULL, draft_updated_at = NULL, updated_at = now() WHERE id = $1`,
     [ruleId, version, c.definition.kind]);
-  const { updated, skipped } = await updateDependents(db);
+  const { updated, skipped } = await updateDependents(db, [ruleId]);
   const contests_moved = await moveDraftContests(db, [ruleId, ...updated.map(u => u.rule_id)]);
   return { ...v, unchanged: false, updated, skipped, contests_moved };
 }
