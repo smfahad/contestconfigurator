@@ -154,8 +154,9 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
       `# The rule itself\n${r.compiled_pyspark.replace(/^#[^\n]*\n/, '')}`,
       `return df.select("AGENT_CODE", F.col(${py(r.output_column)}).alias("VALUE"))`,
     ];
-    out('', '', `def ${fnName(r)}(base, as_on_date=None, base_metric=None, derived_metric=None, milestone_value=None):`,
-      `    """${ruleCode(r.rule_no)} · ${oneLine(r.name).replace(/"/g, "'")} (v${r.version}) gives ${r.output_column}. ${order.length ? `Reads ${order.length} other rule${order.length === 1 ? '' : 's'}.` : 'Reads no other rules.'}"""`,
+    // A comment, not a docstring: rule names are free text, and a backslash in a string could break the script
+    out('', '', `# ${ruleCode(r.rule_no)} · ${oneLine(r.name)} (v${r.version}) gives ${r.output_column}. ${order.length ? `Reads ${order.length} other rule${order.length === 1 ? '' : 's'}.` : 'Reads no other rules.'}`,
+      `def ${fnName(r)}(base, as_on_date=None, base_metric=None, derived_metric=None, milestone_value=None):`,
       indent(body.join('\n')));
   }
   const call = (r: PipelineRule | null, base: string, args: string[] = []) =>

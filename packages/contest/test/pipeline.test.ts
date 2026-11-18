@@ -56,3 +56,16 @@ test('gaps in the setup are listed at the top, and large participant lists are r
   assert.match(py, /"SEG_2": None,  # Leaders: 5,001 agents/);
   assert.doesNotMatch(py, /"A5000"/);
 });
+
+test('free-text names only ever land in comments or escaped strings, so they cannot break the script', () => {
+  const { doc } = testContest();
+  const bad = 'Bad \\N name """ \\x';
+  Object.values(doc.rules).forEach(r => { r.name = bad; });
+  doc.segments[0].name = bad;
+  doc.reward_definitions[0].milestones[1].name = bad;
+  const py = gen(doc);
+  for (const line of py.split('\n').filter(l => l.includes(bad))) assert.match(line, /^\s*#/, line);
+  // The milestone name also appears as a value, escaped by JSON (valid Python too)
+  assert.ok(py.includes(JSON.stringify(bad)));
+  assert.doesNotMatch(py, /^\s*"""/m);
+});
