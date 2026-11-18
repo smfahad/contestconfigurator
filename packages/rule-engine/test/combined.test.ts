@@ -74,7 +74,7 @@ test('a version that cannot be found is called out, not silently dropped', () =>
 test('the PySpark script sets the dates, builds df and adds every rule read before the rule itself', () => {
   const { catalogue, parts } = publishAll();
   const last = parts[17];
-  const py = combinedPy({ output_column: last.output_column, py: last.compiled_pyspark, deps: last.depends_on }, parts, catalogue);
+  const py = combinedPy({ output_column: last.output_column, kind: last.kind, py: last.compiled_pyspark, deps: last.depends_on }, parts, catalogue);
   assert.match(py, /^from pyspark\.sql import functions as F$/m);
   assert.match(py, /^start = F\.to_date/m);
   assert.match(py, /^df = \(\n {4}spark\.table\("gold\.contest\.agent_fact"\)\.select\("AGENT_CODE"/m);
@@ -89,7 +89,7 @@ test('template slots are declared at the top of the PySpark script', () => {
   const { catalogue, parts } = publishAll();
   const tpl = parts.find(p => p.compiled_pyspark.includes('base_metric'));
   if (!tpl) return;
-  const py = combinedPy({ output_column: tpl.output_column, py: tpl.compiled_pyspark, deps: tpl.depends_on }, parts, catalogue);
+  const py = combinedPy({ output_column: tpl.output_column, kind: tpl.kind, py: tpl.compiled_pyspark, deps: tpl.depends_on }, parts, catalogue);
   assert.match(py, /^base_metric = ""/m);
 });
 
@@ -102,4 +102,32 @@ test('the JSON adds the definition of every rule read, with its stage', () => {
   assert.ok(j.reads_rules.every(r => r.definition && r.stage >= 1));
   const stages = j.reads_rules.map(r => r.stage);
   assert.deepEqual(stages, [...stages].sort((a, b) => a - b));
+});
+
+test('an aggregate on its own keeps its totals, as its SQL does, rather than joining them to every agent', () => {
+  const { catalogue, parts } = publishAll();
+  const agg = parts.find(p => p.kind === 'AGGREGATE' && !p.compiled_pyspark.includes('base_metric'))!;
+  const py = combinedPy({ output_column: agg.output_column, kind: agg.kind, py: agg.compiled_pyspark, deps: [] }, parts, catalogue);
+  assert.match(py, /reads its fact table directly/);
+  assert.match(py, /^from pyspark\.sql import functions as F$/m);
+  assert.doesNotMatch(py, /^df = /m);
+  assert.match(py, new RegExp(`\\nresult = ${agg.output_column.toLowerCase()}$`));
+});
+
+test('two versions of one rule are separate SQL steps, and stop the PySpark script', () => {
+  const { catalogue, parts } = publishAll();
+  // NON_ROOKIE v1 is read by MINIMUM_TPC; a later v2 is read by a new rule alongside MINIMUM_TPC
+  const x1 = parts.find(p => p.output_column === 'NON_ROOKIE')!;
+  const x2 = { ...x1, version: 2, compiled_sql: x1.compiled_sql.replace("'2025-10-01'", "'2025-07-01'") };
+  const a = parts.find(p => p.output_column === 'MINIMUM_TPC')!;
+  const deps = [{ rule_id: a.rule_id, version: 1, output_column: a.output_column }, { rule_id: x2.rule_id, version: 2, output_column: x2.output_column }];
+  const all = [...parts, x2];
+  const sql = combinedSql({ sql: parts[17].compiled_sql, deps }, all, catalogue);
+  assert.match(sql, /^rul_002_v1 AS \($/m);
+  assert.match(sql, /^rul_002_v2 AS \($/m);
+  const minTpc = sql.slice(sql.indexOf('rul_008_v1 AS ('), sql.indexOf('\n)', sql.indexOf('rul_008_v1 AS (')));
+  assert.match(minTpc, /LEFT JOIN rul_002_v1 USING/);
+  assert.doesNotMatch(minTpc, /rul_002_v2/);
+  const py = combinedPy({ output_column: 'NEW_RULE', kind: 'FLAG', py: parts[17].compiled_pyspark, deps }, all, catalogue);
+  assert.match(py, /^raise ValueError\("NON_ROOKIE is read at v1 and v2\./m);
 });

@@ -208,7 +208,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
     output_type: compiled.output_type, column_type: sqlType(compiled.output_type), output_values: compiled.output_values,
     depends_on: compiled.depends_on, readable_text: compiled.readable_text, definition_hash: compiled.definition_hash, definition: compiled.definition,
   };
-  const own: OwnRule = { output_column: h.output_column || 'OUTPUT', sql: compiled.compiled_sql, py: compiled.compiled_pyspark, deps: compiled.depends_on };
+  const own: OwnRule = { output_column: h.output_column || 'OUTPUT', kind: def.kind, sql: compiled.compiled_sql, py: compiled.compiled_pyspark, deps: compiled.depends_on };
   let pane;
   if (tab === 'summary') pane = <Summary header={h} def={def} scope={scope} />;
   else if (tab === 'json' || tab === 'sql' || tab === 'py') pane = <WithReads key={tab} view={tab} own={own} stored={stored} catalogue={ctx.data.catalogue} banner={tab === 'json' ? null : banner} />;
@@ -394,8 +394,9 @@ function WithReads({ view, own, stored, catalogue, banner }: { view: View; own: 
   const parts = useClosure(own.deps);
   const lang = view === 'json' ? 'json' : view;
   const mine = ownCode(view, own, stored);
-  // JSON with nothing to add, or an aggregate's SQL, is already the whole thing
-  const same = !own.deps.length && (view === 'json' || combinedSql(own, [], catalogue) === own.sql);
+  // JSON with nothing to add, or an aggregate's SQL, is already the whole thing. PySpark never is:
+  // the stored snippet needs df and the dates set up first.
+  const same = !own.deps.length && (view === 'json' || (view === 'sql' && combinedSql(own, [], catalogue) === own.sql));
   if (same) return <CodePane lang={lang} code={mine} banner={banner} caption={CAPTIONS[view].only} />;
   const toggle = (
     <div className="sql-mode" role="group" aria-label="What to show">

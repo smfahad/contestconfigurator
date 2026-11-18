@@ -23,7 +23,7 @@ export interface RulePart {
   depends_on: DependsOn[];
 }
 /** The rule being shown: its own compiled code and the versions it reads */
-export interface OwnRule { output_column: string; sql: string; py: string; deps: DependsOn[] }
+export interface OwnRule { output_column: string; kind: RuleKind; sql: string; py: string; deps: DependsOn[] }
 
 const key = (d: { rule_id: string; version: number }) => `${d.rule_id}@${d.version}`;
 const stepName = (p: RulePart) => `rul_${String(p.rule_no).padStart(3, '0')}_v${p.version}`;
@@ -111,13 +111,22 @@ export function combinedSql(rule: Pick<OwnRule, 'sql' | 'deps'>, parts: RulePart
 /** The snippet without its own "# RUL-… name" tag line */
 const snippetOf = (py: string) => py.replace(/^#[^\n]*\n/, '');
 
+/** Rules read at more than one version, which one PySpark `df` can't hold side by side */
+function clashes(order: { part: RulePart }[]) {
+  const versions = new Map<string, RulePart[]>();
+  order.forEach(({ part: p }) => versions.set(p.rule_id, [...(versions.get(p.rule_id) || []), p]));
+  return [...versions.values()].filter(v => v.length > 1);
+}
+
 /**
  * One PySpark script that runs on its own: it sets the dates, builds `df` from the agent-level
  * tables, adds the output of each rule read in run order, then the rule's own, and keeps the
- * rule's output in `result`.
+ * rule's output in `result`. An aggregate reads only its fact table, so its result is that
+ * table's totals, the same rows as its SQL.
  */
-export function combinedPy(rule: Pick<OwnRule, 'output_column' | 'py' | 'deps'>, parts: RulePart[], catalogue: Catalogue): string {
+export function combinedPy(rule: Pick<OwnRule, 'output_column' | 'kind' | 'py' | 'deps'>, parts: RulePart[], catalogue: Catalogue): string {
   const { order, missing } = readsInOrder(rule.deps, parts);
+  const standaloneAgg = rule.kind === 'AGGREGATE' && !order.length;
   const all = [...order.map(o => o.part.compiled_pyspark), rule.py].join('\n');
   const uses = (name: string) => new RegExp(`\\b${name}\\b`).test(all);
 
@@ -133,11 +142,16 @@ export function combinedPy(rule: Pick<OwnRule, 'output_column' | 'py' | 'deps'>,
     ? `df = (\n    ${sel(tables[0])}${tables.slice(1).map(t => `\n    .join(${sel(t)}, "AGENT_CODE", "left")`).join('')}\n)`
     : 'df = spark.table("«no agent table in the catalogue»")';
 
+  // Two versions of one rule would write the same df column, so the earlier one's readers
+  // would silently get the later one's values (D-014). Stop instead.
+  const stop = clashes(order).map(v => `raise ValueError("${v[0].output_column} is read at ${v.map(p => `v${p.version}`).join(' and ')}. `
+    + `This script can't hold both, so republish the rules that read the older version and try again.")\n`).join('');
+
   const n = order.length;
   const head = `${rule.py.match(/^#[^\n]*/)?.[0] ?? '#'}
-# Runs on its own: ${n === 0 ? 'it reads the agent-level tables directly.' : n === 1 ? 'the rule it reads is built in below.' : `the ${n} rules it reads, directly or through other rules, are built in below in run order.`}
+# Runs on its own: ${n === 0 ? (rule.kind === 'AGGREGATE' ? 'it reads its fact table directly.' : 'it reads the agent-level tables directly.') : n === 1 ? 'the rule it reads is built in below.' : `the ${n} rules it reads, directly or through other rules, are built in below in run order.`}
 ${missing.map(d => `# «${d.output_column} v${d.version} could not be found, so it is not built in»\n`).join('')}from pyspark.sql import functions as F
-
+${stop ? `\n${stop}` : ''}
 # Set these before running. The submission dates are the contest dates unless the contest sets its own.
 params = {
     "contest_start_date": "",
@@ -151,10 +165,15 @@ end = F.to_date(F.lit(params["contest_end_date"]))
 sub_start = F.to_date(F.lit(params["submission_start_date"]))
 sub_end = F.to_date(F.lit(params["submission_end_date"]))
 as_on = F.to_date(F.lit(params["as_on_date"]))
-${templates.length ? `\n# Template slots, set where the contest uses this rule\n${templates.join('\n')}\n` : ''}
+${templates.length ? `\n# Template slots, set where the contest uses this rule\n${templates.join('\n')}\n` : ''}${standaloneAgg ? '' : `
 # One row per agent from the agent-level tables. Each rule adds one column.
-${base}`;
+${base}`}`;
 
+  if (standaloneAgg) {
+    // Keep the totals themselves rather than joining them onto every agent
+    const own = snippetOf(rule.py), join = own.match(/\ndf = df\.join\((\w+), "AGENT_CODE", "left"\)\s*$/);
+    if (join) return [head.trimEnd(), `# ---- The rule itself ----\n${own.slice(0, join.index)}`, `result = ${join[1]}`].join('\n\n');
+  }
   const steps = order.map(({ part: p }) => `# ---- ${ruleCode(p.rule_no)} · ${p.name} (v${p.version}) ----\n${snippetOf(p.compiled_pyspark)}`);
   return [head, ...steps, `# ---- The rule itself ----\n${snippetOf(rule.py)}`, `result = df.select("AGENT_CODE", "${rule.output_column}")`].join('\n\n');
 }
