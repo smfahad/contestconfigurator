@@ -397,7 +397,9 @@ function WithReads({ view, own, stored, catalogue, banner }: { view: View; own: 
   // JSON with nothing to add, or an aggregate's SQL, is already the whole thing. PySpark never is:
   // the stored snippet needs df and the dates set up first.
   const same = !own.deps.length && (view === 'json' || (view === 'sql' && combinedSql(own, [], catalogue) === own.sql));
-  if (same) return <CodePane lang={lang} code={mine} banner={banner} caption={CAPTIONS[view].only} />;
+  if (same) return <CodePane lang={lang} code={mine} banner={banner} caption={view === 'sql'
+    ? <>Saved as <b>compiled_sql</b>. It reads its fact table directly, so it runs on its own as it is.</>
+    : CAPTIONS[view].only} />;
   const toggle = (
     <div className="sql-mode" role="group" aria-label="What to show">
       <button className="tab" aria-pressed={whole} onClick={() => setWhole(true)}>{own.deps.length ? 'With the rules it reads' : 'Runs on its own'}</button>
