@@ -68,6 +68,7 @@ Contest dates go in as `contest_start_date` and `contest_end_date`.
 | PUT / DELETE | `/api/catalogue/fields/:id` | Edit or delete a column. Name and type are locked while a rule uses it. |
 | GET | `/api/rules` | Library list with stage, status and usage counts |
 | GET | `/api/rules/:id` | Rule, versions and usage |
+| POST | `/api/rule-versions/sql-parts` | `{ "deps": [{ "rule_id", "version" }] }` → those versions and every version they read, for the combined SQL (D-057) |
 | POST | `/api/rules` | Create, with a draft |
 | PUT | `/api/rules/:id` | Save the draft and header |
 | DELETE | `/api/rules/:id/draft` | Discard unpublished changes |

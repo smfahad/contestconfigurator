@@ -242,3 +242,7 @@ A panel of every usable element (columns, connectors, aggregations, operators, v
 ### D-056 · main carries the developer's builder; the earlier main is kept as v1
 *6 Nov 2026 · user*
 The Render demo already deploys from `main`, so the developer's drag-and-drop builder (D-055 above) moved to `main` and the team tries it there without a new Render service. What was on `main` before (commit `1d4f32c`) is kept on the `v1` branch.
+
+### D-057 · A rule's Spark SQL can run on its own, with the rules it reads built in
+*18 Nov 2026 · user request*
+A rule that reads other rules' outputs used to show SQL that read them from `contest_agent_table`, so running it meant finding and running each of those rules first. The Spark SQL tab now shows one combined query by default. Each rule it reads, directly or through other rules, is a step in a `WITH` list, in stage order (D-005). Each step is the stored `compiled_sql` of the exact version pinned in `depends_on` (D-012), so the query matches what was published. An `agents` step joins the agent-level tables, and each rule reads `agents` plus the steps it depends on. "This rule only" still shows the stored `compiled_sql`, which is unchanged. The combined query is built on request by `combinedSql` in the rule engine, from `POST /api/rule-versions/sql-parts`, and isn't stored. Contest dates stay `:parameters`, and template rules keep their placeholders. Extends D-002.

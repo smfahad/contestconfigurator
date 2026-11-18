@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 18 Nov 2026: one combined query per rule
+
+**Asked:** when a rule reads other rules, the SQL should include their queries, so the rule can be picked up and run without chasing its dependencies. Build it, run it locally for testing, and deploy only when told.
+
+**Done:** added `combinedSql` (`packages/rule-engine/src/combined.ts`) and `POST /api/rule-versions/sql-parts`, which returns the pinned versions a query needs, all the way down. The rule editor's Spark SQL tab and each published version now show the combined query, with a switch back to "This rule only" (D-057). Added 4 engine tests (22 in total pass) and checked MDRT_HIGHEST_MILESTONE_RULE in the browser: 12 rules built in, in stage order, with no reference to `contest_agent_table` left. It was built on `main` (the developer's builder) and committed locally, not pushed.
+
+**Next:** the user tests it, then says when to push `main`, which deploys to Render. The combined query hasn't been run on Databricks yet.
+
+---
+
 ## 6 Nov 2026: developer's drag-and-drop builder on a branch
 
 **Asked:** put the developer's changes (sent as `contestconfigurator-main.zip`) on a new `dragdrop` branch and deploy it to Render for the team to try.

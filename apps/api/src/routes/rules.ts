@@ -37,6 +37,21 @@ export default async function ruleRoutes(app: FastifyInstance) {
   /** What the builder needs to know which fields a rule can use */
   app.get('/api/engine-context', async () => engineContext(pool));
 
+  /** The published versions a rule's combined SQL needs: the ones given and everything they read, all the way down */
+  app.post('/api/rule-versions/sql-parts', async req => {
+    const deps = z.object({ deps: z.array(z.object({ rule_id: z.string().uuid(), version: z.number().int().positive() })).max(500) }).parse(req.body).deps;
+    if (!deps.length) return [];
+    return q(pool, `WITH RECURSIVE need(rule_id, version) AS (
+        SELECT (d->>'rule_id')::uuid, (d->>'version')::int FROM jsonb_array_elements($1::jsonb) d
+        UNION
+        SELECT (d->>'rule_id')::uuid, (d->>'version')::int
+        FROM need n JOIN rule_version v ON v.rule_id = n.rule_id AND v.version = n.version, jsonb_array_elements(v.depends_on) d
+      )
+      SELECT v.rule_id, r.rule_no, v.name, v.version, v.output_column, v.compiled_sql, v.depends_on
+      FROM need n JOIN rule_version v ON v.rule_id = n.rule_id AND v.version = n.version JOIN rule r ON r.id = v.rule_id`,
+    [JSON.stringify(deps)]);
+  });
+
   app.get('/api/rules', async () => {
     const rows = await q(pool, `SELECT r.id, r.rule_no, r.name, r.output_column, r.kind, r.purpose, r.description, r.latest_version,
         r.draft IS NOT NULL AS has_draft, r.archived_at, r.updated_at,

@@ -553,3 +553,8 @@ a { color: var(--accent); }
 /* An unfinished condition: a soft amber box (rounded, so it sits well around wrapped chips) and a hint on what is missing */
 .tok-cond.incomplete { outline: 0; border-radius: 14px; padding: 6px 10px; background: var(--warn-soft); }
 .tok-hint.need { color: var(--warn); font-weight: 600; }
+
+/* Spark SQL pane: combined query or this rule only */
+.sql-mode { display: flex; gap: 2px; margin: -4px 0 10px; }
+.sql-mode .tab { border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 4px 10px; font-size: 12.5px; }
+.sql-mode .tab[aria-pressed="true"] { color: var(--fg); border-color: var(--accent); background: var(--accent-soft); }

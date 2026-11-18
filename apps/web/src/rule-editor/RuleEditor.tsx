@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
-  C, G, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind,
+  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, combinedSql, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
+  C, G, type Catalogue, type DependsOn, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind,
 } from '@cc/rule-engine';
 import { api, ApiError, type RuleDetail } from '../api.ts';
 import { CodePane, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
@@ -212,11 +212,10 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
   if (tab === 'summary') pane = <Summary header={h} def={def} scope={scope} />;
   else if (tab === 'json') pane = <CodePane lang="json" code={JSON.stringify(stored, null, 2)}
     caption={<>What publishing saves to <b>rule_version</b>. <b>definition</b> is the source of truth; the SQL, PySpark and text are generated from it.</>} />;
-  else if (tab === 'sql') pane = <CodePane lang="sql" code={compiled.compiled_sql} banner={banner}
-    caption={<>Saved as <b>compiled_sql</b> for reading and audit. <b>contest_agent_table</b> is the one-row-per-agent table the pipeline builds up stage by stage.</>} />;
+  else if (tab === 'sql') pane = <SqlPane sql={compiled.compiled_sql} deps={compiled.depends_on} catalogue={ctx.data.catalogue} banner={banner} />;
   else if (tab === 'py') pane = <CodePane lang="py" code={compiled.compiled_pyspark} banner={banner}
     caption={<>Saved as <b>compiled_pyspark</b>. A contest's pipeline joins these in stage order.</>} />;
-  else pane = <Versions detail={detail.data} />;
+  else pane = <Versions detail={detail.data} catalogue={ctx.data.catalogue} />;
 
   const status = issues.length
     ? `${issues.length} thing${issues.length === 1 ? '' : 's'} to fix before publishing: ${issues[0].msg}`
@@ -342,7 +341,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
   );
 }
 
-function Versions({ detail }: { detail: RuleDetail | null | undefined }) {
+function Versions({ detail, catalogue }: { detail: RuleDetail | null | undefined; catalogue: Catalogue }) {
   if (!detail || !detail.versions.length) return <p className="muted">Not published yet. Publishing makes version 1, which contests can then use.</p>;
   return (
     <div className="versions">
@@ -352,9 +351,50 @@ function Versions({ detail }: { detail: RuleDetail | null | undefined }) {
         <div className="version" key={v.id}>
           <div className="version-head"><b>v{v.version}</b><span className="sub">{fmtWhen(v.published_at)}</span>{v.note && <span className="sub">· {v.note}</span>}</div>
           <p>{v.readable_text}</p>
-          <details><summary>Spark SQL</summary><pre className="code">{v.compiled_sql}</pre></details>
+          <VersionSql sql={v.compiled_sql} deps={v.depends_on} catalogue={catalogue} />
         </div>
       ))}
     </div>
+  );
+}
+
+/** The rules a query reads, fetched once per set of pinned versions */
+function useSqlParts(deps: DependsOn[], enabled = true) {
+  const sig = JSON.stringify(deps.map(d => `${d.rule_id}@${d.version}`).sort());
+  return useLoad(() => (enabled && deps.length ? api.sqlParts(deps) : Promise.resolve([])), [sig, enabled]);
+}
+
+/**
+ * The rule's Spark SQL. A rule that reads other rules is shown as one query with them built in,
+ * so it can be copied and run on its own; "This rule only" shows the stored compiled_sql.
+ */
+function SqlPane({ sql, deps, catalogue, banner }: { sql: string; deps: DependsOn[]; catalogue: Catalogue; banner?: React.ReactNode }) {
+  const [whole, setWhole] = useState(true);
+  const parts = useSqlParts(deps);
+  if (!deps.length) return <CodePane lang="sql" code={sql} banner={banner}
+    caption={<>Saved as <b>compiled_sql</b>. This rule reads no other rules, so it runs as it is.</>} />;
+  const n = deps.length;
+  const toggle = (
+    <div className="sql-mode" role="group" aria-label="Which query to show">
+      <button className="tab" aria-pressed={whole} onClick={() => setWhole(true)}>With the rules it reads</button>
+      <button className="tab" aria-pressed={!whole} onClick={() => setWhole(false)}>This rule only</button>
+    </div>
+  );
+  if (!whole) return <>{toggle}<CodePane lang="sql" code={sql} banner={banner}
+    caption={<>Saved as <b>compiled_sql</b>. It reads {n} other rule{n === 1 ? '' : 's'}' output{n === 1 ? '' : 's'} from <b>contest_agent_table</b>, the one-row-per-agent table the pipeline builds up stage by stage.</>} /></>;
+  if (parts.error || !parts.data) return <>{toggle}<Loading error={parts.error} /></>;
+  return <>{toggle}<CodePane lang="sql" code={combinedSql({ sql, deps }, parts.data, catalogue)} banner={banner}
+    caption={<>One query that runs on its own. Every rule it reads, directly or through other rules, is built in as a step, using the published versions it is pinned to.</>} /></>;
+}
+
+function VersionSql({ sql, deps, catalogue }: { sql: string; deps: DependsOn[]; catalogue: Catalogue }) {
+  const [open, setOpen] = useState(false);
+  const parts = useSqlParts(deps, open);
+  const code = !deps.length ? sql : parts.data && open ? combinedSql({ sql, deps }, parts.data, catalogue) : null;
+  return (
+    <details onToggle={e => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>Spark SQL{deps.length ? ', with the rules it reads' : ''}</summary>
+      {open && (code ? <pre className="code">{code}</pre> : <Loading error={parts.error} />)}
+    </details>
   );
 }
