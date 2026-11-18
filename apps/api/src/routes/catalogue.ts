@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { HttpError, one, pool } from '../db.ts';
-import { loadCatalogue } from '../library.ts';
+import { loadCatalogue, refreshCombined } from '../library.ts';
 
 const NAME = /^[A-Z][A-Z0-9_]*$/;
 const NAME_MSG = 'Use capital letters, numbers and underscores, starting with a letter';
@@ -41,6 +41,12 @@ const unique = (e: any, what: string) => {
 
 export default async function catalogueRoutes(app: FastifyInstance) {
   app.get('/api/catalogue', async () => loadCatalogue(pool));
+
+  // The stored combined code lists the agent-level columns, so it is rebuilt after any change here (D-060)
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.method === 'GET' || reply.statusCode >= 400) return;
+    await refreshCombined(pool).catch(e => req.log.error(e, 'Could not refresh the stored combined code'));
+  });
 
   app.post('/api/catalogue/tables', async (req, reply) => {
     const b = tableBody.parse(req.body);

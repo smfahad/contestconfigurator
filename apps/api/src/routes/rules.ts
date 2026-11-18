@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { OUTPUT_PATTERN } from '@cc/rule-engine';
 import { HttpError, one, pool, q, tx } from '../db.ts';
-import { engineContext, libraryStages, publishRule, takenOutputs } from '../library.ts';
+import { closureParts, engineContext, libraryStages, publishRule, takenOutputs } from '../library.ts';
 
 const header = z.object({
   name: z.string().trim().min(1, 'Add a rule name').max(120),
@@ -40,17 +40,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
   /** The versions given and everything they read, all the way down: what a rule's combined SQL, PySpark and JSON need */
   app.post('/api/rule-versions/closure', async req => {
     const deps = z.object({ deps: z.array(z.object({ rule_id: z.string().uuid(), version: z.number().int().positive() })).max(500) }).parse(req.body).deps;
-    if (!deps.length) return [];
-    return q(pool, `WITH RECURSIVE need(rule_id, version) AS (
-        SELECT (d->>'rule_id')::uuid, (d->>'version')::int FROM jsonb_array_elements($1::jsonb) d
-        UNION
-        SELECT (d->>'rule_id')::uuid, (d->>'version')::int
-        FROM need n JOIN rule_version v ON v.rule_id = n.rule_id AND v.version = n.version, jsonb_array_elements(v.depends_on) d
-      )
-      SELECT v.rule_id, r.rule_no, v.name, v.version, v.output_column, v.kind, v.definition, v.readable_text,
-        v.compiled_sql, v.compiled_pyspark, v.depends_on
-      FROM need n JOIN rule_version v ON v.rule_id = n.rule_id AND v.version = n.version JOIN rule r ON r.id = v.rule_id`,
-    [JSON.stringify(deps)]);
+    return closureParts(pool, deps);
   });
 
   app.get('/api/rules', async () => {
@@ -70,7 +60,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
     const rule = await one(pool, 'SELECT * FROM rule WHERE id = $1', [req.params.id]);
     if (!rule) throw new HttpError(404, 'Rule not found');
     const versions = await q(pool, `SELECT id, version, name, output_column, kind, purpose, output_type, readable_text, note, published_at, definition_hash,
-        definition, depends_on, output_values, compiled_sql, compiled_pyspark
+        definition, depends_on, output_values, compiled_sql, compiled_pyspark, combined_sql, combined_pyspark
       FROM rule_version WHERE rule_id = $1 ORDER BY version DESC`, [rule.id]);
     return { rule, versions, used_by: await usage(rule.id) };
   });

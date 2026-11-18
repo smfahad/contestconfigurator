@@ -47,6 +47,7 @@ scripts/db.sh           Local PostgreSQL 16 from Homebrew on port 5433 (npm run 
 npm install
 npm run db:up        # local PostgreSQL 16 from Homebrew (port 5433), only if .env points at it; it normally points at Neon
 npm run db:reset     # wipe the database, migrate, and load the example data
+npm run db:refresh   # update dependent rules, draft contests and stored combined code (dry run; add -- --apply)
 npm run dev          # API on :3001 and web on :5173
 npm test             # rule engine tests
 npm run typecheck
@@ -58,7 +59,7 @@ npm run typecheck
 
 - **The rule engine is the only place rule logic lives, and `packages/contest` the only place contest validation lives.** The API and the web app use the same packages. Don't duplicate compile or validation logic anywhere else.
 - **The rule definition JSON is the source of truth.** `compiled_sql`, `compiled_pyspark` and `readable_text` are generated from it and saved for people to read.
-- **Published rule versions never change.** Edits go to the rule's draft, and publishing makes the next version. A published rule's output column is fixed.
+- **Published rule versions never change.** Edits go to the rule's draft, and publishing makes the next version. A published rule's output column is fixed. Publishing a rule gives every rule that reads it a new version automatically, and moves draft contests to it (D-060).
 - A rule can only read the outputs of **published** rules. Its `depends_on` pins the exact versions it reads.
 - To add a function to the formula picker, add a row to `FUNCS` in `packages/rule-engine/src/registry.ts` and a test.
 - Schema changes go in a new numbered file in `apps/api/migrations/`. Never edit an applied migration.

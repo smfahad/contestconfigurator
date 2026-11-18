@@ -4,6 +4,25 @@ One entry per session, newest first.
 
 ---
 
+## 18 Nov 2026: rule changes reach the rules that read them
+
+**Asked:** deploy to Render, and bring the production Postgres up to date with the new queries and PySpark. Also make sure that changing a rule updates every rule that depends on it.
+
+**Found:** every stored version matched a fresh compile, and nothing was pinned to an old version. What was missing: the combined code was never stored, and republishing a rule didn't update the rules that read it (D-012).
+
+**Done:**
+- The user chose automatic republishing, with draft contests moving to the new versions (D-060).
+- Publishing now updates every dependent rule in stage order, moves draft contests, and stores `combined_sql` and `combined_pyspark` (migration 004).
+- Added `npm run db:refresh`, which is a dry run by default.
+- Catalogue changes rebuild the stored combined code.
+- The publish message lists what was updated.
+- Tested on a PGlite copy of the example data: 26 checks covering a chain, a diamond, a draft, an archived reader, an approved contest and the unchanged case. Also tested the refresh dry run and real run, and the message in the browser.
+- The local server is stopped while working, because it runs migrations against Neon on every restart.
+
+**Next:** an advisor review. Then snapshot Neon, refresh production (dry run, then apply), push, and check Render.
+
+---
+
 ## 18 Nov 2026: PySpark pipeline export
 
 **Asked:** change the Pipeline export from XML (it was JSON) to PySpark code with all nested rules included, with the advisor's help. The user chose a script that works out the contest's results, and to add an agent level column to the catalogue.

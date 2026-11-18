@@ -16,7 +16,8 @@
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w @cc/api\" \"npm run dev -w @cc/web\"",
     "build": "npm run build -w @cc/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "db:refresh": "npm run refresh -w @cc/api --"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.15",

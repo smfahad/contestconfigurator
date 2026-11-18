@@ -115,7 +115,13 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
       const res = await api.publishRule(rid);
       const fresh = await api.rule(rid);
       const v = fresh.versions[0];
-      toast(res.unchanged ? `Nothing changed since v${res.version}, so no new version was made` : `Published ${ruleCode(fresh.rule.rule_no)} ${fresh.rule.output_column} v${res.version}`);
+      const also = [
+        res.updated.length && `${res.updated.length} rule${res.updated.length === 1 ? '' : 's'} that read${res.updated.length === 1 ? 's' : ''} it got a new version too (${res.updated.map(u => `${ruleCode(u.rule_no)} ${u.output_column} v${u.version}`).join(', ')})`,
+        res.contests_moved.length && `${res.contests_moved.length} draft contest${res.contests_moved.length === 1 ? '' : 's'} moved to the new versions`,
+        res.skipped.length && `Not updated: ${res.skipped.map(x => `${ruleCode(x.rule_no)} ${x.output_column} (${x.why})`).join('; ')}`,
+      ].filter(Boolean).join('. ');
+      toast(res.unchanged ? `Nothing changed since v${res.version}, so no new version was made`
+        : `Published ${ruleCode(fresh.rule.rule_no)} ${fresh.rule.output_column} v${res.version}${also ? `. ${also}.` : ''}`);
       detail.setData(fresh);
       ctx.reload();
       onPublished?.({ rule_id: rid, rule_version_id: v.id, version: v.version, output_column: v.output_column });

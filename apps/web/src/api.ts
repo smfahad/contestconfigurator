@@ -71,6 +71,14 @@ export interface LovItem { id: string; list_code: string; code: string; label: s
 export type Lovs = Record<string, LovItem[]>;
 export interface Uploaded extends FileRef { note: string }
 
+/** What publishing did: the new version, the rules that read it and got new versions too, and draft contests moved (D-060) */
+export interface PublishResult {
+  id: string | null; version: number; unchanged: boolean;
+  updated: { rule_no: number; output_column: string; version: number; reads: string[] }[];
+  skipped: { rule_no: number; output_column: string; why: string }[];
+  contests_moved: { name: string; uses: number }[];
+}
+
 export const api = {
   engineContext: () => get<{ catalogue: Catalogue; rules: PublishedRule[] }>('/api/engine-context'),
 
@@ -87,7 +95,7 @@ export const api = {
   createRule: (b: RuleSave) => call<{ id: string; rule_no: number }>('POST', '/api/rules', b),
   saveRule: (id: string, b: RuleSave) => call('PUT', `/api/rules/${id}`, b),
   discardDraft: (id: string) => call('DELETE', `/api/rules/${id}/draft`),
-  publishRule: (id: string, note = '') => call<{ id: string | null; version: number; unchanged: boolean }>('POST', `/api/rules/${id}/publish`, { note }),
+  publishRule: (id: string, note = '') => call<PublishResult>('POST', `/api/rules/${id}/publish`, { note }),
   archiveRule: (id: string, archived: boolean) => call('POST', `/api/rules/${id}/archive`, { archived }),
   deleteRule: (id: string) => call('DELETE', `/api/rules/${id}`),
   /** These published versions and everything they read: what a rule's combined SQL, PySpark and JSON need */

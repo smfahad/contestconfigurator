@@ -37,7 +37,7 @@ The ER diagram and notes are in [data-model.md](data-model.md).
 
 1. **Create.** The rule gets a `draft`. The output column can still change.
 2. **Save draft** as often as needed. Drafts may be incomplete.
-3. **Publish.** The rule engine validates the draft against the catalogue and the latest published rules. If it's complete, the API stores `rule_version` N+1 with the compiled outputs and pinned `depends_on`, then clears the draft. From then on the output column is fixed. Publishing an unchanged draft just drops the draft.
+3. **Publish.** The rule engine validates the draft against the catalogue and the latest published rules. If it's complete, the API stores `rule_version` N+1 with the compiled outputs and pinned `depends_on`, then clears the draft. From then on the output column is fixed. Publishing an unchanged draft just drops the draft. Every rule that reads it then gets a new version reading the new one, all the way down the chain. Draft contests move to the new versions, and each version stores its combined SQL and PySpark (D-060).
 4. **Discard changes.** The draft is dropped and the rule goes back to its latest version.
 5. **Archive.** Nothing new can pick it, but pinned versions keep running. **Delete** only works when nothing uses the rule.
 

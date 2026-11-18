@@ -144,6 +144,20 @@ export function ruleRefs(c: ContestConfig): { usage: string; ref: RuleRef }[] {
   return out;
 }
 
+/**
+ * Moves every rule a contest uses to the version given for that rule, where it differs.
+ * Used to keep draft contests on the latest versions when rules are republished (D-060).
+ */
+export function withLatestRules(c: ContestConfig, latest: Map<string, string>): { config: ContestConfig; moved: number } {
+  const config = structuredClone(c);
+  let moved = 0;
+  for (const { ref } of ruleRefs(config)) {
+    const to = latest.get(ref.rule_id);
+    if (to && ref.rule_version_id !== to) { ref.rule_version_id = to; moved++; }
+  }
+  return { config, moved };
+}
+
 /** Generated route label (D-042): "MDRT FYP Route", "(Rookie Agent)" added when needed to tell routes apart */
 export function routeLabel(m: Milestone, r: Route, segmentNames: Map<string, string>) {
   const metrics = (rr: Route) => rr.derived_names.map(n => n.replace(/^derived\s+/i, '')).join(' + ') || '…';

@@ -269,3 +269,14 @@ One rule can be used several times with different settings, so each rule version
 *18 Nov 2026 · user chose "Add it to the catalogue"*
 Segments filter on Agent Level (D-022), but no agent table had a level column, so the pipeline script had nothing to filter on. `AGENT_LEVEL` (ENUM, the Agent level list's codes) is now on AGENT_FACT in the example catalogue. Migration `003_agent_level_column.sql` adds it to existing databases where AGENT_FACT exists and has no such column. The script's `AGENT_LEVEL_COLUMN` setting names it, so the data team can point it at the real column. Rules can use it too.
 
+### D-060 · Publishing a rule gives every rule that reads it a new version, and stores the combined code
+*18 Nov 2026 · user chose "Auto-republish" and "Move draft contests" (both recommended)*
+The user expected that changing Rule 2 would update Rule 1, which reads it. Under D-012 it didn't: Rule 1 kept reading Rule 2's old version until someone republished Rule 1. Now publishing a rule also does the following, all in one transaction:
+
+1. **Rules that read it are republished.** Every rule whose latest version reads an older version of another rule gets a new version reading the latest. This goes all the way down the chain, in stage order, so a rule that reads several updated rules gets one new version, not several. The new version's note says why ("Updated automatically: reads MDRT_FYP v2"). It is made from the rule's latest published definition, so an unpublished draft stays a draft.
+2. **Some rules are skipped and reported:** archived rules (D-013), and rules that no longer work with the new versions (for example after an output type change).
+3. **Draft contests move** to the latest versions of the rules they use, for the rule published and every rule updated with it. Contests pending approval or approved keep their pins (D-008, D-018), so their results never change without someone acting.
+4. **Combined code is stored.** Each version stores `combined_sql` and `combined_pyspark` (migration 004): the rule with everything it reads built in, as shown in the rule editor (D-057). These are rebuilt from the stored compiled code of the pinned versions, and they list the catalogue's agent-level columns, so they are refreshed after any catalogue change. `npm run db:refresh` (a dry run unless `--apply`) brings an existing database up to date.
+
+Published versions still never change. The "unchanged" check now also compares `depends_on`. The publish message lists what was updated, moved and skipped. Tested on a PGlite copy of the example data (a chain, a diamond, a draft, an archived reader, an approved contest, and the unchanged case). Extends D-012; changes D-008 for draft contests.
+

@@ -109,7 +109,7 @@ async function exportDoc(id: string) {
     const vid = queue.shift()!;
     if (rules[vid]) continue;
     const v = await one(pool, `SELECT v.id, v.rule_id, r.rule_no, v.version, v.name, v.output_column, v.kind, v.purpose, v.output_type,
-        v.definition, v.depends_on, v.readable_text, v.compiled_sql, v.compiled_pyspark
+        v.definition, v.depends_on, v.readable_text, v.compiled_sql, v.compiled_pyspark, v.combined_sql, v.combined_pyspark
       FROM rule_version v JOIN rule r ON r.id = v.rule_id WHERE v.id = $1`, [vid]);
     if (!v) continue;
     rules[vid] = v;
