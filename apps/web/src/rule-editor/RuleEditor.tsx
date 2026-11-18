@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
-  C, G, type AggFn, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind,
+  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, compileRule, dependsOn, emptyDefinition, exprText, exprTokens, findExpr, findNode, groupTokens,
+  inferType, parseCondition, parseFormula, ruleCode, sqlType, withAllParts,
+  C, G, type AggFn, type ChipParse, type Element, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind, type Token,
 } from '@cc/rule-engine';
 import { api, ApiError, type RuleDetail } from '../api.ts';
 import { CodePane, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
 import { BuilderProvider, ExprView, GroupView } from './Builder.tsx';
+import { applyDrop, targetLabel, type Target } from './blocks.ts';
+import { ChipCanvas, ChipErrors, insertAt, type Cursor } from './Chips.tsx';
+import { DragCtx, useDragState } from './dnd.ts';
+import { Palette } from './Palette.tsx';
 import { Summary } from './Summary.tsx';
 
 export interface PublishedRef { rule_id: string; rule_version_id: string; version: number; output_column: string }
@@ -26,6 +31,33 @@ interface Props {
 type Doc = { header: RuleHeader; def: RuleDefinition; purpose: Purpose };
 type Tab = 'summary' | 'json' | 'sql' | 'py' | 'versions';
 
+/* Blocks: the structured builder, with drops. Chips: a free row of chips, parsed as you go. */
+type BuildMode = 'blocks' | 'chips';
+type CanvasKey = 'cond' | 'value' | 'filter' | 'formula';
+interface Canvas { key: CanvasKey; kind: 'condition' | 'formula'; label: string }
+const MODE_KEY = 'rule-builder-mode';
+const savedMode = (): BuildMode => { try { return localStorage.getItem(MODE_KEY) === 'chips' ? 'chips' : 'blocks'; } catch { return 'blocks'; } };
+
+function canvasesOf(def: RuleDefinition): Canvas[] {
+  if (def.kind === 'FLAG') return [{ key: 'cond', kind: 'condition', label: 'Conditions' }];
+  if (def.kind === 'CALC') return [{ key: 'formula', kind: 'formula', label: 'Formula' }];
+  return [{ key: 'value', kind: 'formula', label: 'Value' },
+    ...(def.aggregate!.filter ? [{ key: 'filter', kind: 'condition', label: 'Only count rows where' } as Canvas] : [])];
+}
+function tokensOf(key: CanvasKey, def: RuleDefinition): Token[] {
+  if (key === 'cond') return groupTokens(def.condition!);
+  if (key === 'value') return exprTokens(def.aggregate!.expr);
+  if (key === 'filter') return groupTokens(def.aggregate!.filter!);
+  return exprTokens(def.expression!);
+}
+function writeBack(key: CanvasKey, def: RuleDefinition, node: any) {
+  if (key === 'cond') def.condition = node;
+  else if (key === 'value') def.aggregate!.expr = node;
+  else if (key === 'filter') def.aggregate!.filter = node;
+  else def.expression = node;
+}
+const CHIP_ONLY_FORMULA = 'Maths, functions and If / then go in a formula. This part is a condition.';
+
 function docFrom(d: RuleDetail): Doc {
   const r = d.rule;
   const def = r.draft || d.versions[0]?.definition || emptyDefinition(r.kind);
@@ -44,6 +76,15 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<{ msg: string; issues: string[] } | null>(null);
   const [tab, setTab] = useState<Tab>('summary');
+  const [bmode, setBmode] = useState<BuildMode>(savedMode);
+  const [chips, setChips] = useState<Partial<Record<CanvasKey, Token[]>>>({});
+  // Chips made from the definition are kept until the definition changes underneath them,
+  // so their ids (which the cursor and drops refer to) stay the same between renders
+  const chipCache = useRef<Partial<Record<CanvasKey, Token[]>>>({});
+  const resetChips = () => { chipCache.current = {}; setChips({}); };
+  const [cursor, setCursor] = useState<{ canvas: CanvasKey; c: Cursor } | null>(null);
+  const [active, setActive] = useState<{ t: Target; id: string } | null>(null);
+  const drag = useDragState();
 
   useEffect(() => {
     if (!id) {
@@ -54,7 +95,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
       setDoc({ header: { name: '', output_column: '', description: '' }, def, purpose: initialPurpose || 'GENERAL' });
       return;
     }
-    if (detail.data) { setDoc(docFrom(detail.data)); setDirty(false); }
+    if (detail.data) { setDoc(docFrom(detail.data)); setDirty(false); resetChips(); setCursor(null); setActive(null); }
   }, [detail.data, id, initialKind, initialPurpose, ctx.data]);
 
   const changed = () => { setTick(t => t + 1); setDirty(true); setServerError(null); };
@@ -73,7 +114,20 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
   const issues = compiled.issues;
   const incomplete = new Set(issues.map(i => i.nodeId).filter(Boolean) as string[]);
   const builderIssues = issues.filter(i => i.builder).length;
-  const canPublish = !issues.length && !rule?.archived_at && (dirty || !!rule?.draft || !published);
+
+  /* ---------- Chips: parsed on every change; problems block saving until fixed ---------- */
+  const canvases = canvasesOf(def);
+  const toks = (k: CanvasKey) => chips[k] ?? (chipCache.current[k] ??= tokensOf(k, def));
+  const parses = Object.fromEntries(canvases.map(c => [c.key,
+    c.kind === 'condition' ? parseCondition(toks(c.key), scope) : parseFormula(toks(c.key), scope)])) as Record<CanvasKey, ChipParse<unknown>>;
+  const chipProblems = bmode === 'chips' ? canvases.flatMap(c => parses[c.key].errors) : [];
+  const setTokens = (c: Canvas, next: Token[]) => {
+    setChips(x => ({ ...x, [c.key]: next }));
+    const p = c.kind === 'condition' ? parseCondition(next, scope) : parseFormula(next, scope);
+    if (p.node) writeBack(c.key, def, p.node);
+    changed();
+  };
+  const canPublish = !issues.length && !chipProblems.length && !rule?.archived_at && (dirty || !!rule?.draft || !published);
 
   /* ---------- Actions ---------- */
   const body = () => ({ name: h.name.trim(), output_column: h.output_column, description: h.description, purpose: doc.purpose, definition: def });
@@ -148,7 +202,61 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
   const setKind = (k: RuleKind) => {
     def.kind = k;
     if (k === 'AGGREGATE' && !factTables.some(t => t.code === def.source)) def.source = factTables[0]?.code || null;
+    resetChips(); setCursor(null); setActive(null);
     changed();
+  };
+  const setFilter = (on: boolean) => {
+    def.aggregate!.filter = on ? G('ALL', [C()]) : null;
+    delete chipCache.current.filter;
+    setChips(({ filter: _drop, ...rest }) => rest);
+    changed();
+  };
+
+  /* ---------- Rule Elements: where a drop or click lands ---------- */
+  const rootTarget = (): Target => def.kind === 'FLAG' ? { k: 'group', g: def.condition!, depth: 0 }
+    : def.kind === 'AGGREGATE' ? { k: 'slot', e: def.aggregate!.expr, expected: AGGS[def.aggregate!.fn].arg, canCase: true }
+    : { k: 'slot', e: def.expression!, expected: 'ANY', canCase: true };
+  const stillThere = (a: { t: Target; id: string }) => a.t.k === 'slot' ? !!findExpr(def, a.t.e.id) : !!findNode(def, a.t.k === 'group' ? a.t.g.id : a.t.c.id);
+  const blockTarget = active && stillThere(active) ? active.t : rootTarget();
+  const dropOnBlock = (t: Target, el: Element) => {
+    const why = applyDrop(t, el, scope);
+    if (why) return toast(why);
+    // A column dropped on a group becomes a condition, which is then ready for its operator
+    if (t.k === 'group' && el.k === 'field') {
+      const c = t.g.children[t.g.children.length - 1];
+      if (c.type === 'condition') setActive({ t: { k: 'cond', c, parent: t.g, part: 'field' }, id: c.id });
+    }
+    changed();
+  };
+  const chipCanvas = canvases.find(c => c.key === cursor?.canvas) || canvases[0];
+  // Greyed out means it can't be used anywhere here. Whether it fits the selected part is
+  // checked when it's clicked or dropped, so it can still be dragged to a part where it fits.
+  const allow = (el: Element): true | string => {
+    if (bmode === 'blocks') {
+      if ((el.k === 'paren' && !el.open) || el.k === 'comma' || (el.k === 'kw' && el.kw !== 'CASE'))
+        return 'In Blocks, brackets, commas and WHEN / THEN / OTHERWISE / END are added for you. Switch to Chips to place them yourself.';
+      if (def.kind === 'FLAG' && (el.k === 'math' || el.k === 'fn' || el.k === 'kw')) return 'Yes / No rules only have conditions. Maths, functions and If / then go in formulas.';
+      return true;
+    }
+    if (chipCanvas.kind === 'condition' && (el.k === 'math' || el.k === 'fn' || el.k === 'kw' || el.k === 'comma')) return CHIP_ONLY_FORMULA;
+    return true;
+  };
+  const pick = (el: Element) => {
+    if (bmode === 'blocks') return dropOnBlock(blockTarget, el);
+    // With nothing selected, a click fills the first empty slot, or adds to the end
+    const list = toks(chipCanvas.key);
+    const hole = list.find(t => t.t === 'hole');
+    const cur = cursor?.canvas === chipCanvas.key ? cursor.c : hole ? { at: list.indexOf(hole), hole: hole.id } : { at: list.length };
+    const r = insertAt(list, cur, el);
+    setTokens(chipCanvas, r.tokens);
+    setCursor({ canvas: chipCanvas.key, c: r.cursor });
+  };
+  const switchMode = (m: BuildMode) => {
+    if (m === bmode) return;
+    if (m === 'blocks' && chipProblems.length) return toast(`Fix the chips before switching to Blocks: ${chipProblems[0].msg}`);
+    resetChips(); setCursor(null); setActive(null);
+    setBmode(m);
+    try { localStorage.setItem(MODE_KEY, m); } catch { /* private window: the choice just isn't remembered */ }
   };
   const setPurpose = (p: Purpose) => {
     doc.purpose = p;
@@ -179,9 +287,9 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
       <div className="col-expr"><ExprView e={a.expr} expected={AGGS[a.fn].arg} label="value" /></div>
       <p className="formula">{exprText(a.expr, scope)}</p>
       <div className="filter-block">{a.filter
-        ? <><div className="filter-head"><span>Only count rows where</span><button className="btn-ghost" onClick={() => { a.filter = null; changed(); }}>Count all rows</button></div>
+        ? <><div className="filter-head"><span>Only count rows where</span><button className="btn-ghost" onClick={() => setFilter(false)}>Count all rows</button></div>
           <GroupView g={a.filter} depth={0} /></>
-        : <div><button className="add-btn" onClick={() => { a.filter = G('ALL', [C()]); changed(); }}>+ Only count some rows (for example, within the contest period)</button></div>}
+        : <div><button className="add-btn" onClick={() => setFilter(true)}>+ Only count some rows (for example, within the contest period)</button></div>}
       </div>
     </>;
   } else {
@@ -193,6 +301,47 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
       <p className="formula">{exprText(def.expression, scope)}</p>
     </>;
   }
+  const chipBox = (key: CanvasKey) => {
+    const c = canvases.find(x => x.key === key)!;
+    return <>
+      <ChipCanvas label={c.label} tokens={toks(key)} onChange={next => setTokens(c, next)} parse={parses[key]} scope={scope}
+        allow={el => (c.kind === 'condition' && (el.k === 'math' || el.k === 'fn' || el.k === 'kw' || el.k === 'comma') ? CHIP_ONLY_FORMULA : true)}
+        cursor={cursor?.canvas === key ? cursor.c : null} onCursor={cc => setCursor({ canvas: key, c: cc })} onRefused={toast} />
+      <ChipErrors parse={parses[key]} />
+    </>;
+  };
+  let chipBuilder;
+  if (def.kind === 'FLAG') {
+    chipBuilder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span><span className="yn">Y</span><span>when</span></div>
+      {chipBox('cond')}
+      <div className="otherwise">Otherwise <span className="yn n">N</span></div>
+    </>;
+  } else if (def.kind === 'AGGREGATE') {
+    const a = def.aggregate!;
+    chipBuilder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span>
+        <select aria-label="Aggregation" value={a.fn} onChange={e => { a.fn = e.target.value as AggFn; changed(); }}>
+          {Object.entries(AGGS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}
+        </select>
+        <span className="muted">per agent, from {def.source || '…'}</span>
+      </div>
+      {chipBox('value')}
+      <div className="filter-block">{a.filter
+        ? <><div className="filter-head"><span>Only count rows where</span><button className="btn-ghost" onClick={() => setFilter(false)}>Count all rows</button></div>
+          {chipBox('filter')}</>
+        : <div><button className="add-btn" onClick={() => setFilter(true)}>+ Only count some rows (for example, within the contest period)</button></div>}
+      </div>
+    </>;
+  } else {
+    const t = inferType(def.expression, scope);
+    chipBuilder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span>
+        <span className="type-pill">{t ? TYPE_LABEL[t] : 'Type set by the formula'}</span></div>
+      {chipBox('formula')}
+    </>;
+  }
+
   const builderSub = {
     FLAG: 'Sets the output to Y when the conditions are true, otherwise N. Other rules can then check it.',
     AGGREGATE: 'Adds up (or counts) rows from a fact table for each agent. The value can be a field or a formula, including If / then.',
@@ -217,7 +366,9 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
     caption={<>Saved as <b>compiled_pyspark</b>. A contest's pipeline joins these in stage order.</>} />;
   else pane = <Versions detail={detail.data} />;
 
-  const status = issues.length
+  const status = chipProblems.length
+    ? `Fix the chips first: ${chipProblems[0].msg}`
+    : issues.length
     ? `${issues.length} thing${issues.length === 1 ? '' : 's'} to fix before publishing: ${issues[0].msg}`
     : rule?.archived_at ? 'Archived rules cannot be published'
     : dirty ? 'Unsaved changes' : rule?.draft ? 'Draft saved, not yet published' : published ? `Up to date with v${rule!.latest_version}` : 'Ready to publish';
@@ -226,7 +377,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
     <p className={`status${!issues.length && !dirty ? ' ready' : ''}`} aria-live="polite">{status}</p>
     {mode === 'modal' && <button className="btn" onClick={close} disabled={busy}>Cancel</button>}
     {mode === 'page' && (dirty || (rule?.draft && published)) && <button className="btn" onClick={discard} disabled={busy}>Discard changes</button>}
-    <button className="btn" onClick={saveDraft} disabled={busy || !dirty}>Save draft</button>
+    <button className="btn" onClick={saveDraft} disabled={busy || !dirty || chipProblems.length > 0} title={chipProblems.length ? 'Fix the chips first' : ''}>Save draft</button>
     <button className="btn primary" onClick={publish} disabled={busy || !canPublish}
       title={issues.length ? 'Finish the rule first' : ''}>{mode === 'modal' && onPublished ? 'Publish and use' : 'Publish'}</button>
     {mode === 'modal' && onPublished && published && !dirty && !rule?.draft && (
@@ -237,9 +388,17 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
     )}
   </>;
 
+  const blocksApi = {
+    activeId: active && stillThere(active) ? active.id : null,
+    activate: (t: Target, aid: string) => setActive({ t, id: aid }),
+    drop: dropOnBlock,
+  };
+  const usedContests = usedBy?.contests || [];
+
   return (
-    <BuilderProvider value={{ scope, changed, incomplete, period }}>
-      <div className="editor-grid">
+    <DragCtx.Provider value={drag}>
+    <BuilderProvider value={{ scope, changed, incomplete, period, blocks: bmode === 'blocks' ? blocksApi : undefined }}>
+      <div className="rule-editor">
         <section className="card" aria-label="Rule">
           <div className="editor-head">
             <div>
@@ -261,11 +420,24 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
           {serverError && <div className="error-box" role="alert">{serverError.msg}
             {serverError.issues.length > 0 && <ul>{serverError.issues.map((m, i) => <li key={i}>{m}</li>)}</ul>}</div>}
 
-          <div className="details" style={{ marginTop: serverError ? 12 : 0 }}>
+          <div className="details re-fields" style={{ marginTop: serverError ? 12 : 0 }}>
             <div className="fl">
-              <label htmlFor="rule-name">Rule name <span className="req">*</span></label>
-              <input id="rule-name" type="text" className="mono" spellCheck={false} value={h.name} placeholder="For example ROOKIE_AGENT_RULE"
+              <label htmlFor="rule-name">Rule Name <span className="req">*</span></label>
+              <input id="rule-name" type="text" spellCheck={false} value={h.name} placeholder="For example Rookie Agent Identification"
                 onChange={e => { h.name = e.target.value; changed(); }} />
+            </div>
+            <div className="fl">
+              <label htmlFor="rule-purpose">Rule Type <span className="req">*</span></label>
+              <select id="rule-purpose" value={doc.purpose} onChange={e => setPurpose(e.target.value as Purpose)}>
+                {Object.entries(PURPOSES).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+              </select>
+              <span className="help">{PURPOSES[doc.purpose].help}</span>
+            </div>
+            <div className="fl">
+              <span className="lbl">Contest Mapping</span>
+              <div className="contest-map">{usedContests.length
+                ? usedContests.map(c => <span key={c.id} className="map-chip" title={`Uses v${c.version}`}>{c.name || c.bulletin_number || 'Untitled contest'}</span>)
+                : <span className="help">Not used by a contest yet</span>}</div>
             </div>
             <div className="fl">
               <label htmlFor="rule-output">Output column <span className="req">*</span></label>
@@ -275,30 +447,24 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
               <span className="help">{published ? 'Fixed once published, because contests and other rules use this name.' : 'Other rules and contests refer to this name. It is fixed once published.'}</span>
             </div>
             <div className="fl">
-              <label htmlFor="rule-purpose">Purpose</label>
-              <select id="rule-purpose" value={doc.purpose} onChange={e => setPurpose(e.target.value as Purpose)}>
-                {Object.entries(PURPOSES).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
-              </select>
-              <span className="help">{PURPOSES[doc.purpose].help}</span>
-            </div>
-            <div className="fl">
-              <label htmlFor="rule-kind">Rule type</label>
+              <label htmlFor="rule-kind">Result</label>
               <select id="rule-kind" value={def.kind} onChange={e => setKind(e.target.value as RuleKind)}>
-                {Object.entries(KINDS).map(([k, s]) => <option key={k} value={k}>{s.long}</option>)}
+                {Object.entries(KINDS).map(([k, x]) => <option key={k} value={k}>{x.long}</option>)}
               </select>
             </div>
             <div className="fl">
-              <label htmlFor="rule-source">Reads from</label>
+              <label htmlFor="rule-source">Input Sources</label>
               {def.kind === 'AGGREGATE'
-                ? <select id="rule-source" value={def.source || ''} onChange={e => { def.source = e.target.value; changed(); }}>
+                ? <select id="rule-source" value={def.source || ''} onChange={e => { def.source = e.target.value; resetChips(); changed(); }}>
                   {!def.source && <option value="" disabled>Choose a fact table</option>}
                   {factTables.map(t => <option key={t.code} value={t.code}>{t.code} ({(t.grain || 'fact table').toLowerCase()})</option>)}
                 </select>
-                : <select id="rule-source" disabled><option>Agent table: agent-level columns and other rules</option></select>}
+                : <select id="rule-source" disabled><option>Agent tables and other rules' outputs</option></select>}
             </div>
-            <div className="fl span-2">
-              <label htmlFor="rule-desc">Description</label>
+            <div className="fl span-all">
+              <label htmlFor="rule-desc">Rule Description</label>
               <textarea id="rule-desc" rows={2} maxLength={500} value={h.description} onChange={e => { h.description = e.target.value; changed(); }} />
+              <span className="help">{h.description.length}/500</span>
             </div>
           </div>
 
@@ -310,28 +476,45 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
                 {usedBy.contests.length > 0 && `${usedBy.contests.length} contest${usedBy.contests.length === 1 ? '' : 's'}`}</>
               : 'nothing yet'}
           </p>
-
-          <div className="builder-head">
-            <h3>Builder</h3>
-            <p className="muted">{builderSub}</p>
-          </div>
-          <div>{builder}</div>
         </section>
 
-        <div className="side">
-          <section className="card" aria-label="Rule output">
-            <div className="tabs" role="tablist">
-              {([['summary', 'Plain English'], ['json', 'Stored JSON'], ['sql', 'Spark SQL'], ['py', 'PySpark'], ['versions', `Versions${rule?.latest_version ? ` (${rule.latest_version})` : ''}`]] as [Tab, string][])
-                .map(([k, l]) => <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
+        <section className="card" aria-labelledby="rb-title">
+          <h2 id="rb-title" className="rb-title">Rule Builder</h2>
+          <div className="rb-grid">
+            <Palette scope={scope} allow={allow} onPick={pick}
+              target={bmode === 'blocks' ? targetLabel(blockTarget, scope) : `the ${chipCanvas.label.toLowerCase()} box`} />
+            <div className="rb-canvas">
+              <div className="rb-head">
+                <div>
+                  <h3>Create Rule Here</h3>
+                  <p className="muted">{builderSub}</p>
+                </div>
+                <div className="seg" role="radiogroup" aria-label="How to build the rule">
+                  <button type="button" role="radio" aria-checked={bmode === 'blocks'} onClick={() => switchMode('blocks')}
+                    title="Structured rows and groups. Drops only go where they fit.">Blocks</button>
+                  <button type="button" role="radio" aria-checked={bmode === 'chips'} onClick={() => switchMode('chips')}
+                    title="A free row of chips with brackets, checked as you build.">Chips</button>
+                </div>
+              </div>
+              <div>{bmode === 'blocks' ? builder : chipBuilder}</div>
+              <p className="formula" aria-live="polite"><b>In plain words{chipProblems.length ? ' (the last version that read correctly)' : ''}:</b> {compiled.readable_text}</p>
             </div>
-            <div role="tabpanel">{pane}</div>
-          </section>
-        </div>
+          </div>
+        </section>
+
+        <section className="card" aria-label="Rule output">
+          <div className="tabs" role="tablist">
+            {([['summary', 'Plain English'], ['json', 'Stored JSON'], ['sql', 'Spark SQL'], ['py', 'PySpark'], ['versions', `Versions${rule?.latest_version ? ` (${rule.latest_version})` : ''}`]] as [Tab, string][])
+              .map(([k, l]) => <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
+          </div>
+          <div role="tabpanel">{pane}</div>
+        </section>
       </div>
       {mode === 'page'
         ? <footer className="actions">{actions}</footer>
         : <div className="modal-foot editor-foot">{actions}</div>}
     </BuilderProvider>
+    </DragCtx.Provider>
   );
 }
 

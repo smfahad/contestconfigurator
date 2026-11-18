@@ -4,3 +4,4 @@ export * from './model.ts';
 export * from './text.ts';
 export * from './compile.ts';
 export { sampleCatalogue, sampleRules } from './samples.ts';
+export * from './tokens.ts';

@@ -9,7 +9,7 @@ apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──
         └────────── packages/contest ◀─────────┘   contest config shape · step validation · route labels · CSV parsing
 ```
 
-- **rule-engine** is pure TypeScript with no I/O. The web app uses it to preview while a rule is edited. The API uses it to validate and compile on publish. Both always give the same answer.
+- **rule-engine** is pure TypeScript with no I/O. The web app uses it to preview while a rule is edited. The API uses it to validate and compile on publish. Both always give the same answer. It also turns a rule into chips and parses chips back (`tokens.ts`), for the builder's Chips mode (D-055).
 - **API** owns the database. It applies migrations on start (`apps/api/migrations/*.sql`, tracked in `schema_migrations`).
 - **contest** defines `contest.config` and checks each wizard step. The wizard runs the checks on Next, and the API runs them again on submit.
 - **Web:**

@@ -234,3 +234,12 @@ The user wants the Render demo open to anyone with the link, so `DEMO_PASSWORD` 
 *30 Oct 2026 · Claude, following the Neon Postgres skill*
 `neon deploy` and `neon env pull` write `DATABASE_URL` as the pooled connection (PgBouncer) and `DATABASE_URL_UNPOOLED` as the direct one. The API's pool now uses the pooled one. `migrate()` opens its own client on `DATABASE_URL_UNPOOLED`, falling back to `DATABASE_URL`, because schema changes over PgBouncer can fail. Locally against Homebrew only `DATABASE_URL` is set, so nothing changes there. This replaces the "direct connection in DATABASE_URL" part of D-052.
 
+### D-055 · The rule builder offers Blocks and Chips, both drag and drop
+*5 Nov 2026 · user chose "both modes"*
+The user's original Create Rule screen (28 Oct 2026) has a Rule Elements palette (columns, connectors, operators, input fields) and a "drag & drop here" canvas where the rule is a row of chips. D-001 replaced that with a structured builder, because a free chip canvas lets people build rules that can't run. The user asked for their screen's look back, and chose to have both modes:
+
+- **Blocks:** the structured builder, with drag and drop. Each drop only goes where it fits. A column dropped on a group becomes a condition, an operator or value dropped on a condition fills it, a connector dropped on a condition puts it in an AND / OR / NOT group, and maths, functions and If / then drop into formula slots. A rule can't become invalid.
+- **Chips:** the free canvas from the screen, for conditions and formulas: brackets, AND / OR / NOT, operators, values, + − × ÷, functions with commas, and CASE WHEN … THEN … OTHERWISE … END. The chips are read on every change. Anything that doesn't read correctly is marked on the chip at fault with a plain message, and Save and Publish wait until it's fixed.
+
+Both modes edit the same rule definition JSON (D-002), so nothing changes in storage, the API or the compilers. Chips are a view of it: `packages/rule-engine/src/tokens.ts` turns a definition into chips and parses them back, and every example rule round-trips with identical SQL and PySpark. The palette uses contest dates instead of the screen's "Current date" (D-004). Clicks on the palette also work, for people who'd rather not drag. The mode choice is remembered per browser. Extends D-001.
+

@@ -16,6 +16,7 @@ What we know so far, kept current. Last updated 29 Oct 2026 (contest wizard buil
   - **Contest Setup** has status tabs (Draft, Pending Approval, Scheduled, Ongoing, Ended).
   - **The six-step wizard** builds contests to `docs/screens.md`, with submit, approve and reject.
   - **Rule Library** has purposes, drafts, publish, versions, archive and delete. The builder supports template placeholders and submission and as-on dates.
+  - **Rule builder** follows the user's Create Rule screen: a Rule Elements palette and a Create Rule Here canvas, with two drag-and-drop modes (Blocks and Chips, D-055). It was committed on 18 Nov 2026 to the `v1` branch. `main` (which Render deploys) has the developer's separate drag-and-drop builder instead (D-056), so the two still need reconciling, including their two D-055 entries.
   - **Admin pages:** Catalogue and Lists of values.
   - **Pipeline export:** one JSON document per contest.
 - The example data comes from `docs/reference/Contest Column.xlsx`: 18 MDRT/COT/TOT rules, a five-table catalogue and an "MDRT 2026" contest. **These rules are only examples of what someone built in the form, not fixed business logic** (the user's words). Don't hard-code them anywhere except the seed.

@@ -1,8 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type InputHTMLAttributes, type PointerEvent, type ReactNode } from 'react';
 import {
   ANCHORS, FUNCS, OPS, TYPE_LABEL, UNITS, C, G, X, become, defaultValue, enumLabel, fmtDate, inferType, lc, lit, mapT, nid,
-  shape, type CondValue, type Condition, type Expr, type Field, type Group, type Scope, type ValueType,
+  shape, type CondValue, type Condition, type Element, type Expr, type Field, type Group, type Scope, type ValueType,
 } from '@cc/rule-engine';
+import { accepts, type Target } from './blocks.ts';
+import { useDropTarget } from './dnd.ts';
 
 /*
  * The condition and expression builders. The rule definition is edited in place
@@ -16,10 +18,23 @@ export interface BuilderCtx {
   incomplete: Set<string>;
   /** Contest dates for the hint on "is within the contest period", when editing inside a contest */
   period?: { start: string | null; end: string | null };
+  /** Drag and drop from the Rule Elements palette (Blocks mode) */
+  blocks?: { activeId: string | null; activate: (t: Target, id: string) => void; drop: (t: Target, el: Element) => void };
 }
 const Ctx = createContext<BuilderCtx>(null as any);
 export const BuilderProvider = Ctx.Provider;
 const useB = () => useContext(Ctx);
+
+/** Makes a part of the builder a drop target, and the place palette clicks go once it's selected */
+function useTarget(t: Target, id: string) {
+  const { scope, blocks } = useB();
+  const d = useDropTarget(el => !!blocks && accepts(t, el, scope), el => blocks?.drop(t, el));
+  if (!blocks) return { cls: '', props: {} };
+  return {
+    cls: `${d.can ? ' drop-ok' : ''}${d.over ? ' drop-over' : ''}${blocks.activeId === id ? ' is-active' : ''}`,
+    props: { ...d.props, onPointerDown: (e: PointerEvent) => { e.stopPropagation(); blocks.activate(t, id); } },
+  };
+}
 
 const TrashIcon = () => (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -29,8 +44,8 @@ const TrashIcon = () => (
 
 /** A number box that lets people type "0." or "-" without the value jumping */
 export function NumInput({ value, onChange, className, ...rest }: {
-  value: number | null | undefined; onChange: (v: number | null) => void; className?: string; 'aria-label': string; min?: number; autoFocus?: boolean;
-}) {
+  value: number | null | undefined; onChange: (v: number | null) => void; className?: string; 'aria-label': string;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   const [text, setText] = useState(value == null || Number.isNaN(value) ? '' : String(value));
   useEffect(() => {
     const parsed = text === '' ? null : Number(text);
@@ -53,10 +68,11 @@ function FieldOptions({ fields, optionValue = (f: Field) => f.name }: { fields: 
 /* ---------- Groups and conditions ---------- */
 export function GroupView({ g, depth, prefix, onRemove }: { g: Group; depth: number; prefix?: string; onRemove?: () => void }) {
   const { changed } = useB();
+  const tg = useTarget({ k: 'group', g, depth }, g.id);
   const joiner = g.mode === 'ALL' ? 'and' : 'or';
   const removeAt = (i: number) => { g.children.splice(i, 1); changed(); };
   return (
-    <div className={`group d${Math.min(depth, 2)}`}>
+    <div className={`group d${Math.min(depth, 2)}${tg.cls}`} {...tg.props}>
       <div className="group-head">
         {prefix && <span>{prefix}</span>}
         <select value={g.mode} aria-label="How conditions combine" onChange={e => { g.mode = e.target.value as Group['mode']; changed(); }}>
@@ -71,9 +87,9 @@ export function GroupView({ g, depth, prefix, onRemove }: { g: Group; depth: num
             {i > 0 && <div className="joiner" aria-hidden="true">{joiner}</div>}
             {c.type === 'group'
               ? <GroupView g={c} depth={depth + 1} onRemove={() => removeAt(i)} />
-              : <CondView c={c} onRemove={() => removeAt(i)} />}
+              : <CondView c={c} parent={g} onRemove={() => removeAt(i)} />}
           </div>
-        )) : <p className="empty-note">This group is empty. Add a condition.</p>}
+        )) : <p className="empty-note">This group is empty. Drop a column here, or add a condition.</p>}
       </div>
       <div className="group-foot">
         <button className="add-btn" onClick={() => { g.children.push(C()); changed(); }}>+ Condition</button>
@@ -83,8 +99,10 @@ export function GroupView({ g, depth, prefix, onRemove }: { g: Group; depth: num
   );
 }
 
-function CondView({ c, onRemove }: { c: Condition; onRemove: () => void }) {
+function CondView({ c, parent, onRemove }: { c: Condition; parent: Group; onRemove: () => void }) {
   const { scope, changed, incomplete, period } = useB();
+  const tc = useTarget({ k: 'cond', c, parent, part: 'field' }, c.id);
+  const tv = useTarget({ k: 'cond', c, parent, part: 'value' }, `${c.id}:v`);
   const f = scope.fd(c.field);
   let hint: ReactNode = null;
   if (f && (c.operator === 'NEQ' || c.operator === 'NOT_IN'))
@@ -96,7 +114,7 @@ function CondView({ c, onRemove }: { c: Condition; onRemove: () => void }) {
       ? <>Uses this contest's dates ({fmtDate(period.start) || '…'} to {fmtDate(period.end) || '…'}).</>
       : <>Uses the dates of whichever contest runs the rule, so one rule works for every contest.</>}</p>;
   return (
-    <div className={`cond${incomplete.has(c.id) ? ' incomplete' : ''}`}>
+    <div className={`cond${incomplete.has(c.id) ? ' incomplete' : ''}${tc.cls}`} {...tc.props}>
       <div className="cond-row">
         <select className="sel-field" aria-label="Field" value={f ? c.field : ''} onChange={e => {
           const nf = scope.fd(e.target.value)!;
@@ -115,7 +133,7 @@ function CondView({ c, onRemove }: { c: Condition; onRemove: () => void }) {
             {OPS[f.type].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         ) : <select disabled aria-label="Operator"><option>operator</option></select>}
-        {f && <ValueInput c={c} f={f} />}
+        {f && shape(c.operator) !== 'none' && shape(c.operator) !== 'period' && <span className={`cond-val${tv.cls}`} {...tv.props}><ValueInput c={c} f={f} /></span>}
         <button className="icon-btn" onClick={onRemove} aria-label="Remove condition" title="Remove condition"><TrashIcon /></button>
       </div>
       {hint}
@@ -228,6 +246,16 @@ function PickerOptions({ expected, caseDepth }: { expected: ValueType | 'ANY'; c
 
 export function ExprView({ e, expected, cd = 0, parentInfix = false, label }: {
   e: Expr; expected: ValueType | 'ANY'; cd?: number; parentInfix?: boolean; label: string;
+}) {
+  const ts = useTarget({ k: 'slot', e, expected, canCase: cd < 2 }, e.id);
+  const inner = <ExprInner e={e} expected={expected} cd={cd} parentInfix={parentInfix} label={label} />;
+  return e.type === 'case'
+    ? <div className={`drop-slot block${ts.cls}`} {...ts.props}>{inner}</div>
+    : <span className={`drop-slot${ts.cls}`} {...ts.props}>{inner}</span>;
+}
+
+function ExprInner({ e, expected, cd, parentInfix, label }: {
+  e: Expr; expected: ValueType | 'ANY'; cd: number; parentInfix: boolean; label: string;
 }) {
   const { scope, changed } = useB();
   const set = (choice: string) => { become(e, choice); changed(); };

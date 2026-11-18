@@ -4,6 +4,36 @@ One entry per session, newest first.
 
 ---
 
+## 5 Nov 2026: drag-and-drop rule builder (committed to `v1` on 18 Nov 2026)
+
+**Asked:** build the rule builder like the screen shared at the start, and explain why it wasn't drag and drop. Then offer both modes, cover conditions and formulas, and keep it local until the user says to commit.
+
+**Done:**
+- Explained that the first reply (28 Oct 2026) deliberately replaced the free chip canvas with a structured builder (D-001), because chips let people build rules that can't run. Admitted it should have been checked explicitly.
+- `packages/rule-engine/src/tokens.ts`: chips ↔ rule definition, with a parser that reports problems in plain English on the chip at fault (brackets, operators that don't suit the column type, value types, function parts, CASE structure). Empty slots become empty parts, so drafts still save. Six new tests, including every example rule round-tripping with identical SQL and PySpark.
+- Web (`apps/web/src/rule-editor/`):
+  - `Palette.tsx` (Rule Elements, as in the screen, plus maths, functions and If / then);
+  - `dnd.ts` (drag and drop);
+  - `blocks.ts` (what a drop does in Blocks);
+  - `Chips.tsx` (the free canvas, with moving and removing chips and inputs inside the value chips);
+  - `Builder.tsx` (drop targets on groups, conditions and formula slots);
+  - `RuleEditor.tsx` (the screen's layout: Rule Name, Rule Type, Contest Mapping, Input Sources and Rule Description, then the palette and the Create Rule Here canvas with a Blocks / Chips switch).
+  Decision D-055.
+- Fixed during testing: a fast first dragover arriving before React re-rendered; the palette greying out things that fit elsewhere; chips regenerating with new ids each render; and a click with nothing selected now fills the first empty slot.
+- Checked in the browser:
+  - real mouse drags and clicks in both modes;
+  - errors and blocked saving for an unclosed bracket and a stray column;
+  - AND / OR precedence and brackets;
+  - Blocks ↔ Chips round trips;
+  - an If / then and LEAST ( a , b × 0.25 ) built from chips;
+  - the Production aggregate loading as chips with no problems;
+  - the editor popup from the contest wizard;
+  - a chip-built rule saved, published (correct Spark SQL), then deleted.
+
+**Next:** the user reviews it. Commit and push only when they say so.
+
+---
+
 ## 5 Nov 2026: database model as a Word file
 
 **Asked:** a .docx of the data model.

@@ -31,7 +31,7 @@ These files are the project's memory. Update them as part of the work, not after
 npm workspaces monorepo, TypeScript throughout, Node 22.
 
 ```
-packages/rule-engine/   Rule definition types, validation, Spark SQL and PySpark compilers, samples. No I/O.
+packages/rule-engine/   Rule definition types, validation, Spark SQL and PySpark compilers, chips parser, samples. No I/O.
 packages/contest/       Contest config shape, wizard step validation, route labels, CSV parsing. No I/O.
 apps/api/               Fastify API + PostgreSQL (pg). SQL migrations in apps/api/migrations, run on start.
 apps/web/               React 18 + Vite + react-router. Proxies /api to the API.
