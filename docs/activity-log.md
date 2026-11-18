@@ -4,13 +4,13 @@ One entry per session, newest first.
 
 ---
 
-## 18 Nov 2026: one combined query per rule
+## 18 Nov 2026: rules that run on their own
 
-**Asked:** when a rule reads other rules, the SQL should include their queries, so the rule can be picked up and run without chasing its dependencies. Build it, run it locally for testing, and deploy only when told.
+**Asked:** when a rule reads other rules, its SQL should include their queries, so it can be picked up and run without chasing dependencies. Then the same for the PySpark and JSON, and whether the format runs in Databricks. Build it, run it locally for testing, and deploy only when told.
 
-**Done:** added `combinedSql` (`packages/rule-engine/src/combined.ts`) and `POST /api/rule-versions/sql-parts`, which returns the pinned versions a query needs, all the way down. The rule editor's Spark SQL tab and each published version now show the combined query, with a switch back to "This rule only" (D-057). Added 4 engine tests (22 in total pass) and checked MDRT_HIGHEST_MILESTONE_RULE in the browser: 12 rules built in, in stage order, with no reference to `contest_agent_table` left. It was built on `main` (the developer's builder) and committed locally, not pushed.
+**Done:** added `combinedSql`, `combinedPy` and `combinedJson` (`packages/rule-engine/src/combined.ts`) and `POST /api/rule-versions/closure`. The Spark SQL, PySpark and Stored JSON tabs, and each version's SQL, show the rule with every rule it reads built in, with a switch to "This rule only" (D-057). A Databricks check found that rules reading no other rules still pointed at `contest_agent_table`, which only exists in the pipeline. They now read the agent tables too, and the agent step lists its columns. Checked with sqlglot (Databricks dialect): all 25 example rules parse and every column resolves, except the two template slots, and all 25 PySpark scripts are valid Python. 9 new engine tests, 26 in total. Checked in the browser. Built on `main`, committed locally and not pushed.
 
-**Next:** the user tests it, then says when to push `main`, which deploys to Render. The combined query hasn't been run on Databricks yet.
+**Next:** the user tests it, then says when to push `main`, which deploys to Render. Nothing has been run on Databricks yet.
 
 ---
 

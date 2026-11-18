@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
-  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, combinedSql, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
-  C, G, type Catalogue, type DependsOn, type Purpose, type RuleDefinition, type RuleHeader, type RuleKind,
+  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, combinedJson, combinedPy, combinedSql, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
+  C, G, type Catalogue, type DependsOn, type OwnRule, type Purpose, type RulePart, type RuleDefinition, type RuleHeader, type RuleKind,
 } from '@cc/rule-engine';
 import { api, ApiError, type RuleDetail } from '../api.ts';
 import { CodePane, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
@@ -208,13 +208,10 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
     output_type: compiled.output_type, column_type: sqlType(compiled.output_type), output_values: compiled.output_values,
     depends_on: compiled.depends_on, readable_text: compiled.readable_text, definition_hash: compiled.definition_hash, definition: compiled.definition,
   };
+  const own: OwnRule = { output_column: h.output_column || 'OUTPUT', sql: compiled.compiled_sql, py: compiled.compiled_pyspark, deps: compiled.depends_on };
   let pane;
   if (tab === 'summary') pane = <Summary header={h} def={def} scope={scope} />;
-  else if (tab === 'json') pane = <CodePane lang="json" code={JSON.stringify(stored, null, 2)}
-    caption={<>What publishing saves to <b>rule_version</b>. <b>definition</b> is the source of truth; the SQL, PySpark and text are generated from it.</>} />;
-  else if (tab === 'sql') pane = <SqlPane sql={compiled.compiled_sql} deps={compiled.depends_on} catalogue={ctx.data.catalogue} banner={banner} />;
-  else if (tab === 'py') pane = <CodePane lang="py" code={compiled.compiled_pyspark} banner={banner}
-    caption={<>Saved as <b>compiled_pyspark</b>. A contest's pipeline joins these in stage order.</>} />;
+  else if (tab === 'json' || tab === 'sql' || tab === 'py') pane = <WithReads key={tab} view={tab} own={own} stored={stored} catalogue={ctx.data.catalogue} banner={tab === 'json' ? null : banner} />;
   else pane = <Versions detail={detail.data} catalogue={ctx.data.catalogue} />;
 
   const status = issues.length
@@ -358,42 +355,66 @@ function Versions({ detail, catalogue }: { detail: RuleDetail | null | undefined
   );
 }
 
-/** The rules a query reads, fetched once per set of pinned versions */
-function useSqlParts(deps: DependsOn[], enabled = true) {
+/** The published versions a rule reads, all the way down, fetched once per set of pins */
+function useClosure(deps: DependsOn[], enabled = true) {
   const sig = JSON.stringify(deps.map(d => `${d.rule_id}@${d.version}`).sort());
-  return useLoad(() => (enabled && deps.length ? api.sqlParts(deps) : Promise.resolve([])), [sig, enabled]);
+  return useLoad(() => (enabled && deps.length ? api.ruleClosure(deps) : Promise.resolve([])), [sig, enabled]);
 }
 
+type View = 'json' | 'sql' | 'py';
+const CAPTIONS: Record<View, { whole: ReactNode; only: ReactNode }> = {
+  sql: {
+    whole: <>One query that runs on its own in Databricks. It reads the agent-level tables, and every rule it reads, directly or through other rules, is built in as a step from the published version it is pinned to.</>,
+    only: <>Saved as <b>compiled_sql</b>. It reads <b>contest_agent_table</b>, the one-row-per-agent table the contest pipeline builds up stage by stage.</>,
+  },
+  py: {
+    whole: <>One script that runs on its own in a Databricks notebook. Set the dates at the top. Every rule it reads is built in, in run order, from the published version it is pinned to.</>,
+    only: <>Saved as <b>compiled_pyspark</b>. It adds this rule's column to <b>df</b>; a contest's pipeline joins these in stage order.</>,
+  },
+  json: {
+    whole: <>What publishing saves to <b>rule_version</b>, plus <b>reads_rules</b>: the definition of every rule it reads, in run order. Only this rule's part is saved.</>,
+    only: <>What publishing saves to <b>rule_version</b>. <b>definition</b> is the source of truth; the SQL, PySpark and text are generated from it.</>,
+  },
+};
+
+/** Builds one view (SQL, PySpark or JSON) with the rules it reads built in */
+function build(view: View, own: OwnRule, stored: object, parts: RulePart[], catalogue: Catalogue) {
+  if (view === 'sql') return combinedSql(own, parts, catalogue);
+  if (view === 'py') return combinedPy(own, parts, catalogue);
+  return JSON.stringify(combinedJson(stored, own.deps, parts), null, 2);
+}
+const ownCode = (view: View, own: OwnRule, stored: object) => (view === 'sql' ? own.sql : view === 'py' ? own.py : JSON.stringify(stored, null, 2));
+
 /**
- * The rule's Spark SQL. A rule that reads other rules is shown as one query with them built in,
- * so it can be copied and run on its own; "This rule only" shows the stored compiled_sql.
+ * A rule's SQL, PySpark or JSON. By default every rule it reads is built in, so it runs (or
+ * reads) on its own; "This rule only" shows what is stored for this rule.
  */
-function SqlPane({ sql, deps, catalogue, banner }: { sql: string; deps: DependsOn[]; catalogue: Catalogue; banner?: React.ReactNode }) {
+function WithReads({ view, own, stored, catalogue, banner }: { view: View; own: OwnRule; stored: object; catalogue: Catalogue; banner?: ReactNode }) {
   const [whole, setWhole] = useState(true);
-  const parts = useSqlParts(deps);
-  if (!deps.length) return <CodePane lang="sql" code={sql} banner={banner}
-    caption={<>Saved as <b>compiled_sql</b>. This rule reads no other rules, so it runs as it is.</>} />;
-  const n = deps.length;
+  const parts = useClosure(own.deps);
+  const lang = view === 'json' ? 'json' : view;
+  const mine = ownCode(view, own, stored);
+  // JSON with nothing to add, or an aggregate's SQL, is already the whole thing
+  const same = !own.deps.length && (view === 'json' || combinedSql(own, [], catalogue) === own.sql);
+  if (same) return <CodePane lang={lang} code={mine} banner={banner} caption={CAPTIONS[view].only} />;
   const toggle = (
-    <div className="sql-mode" role="group" aria-label="Which query to show">
-      <button className="tab" aria-pressed={whole} onClick={() => setWhole(true)}>With the rules it reads</button>
+    <div className="sql-mode" role="group" aria-label="What to show">
+      <button className="tab" aria-pressed={whole} onClick={() => setWhole(true)}>{own.deps.length ? 'With the rules it reads' : 'Runs on its own'}</button>
       <button className="tab" aria-pressed={!whole} onClick={() => setWhole(false)}>This rule only</button>
     </div>
   );
-  if (!whole) return <>{toggle}<CodePane lang="sql" code={sql} banner={banner}
-    caption={<>Saved as <b>compiled_sql</b>. It reads {n} other rule{n === 1 ? '' : 's'}' output{n === 1 ? '' : 's'} from <b>contest_agent_table</b>, the one-row-per-agent table the pipeline builds up stage by stage.</>} /></>;
+  if (!whole) return <>{toggle}<CodePane lang={lang} code={mine} banner={banner} caption={CAPTIONS[view].only} /></>;
   if (parts.error || !parts.data) return <>{toggle}<Loading error={parts.error} /></>;
-  return <>{toggle}<CodePane lang="sql" code={combinedSql({ sql, deps }, parts.data, catalogue)} banner={banner}
-    caption={<>One query that runs on its own. Every rule it reads, directly or through other rules, is built in as a step, using the published versions it is pinned to.</>} /></>;
+  return <>{toggle}<CodePane lang={lang} code={build(view, own, stored, parts.data, catalogue)} banner={banner} caption={CAPTIONS[view].whole} /></>;
 }
 
 function VersionSql({ sql, deps, catalogue }: { sql: string; deps: DependsOn[]; catalogue: Catalogue }) {
   const [open, setOpen] = useState(false);
-  const parts = useSqlParts(deps, open);
-  const code = !deps.length ? sql : parts.data && open ? combinedSql({ sql, deps }, parts.data, catalogue) : null;
+  const parts = useClosure(deps, open);
+  const code = !deps.length ? combinedSql({ sql, deps }, [], catalogue) : parts.data && open ? combinedSql({ sql, deps }, parts.data, catalogue) : null;
   return (
     <details onToggle={e => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary>Spark SQL{deps.length ? ', with the rules it reads' : ''}</summary>
+      <summary>Spark SQL that runs on its own</summary>
       {open && (code ? <pre className="code">{code}</pre> : <Loading error={parts.error} />)}
     </details>
   );

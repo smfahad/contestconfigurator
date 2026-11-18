@@ -37,8 +37,8 @@ export default async function ruleRoutes(app: FastifyInstance) {
   /** What the builder needs to know which fields a rule can use */
   app.get('/api/engine-context', async () => engineContext(pool));
 
-  /** The published versions a rule's combined SQL needs: the ones given and everything they read, all the way down */
-  app.post('/api/rule-versions/sql-parts', async req => {
+  /** The versions given and everything they read, all the way down: what a rule's combined SQL, PySpark and JSON need */
+  app.post('/api/rule-versions/closure', async req => {
     const deps = z.object({ deps: z.array(z.object({ rule_id: z.string().uuid(), version: z.number().int().positive() })).max(500) }).parse(req.body).deps;
     if (!deps.length) return [];
     return q(pool, `WITH RECURSIVE need(rule_id, version) AS (
@@ -47,7 +47,8 @@ export default async function ruleRoutes(app: FastifyInstance) {
         SELECT (d->>'rule_id')::uuid, (d->>'version')::int
         FROM need n JOIN rule_version v ON v.rule_id = n.rule_id AND v.version = n.version, jsonb_array_elements(v.depends_on) d
       )
-      SELECT v.rule_id, r.rule_no, v.name, v.version, v.output_column, v.compiled_sql, v.depends_on
+      SELECT v.rule_id, r.rule_no, v.name, v.version, v.output_column, v.kind, v.definition, v.readable_text,
+        v.compiled_sql, v.compiled_pyspark, v.depends_on
       FROM need n JOIN rule_version v ON v.rule_id = n.rule_id AND v.version = n.version JOIN rule r ON r.id = v.rule_id`,
     [JSON.stringify(deps)]);
   });

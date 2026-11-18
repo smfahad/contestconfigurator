@@ -1,4 +1,4 @@
-import type { Catalogue, DependsOn, Issue, PublishedRule, Purpose, RuleDefinition, RuleKind, SqlPart, ValueType } from '@cc/rule-engine';
+import type { Catalogue, DependsOn, Issue, PublishedRule, Purpose, RuleDefinition, RuleKind, RulePart, ValueType } from '@cc/rule-engine';
 import type { ContestDoc, FileRef, StatusCode, StepIssue, Tab } from '@cc/contest';
 
 /* Typed calls to the API. Errors come back as ApiError with the server's message. */
@@ -90,8 +90,8 @@ export const api = {
   publishRule: (id: string, note = '') => call<{ id: string | null; version: number; unchanged: boolean }>('POST', `/api/rules/${id}/publish`, { note }),
   archiveRule: (id: string, archived: boolean) => call('POST', `/api/rules/${id}/archive`, { archived }),
   deleteRule: (id: string) => call('DELETE', `/api/rules/${id}`),
-  /** The published versions a combined query needs: these and everything they read */
-  sqlParts: (deps: DependsOn[]) => call<SqlPart[]>('POST', '/api/rule-versions/sql-parts', { deps: deps.map(d => ({ rule_id: d.rule_id, version: d.version })) }),
+  /** These published versions and everything they read: what a rule's combined SQL, PySpark and JSON need */
+  ruleClosure: (deps: DependsOn[]) => call<RulePart[]>('POST', '/api/rule-versions/closure', { deps: deps.map(d => ({ rule_id: d.rule_id, version: d.version })) }),
 
   contests: () => get<ContestListRow[]>('/api/contests'),
   contest: (id: string) => get<ContestDetail>(`/api/contests/${id}`),
