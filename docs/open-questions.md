@@ -17,6 +17,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 12. **Milestone priority order.** The spec (D-033) says priority 1 is the top tier, so the seed has TOT 1, COT 2, MDRT 3. But the screenshot shows MDRT as priority 01. Is priority 1 the lowest tier, the highest, or just the order routes are checked in?
 13. **Which day is "today"?** Scheduled, Ongoing and Ended are worked out on the server in `APP_TIMEZONE`, which defaults to Pacific/Auckland. Which time zone should contests follow, for example Malaysia?
 14. **Unused uploads.** Files are uploaded before a contest is saved, so abandoned uploads stay in `contest_file`. Should there be a clean-up job?
+15. **As On Date outside segments.** In the pipeline script, a rule that uses the As On Date gets the segment's date only as a segment's agent rule. Used as a qualification, milestone or reward rule, the date is empty, so the rule is never Y. Should those uses take a date too, for example the contest end date?
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered

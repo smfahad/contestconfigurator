@@ -15,6 +15,7 @@ export function sampleCatalogue(): Catalogue {
       { name: 'AGENT_CODE', label: 'Agent code', type: 'STRING', description: 'Join key for every table' },
       { name: 'AGENT_NAME', label: 'Agent name', type: 'STRING' },
       { name: 'APPOINTMENT_DATE', label: 'Appointment date', type: 'DATE', description: 'Date the agent was contracted' },
+      { name: 'AGENT_LEVEL', label: 'Agent level', type: 'ENUM', values: [{ value: 'UM1', label: 'UM1' }, { value: 'UM2', label: 'UM2' }, { value: 'AM', label: 'AM' }, { value: 'SAM', label: 'SAM' }, { value: 'AGENT', label: 'Agent' }, { value: 'GM', label: 'GM' }], description: 'Codes from the Agent level list. Segments filter on it.' },
     ] },
     { code: 'METRIC_STORE', label: 'Metric store', physical_name: 'gold.metric_store.agent_tpc', grain: 'One row per agent', role: 'AGENT', fields: [
       { name: 'PART_A_WITH_REPRICING', label: 'TPC part A (with repricing)', type: 'NUMBER', description: 'From the metric store' },

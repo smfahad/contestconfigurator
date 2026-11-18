@@ -252,3 +252,20 @@ A rule that read other rules' outputs used to read them from `contest_agent_tabl
 - **JSON:** the stored JSON plus `reads_rules`: each rule read, with its version, stage and definition.
 
 Each rule read comes from the stored output of the exact version pinned in `depends_on` (D-012), so it matches what was published. `combinedSql`, `combinedPy` and `combinedJson` in the rule engine build these on request from `POST /api/rule-versions/closure`. Nothing new is stored. Contest dates stay `:parameters` in SQL, and the template slots `{base_metric}` and `{derived_metric}` still have to be filled before a template rule runs. All 25 example rules' SQL parses as Databricks SQL, every column resolves except the two template slots, and every script is valid Python. None has been run on Databricks yet. Not handled yet: an aggregate whose output column, in lower case, is a Python keyword or one of the script's own names (`start`, `end`, `df`, `params`, `result`) would clash. That was already true of `compiled_pyspark`. In the JSON, `reads_rules` gives each rule's code (RUL-003), but its nested `depends_on` still uses rule UUIDs. Extends D-002.
+
+### D-058 · The Pipeline export also gives the contest as one PySpark script
+*18 Nov 2026 · user chose "Contest results" (recommended option)*
+The user asked for the Pipeline export as PySpark with every nested rule included. (The export was JSON, not XML.) `GET /api/contests/:id/export.py` now returns one script for a Databricks notebook. The popup shows it first, with the JSON (D-046, unchanged) as a second tab and a Download .py link. `contestPy` in `packages/contest/src/pipeline.ts` builds it from the export document. Per agent it works out:
+
+1. **Segments:** level, agent rule as at the segment's As On Date, and participant list (D-022, D-023, D-027). Lists over 5,000 IDs are read from a file path set at the top.
+2. **Derived metrics:** each card's derivation rule with its base metric's attribute, only for agents in the card's segments, with the first card winning where segments overlap (D-028 to D-031).
+3. **Common qualifications:** every one covering the agent's segments must be Y, and an empty answer counts as N (D-034).
+4. **Milestones:** a route applies to its segments. Its derived metrics are added with empty values as 0 (D-035, D-039), checked by the milestone rule, and need QUALIFIED. The highest milestone assumes priority 1 is the top tier (D-033, open question 12).
+5. **Rewards:** milestone reached AND reward rule Y (D-036, D-037). Resolution, caps, recurrence and total rewards are listed in `REWARD_SETTINGS` for the pipeline to apply, not applied (D-040).
+
+One rule can be used several times with different settings, so each rule version the contest uses becomes a Python function. Its body is the stored `compiled_pyspark` of the rule and every rule it reads, unchanged and in stage order. The per-use settings (`as_on_date`, `base_metric`, `derived_metric`, `milestone_value`) are its arguments, and it returns `AGENT_CODE` and `VALUE`. If a function would read one rule at two versions, it raises an error (as in D-057). Gaps in the setup, such as a route with no value or a missing level column, are listed at the top under "To check before running". A rule that uses the As On Date gets an empty date outside a segment's agent rule. Tested by running a test contest on test data with sqlframe on DuckDB, which matched hand-worked results for 5 agents and 15 columns; nothing has been run on Databricks. Supersedes the `pipelinePy` view described in architecture.md.
+
+### D-059 · The catalogue has an AGENT_LEVEL column on the agent facts table
+*18 Nov 2026 · user chose "Add it to the catalogue"*
+Segments filter on Agent Level (D-022), but no agent table had a level column, so the pipeline script had nothing to filter on. `AGENT_LEVEL` (ENUM, the Agent level list's codes) is now on AGENT_FACT in the example catalogue. Migration `003_agent_level_column.sql` adds it to existing databases where AGENT_FACT exists and has no such column. The script's `AGENT_LEVEL_COLUMN` setting names it, so the data team can point it at the real column. Rules can use it too.
+

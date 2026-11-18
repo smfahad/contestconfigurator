@@ -102,6 +102,12 @@ export const api = {
   approveContest: (id: string) => call('POST', `/api/contests/${id}/approve`, {}),
   rejectContest: (id: string, comment: string) => call('POST', `/api/contests/${id}/reject`, { comment }),
   exportContest: (id: string) => get<unknown>(`/api/contests/${id}/export`),
+  /** The contest as one PySpark script that works out its results */
+  exportContestPy: async (id: string) => {
+    const res = await fetch(`/api/contests/${id}/export.py`);
+    if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null))?.error || `Request failed (${res.status})`, []);
+    return res.text();
+  },
 
   lovs: () => get<{ lists: Lovs }>('/api/lovs'),
   createLov: (b: { list_code: string; code: string; label: string; attrs: LovItem['attrs'] }) => call<{ id: string }>('POST', '/api/lovs', b),

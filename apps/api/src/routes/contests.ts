@@ -2,10 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { computeStages, type DependsOn } from '@cc/rule-engine';
 import {
-  derivedColumn, normaliseConfig, routeLabel, ruleRefs, tabFor, validateAll,
-  type ContestConfig, type ContestDoc, type RuleFacts, type ValidationContext,
+  contestPy, derivedColumn, normaliseConfig, routeLabel, ruleRefs, tabFor, validateAll,
+  type ContestConfig, type PipelineDoc, type ContestDoc, type RuleFacts, type ValidationContext,
 } from '@cc/contest';
 import { HttpError, one, pool, q, tx, type Db } from '../db.ts';
+import { engineContext } from '../library.ts';
 
 /* The contest wizard (docs/screens.md): drafts save any time; submit checks every step (D-019, D-043). */
 
@@ -168,6 +169,14 @@ export default async function contestRoutes(app: FastifyInstance) {
   });
 
   app.get<{ Params: { id: string } }>('/api/contests/:id/export', async req => exportDoc(req.params.id));
+  /** The same contest as one PySpark script that works out its results (D-058) */
+  app.get<{ Params: { id: string } }>('/api/contests/:id/export.py', async (req, reply) => {
+    const doc = await exportDoc(req.params.id);
+    const { catalogue } = await engineContext(pool);
+    const file = (doc.contest.bulletin_number || 'contest').replace(/[^A-Za-z0-9_-]+/g, '_');
+    reply.type('text/x-python; charset=utf-8').header('Content-Disposition', `inline; filename="${file}.py"`);
+    return contestPy(doc as unknown as PipelineDoc, catalogue);
+  });
 
   app.post('/api/contests', async (req, reply) => {
     const id = await tx(c => save(c, null, req.body));

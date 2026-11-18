@@ -327,3 +327,5 @@ export function parseParticipants(text: string): ParsedParticipants {
   });
   return { ids: [...seen], errors: errors.slice(0, 20).concat(errors.length > 20 ? [`…and ${errors.length - 20} more`] : []), duplicates, blanks };
 }
+
+export * from './pipeline.ts';

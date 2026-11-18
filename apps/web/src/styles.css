@@ -558,3 +558,7 @@ a { color: var(--accent); }
 .sql-mode { display: flex; gap: 2px; margin: -4px 0 10px; }
 .sql-mode .tab { border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 4px 10px; font-size: 12.5px; }
 .sql-mode .tab[aria-pressed="true"] { color: var(--fg); border-color: var(--accent); background: var(--accent-soft); }
+
+/* Pipeline export popup: the tab row mustn't shrink in the popup's column, and the download link sits at its end */
+.export-tabs { flex: none; align-items: center; }
+.export-download { margin-left: auto; padding: 4px 8px; font-size: 13px; }

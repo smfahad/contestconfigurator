@@ -45,16 +45,7 @@ The ER diagram and notes are in [data-model.md](data-model.md).
 
 `GET /api/contests/:id/export` (D-046) returns one JSON document. It holds the contest and its effective submission period, then segments (with agent IDs), metrics (with base metric parent and attribute, and derived column), gates, and reward definitions (routes with labels and derived columns). It also includes total rewards and content, plus `rules`: every pinned rule version and those it reads, with definition, compiled code and stage. Template rules get their placeholders bound per use: the base metric, derived metric, milestone value and as on date.
 
-The previous single-PySpark pipeline view worked like this (the `pipelinePy` helper still does):
-
-- It collects the contest's pinned versions plus everything they depend on.
-- It works out stages and returns the steps, one PySpark job and any warnings, for example a version mismatch or an archived rule.
-- The job:
-  1. starts from the `AGENT` tables joined on `AGENT_CODE`;
-  2. runs each rule's stored `compiled_pyspark` in stage order;
-  3. selects `AGENT_CODE` plus every output.
-
-Contest dates go in as `contest_start_date` and `contest_end_date`.
+`GET /api/contests/:id/export.py` (D-058) returns the same contest as one PySpark script for a Databricks notebook, built by `contestPy` (`packages/contest/src/pipeline.ts`) from the export document and the catalogue. It works out segment membership, derived metrics, common qualifications, milestones and rewards per agent. Each rule version the contest uses is a Python function, with everything it reads built in and its per-use settings as arguments. The Pipeline export popup shows the script first, the JSON second, and a Download .py link. The older `pipelinePy` helper in the rule engine is no longer used by the app.
 
 ## API
 
@@ -81,6 +72,7 @@ Contest dates go in as `contest_start_date` and `contest_end_date`.
 | POST | `/api/contests/:id/submit` | Check every step, then Pending Approval. `422` with `issues: [{step, path, msg}]` if there are problems. |
 | POST | `/api/contests/:id/approve` and `/reject` | Approve, or reject back to Draft (`{ "comment" }` is required) |
 | GET | `/api/contests/:id/export` | The pipeline document |
+| GET | `/api/contests/:id/export.py` | The contest as one PySpark script (D-058) |
 | GET / POST | `/api/lovs` | All lists, or add a value (BASE_METRIC codes come from parent.attribute) |
 | PUT / DELETE | `/api/lovs/:id` | Change the label, order, active flag or help; delete only if unused |
 | POST | `/api/files` | Upload `{kind, name, type, data(base64)}`. Participant CSVs are parsed and checked. |

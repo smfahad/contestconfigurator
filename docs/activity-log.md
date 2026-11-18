@@ -4,6 +4,23 @@ One entry per session, newest first.
 
 ---
 
+## 18 Nov 2026: PySpark pipeline export
+
+**Asked:** change the Pipeline export from XML (it was JSON) to PySpark code with all nested rules included, with the advisor's help. The user chose a script that works out the contest's results, and to add an agent level column to the catalogue.
+
+**Done:**
+- Added `contestPy` (`packages/contest/src/pipeline.ts`) and `GET /api/contests/:id/export.py` (D-058). The popup now has PySpark and JSON tabs and a Download .py link.
+- Added `AGENT_LEVEL` to the catalogue (D-059), with migration 003. The local server runs migrations on start against Neon, so the live catalogue got the column straight away, before deploy.
+- All 17 existing contests' scripts are valid Python.
+- A test contest, built to hit the edge cases, ran on test data with sqlframe on DuckDB. It matched hand-worked results for 5 agents and 15 columns. That run showed `fillna(False)` doesn't fill true/false columns in sqlframe, so segment flags now use `coalesce`. Two deliberate mistakes were caught: card order and the wrong As On Date.
+- Fixed the popup's tab row, which was squashed.
+- Added 6 tests (39 in total).
+- Added open question 15 (As On Date outside segments).
+
+**Next:** an advisor review, then commit and ask before pushing. Nothing has been run on Databricks.
+
+---
+
 ## 18 Nov 2026 (later): testing combined rules with a complex nested set
 
 **Asked:** one more round of testing with very complex, nested rules, reviewed with the advisor, fixing anything found.

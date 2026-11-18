@@ -31,7 +31,7 @@ export function ContestWizard() {
   const [checked, setChecked] = useState<Set<StepKey>>(new Set());
   const [serverIssues, setServerIssues] = useState<StepIssue[]>([]);
   const [rejecting, setRejecting] = useState<string | null>(null);
-  const [exported, setExported] = useState<string | null>(null);
+  const [exported, setExported] = useState<{ py: string; json: string; tab: 'py' | 'json' } | null>(null);
   const step = Math.min(Math.max(Number(search.get('step') || 0), 0), STEPS.length - 1);
   const lovs = useLoad(() => api.lovs(), []);
   const rules = useLoad(() => api.rules(), []);
@@ -137,7 +137,10 @@ export function ContestWizard() {
     try { await api.deleteContest(id!); toast('Contest deleted'); nav('/contests'); } catch (e: any) { toast(e.message); }
   }
   async function showExport() {
-    try { setExported(JSON.stringify(await api.exportContest(id!), null, 2)); } catch (e: any) { toast(e.message); }
+    try {
+      const [py, json] = await Promise.all([api.exportContestPy(id!), api.exportContest(id!)]);
+      setExported({ py, json: JSON.stringify(json, null, 2), tab: 'py' });
+    } catch (e: any) { toast(e.message); }
   }
 
   const View = STEP_VIEW[current];
@@ -206,7 +209,14 @@ export function ContestWizard() {
       )}
       {exported && (
         <Modal size="mid" title="Pipeline export" onClose={() => setExported(null)}>
-          <CodePane lang="json" code={exported} caption={<>What the data pipeline reads for this contest: the configuration, every pinned rule version with its compiled code and stage, base metric parents and participant IDs. <code>GET /api/contests/{id}/export</code></>} />
+          <div className="tabs export-tabs" role="tablist">
+            <button className="tab" role="tab" aria-selected={exported.tab === 'py'} onClick={() => setExported({ ...exported, tab: 'py' })}>PySpark</button>
+            <button className="tab" role="tab" aria-selected={exported.tab === 'json'} onClick={() => setExported({ ...exported, tab: 'json' })}>JSON</button>
+            <a className="btn text export-download" href={`/api/contests/${id}/export.py`} download>Download .py</a>
+          </div>
+          {exported.tab === 'py'
+            ? <CodePane lang="py" code={exported.py} caption={<>One script for a Databricks notebook that works out this contest's results: segments, derived metrics, qualifications, milestones and rewards, with every rule and the rules they read built in. Reward options are listed for the pipeline to apply. <code>GET /api/contests/{id}/export.py</code></>} />
+            : <CodePane lang="json" code={exported.json} caption={<>What the data pipeline reads for this contest: the configuration, every pinned rule version with its compiled code and stage, base metric parents and participant IDs. <code>GET /api/contests/{id}/export</code></>} />}
         </Modal>
       )}
     </WizardProvider>
