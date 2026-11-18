@@ -4,6 +4,28 @@ One entry per session, newest first.
 
 ---
 
+## 18 Nov 2026 (later): testing combined rules with a complex nested set
+
+**Asked:** one more round of testing with very complex, nested rules, reviewed with the advisor, fixing anything found.
+
+**Done:** built a 13-version rule set with the real rule engine:
+- a five-level chain with a diamond, and an aggregate read at two levels
+- CASE inside CASE, and NONE inside ALL inside ANY
+- the contest period, submission period, WITHIN, as-on date, division by zero and a template slot
+- one rule read at two versions
+
+It ran on edge-case test data four ways, compared per agent:
+- the combined SQL, through sqlglot into DuckDB
+- the pipeline's stage-by-stage `compiled_sql`
+- the combined PySpark, through sqlframe on DuckDB
+- values worked out by hand
+
+All 10 rules agreed, and the PySpark stopped as designed on the version clash. Mutation runs confirmed the harness catches wrong values. The first version clash wasn't caught, because the test data couldn't tell the versions apart, so the data was changed until it did. No engine bugs were found. The harness needed shims for `try_divide`, and for sqlframe's `to_date` and `add_months` inside `between`. The set is now `packages/rule-engine/test/combined-complex.test.ts` (5 tests, 33 in total). Nothing was written to Neon. The harness lives in the session scratchpad, not the repo.
+
+**Next:** nothing has been run on Databricks itself. DuckDB and sqlframe are stand-ins for Spark.
+
+---
+
 ## 18 Nov 2026: rules that run on their own
 
 **Asked:** when a rule reads other rules, its SQL should include their queries, so it can be picked up and run without chasing dependencies. Then the same for the PySpark and JSON, and whether the format runs in Databricks. Build it, run it locally for testing, and deploy only when told.
