@@ -4,6 +4,37 @@ One entry per session, newest first.
 
 ---
 
+## 19 Nov 2026: DERIVED_MDRT_FYP added to the rule library
+
+**Asked:** add the DERIVED_MDRT_FYP formula to the rule library: if YTD FYP combined + group insurance × 10% + single premium × 6% is at least 398,400 × 50%, and unit trust × 6% is at least 0, add unit trust × 6%.
+
+**Done:** the user's unpublished RUL-29 (MDRT_FYP → DERIVED_MDRT_FYP) was filled in, using the production catalogue's AGENT_PRODUCTION_CONTEST columns. The IF tests the agent's total, and a condition's left side has to be one column, so the formula became three rules:
+- RUL-30 DERIVED_MDRT_FYP_BASE, an aggregate: YTD_FYP_COMBINED + FYP_YTD_GROUP_INSURANCE × 0.1 + YTD_FYP_SP × 0.06.
+- RUL-31 DERIVED_MDRT_FYP_UNIT_TRUST, an aggregate: YTD_FYP_UNIT_TRUST × 0.06.
+- RUL-29, a calculated rule: if base ≥ 199,200 and unit trust ≥ 0, base + unit trust; otherwise base.
+
+Details:
+- Both aggregates add up each agent's rows in the contest period, following the catalogue's grain ("One row per policy event").
+- YTD_FYP_SP, FYP_YTD_GROUP_INSURANCE and YTD_FYP_UNIT_TRUST were changed from STRING to NUMBER in the catalogue.
+- Each rule was compiled against production before it was published. All three were published through the API, with combined code stored.
+- RUL-29's stored combined SQL gave the expected results in DuckDB in four cases: above the threshold, below it, empty unit trust, and no rows.
+
+Assumptions:
+- The pasted THEN branch was missing a `+`.
+- `fyp_ytd_unit_trust` is YTD_FYP_UNIT_TRUST.
+- An empty part leaves that row out of the sum.
+
+**Found:**
+- AGENT_PRODUCTION_CONTEST, AGENT_DIM and AGENT_PRODUCTION_CONTEST_OLD are keyed on AGENT_ID. The engine always joins and groups on AGENT_CODE, so their generated SQL and PySpark won't run in Databricks as they are.
+- The two AGENT-role tables also join into every rule's combined `agents` step.
+- AGENT_PRODUCTION_CONTEST_OLD (labelled "DO NOT USE IT PLEASE") has many rows per agent, so it would also multiply rows.
+
+This is open question 16.
+
+**Next:** fix the join key (a key column per catalogue table, and a check that agent tables have one row per agent), if the user agrees.
+
+---
+
 ## 18 Nov 2026: rule changes reach the rules that read them
 
 **Asked:** deploy to Render, and bring the production Postgres up to date with the new queries and PySpark. Also make sure that changing a rule updates every rule that depends on it.
