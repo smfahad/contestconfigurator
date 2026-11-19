@@ -4,6 +4,22 @@ One entry per session, newest first.
 
 ---
 
+## 19 Nov 2026 (later): DERIVED_MDRT_FYP as written, with "% of" and formula conditions
+
+**Asked:** where 199,200 came from. The formula must read as written, with percentages ("100% of ytd_fyp_combined", "10% of fyp_ytd_group_insurance") and values mapped to columns, not worked-out numbers. Publish it to production.
+
+**Done:**
+- 199,200 was 398,400 × 50%, worked out because a condition could only compare against one number. The user chose to keep their numbers as typed, with the amounts coming from columns.
+- The engine gained `PERCENT_OF` ("10% of X", `value * percent / 100`) and `compare` conditions, a formula on each side (D-061). The builder has a "Formula ≥ formula" palette item, and `docs/rule-definition.md` is updated. Added 3 tests (43 in total).
+- Tested on PGlite: the publish script, the builder showing the formula, the editor round trip (identical apart from key order), and dropping the new palette item.
+- Pushed `main` (71dfbb4). The health check now reports `RENDER_GIT_COMMIT`, which confirmed Render was live before anything was published.
+- In production: published TOTAL_YTD_FYP_COMBINED, TOTAL_FYP_YTD_GROUP_INSURANCE, TOTAL_YTD_FYP_SP and TOTAL_YTD_FYP_UNIT_TRUST (plain column totals over the contest period). DERIVED_MDRT_FYP v2 now holds the whole formula. Archived RUL-30 and RUL-31.
+- DuckDB, on the stored combined SQL: v2 matches v1 in the four earlier cases. With an empty group-insurance value on one row, v2 gives 211,000 where v1 dropped the row and gave 61,000.
+
+**Next:** the AGENT_ID join key (open question 16) still stops this table's SQL running in Databricks. Separately, a definition read back from Postgres has its keys reordered, which changes its hash, so republishing an unchanged rule may make a new version. That was true before this session.
+
+---
+
 ## 19 Nov 2026: DERIVED_MDRT_FYP added to the rule library
 
 **Asked:** add the DERIVED_MDRT_FYP formula to the rule library: if YTD FYP combined + group insurance × 10% + single premium × 6% is at least 398,400 × 50%, and unit trust × 6% is at least 0, add unit trust × 6%.
