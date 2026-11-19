@@ -18,7 +18,8 @@ app.setErrorHandler((err, _req, reply) => {
 
 app.get('/api/health', async () => {
   await pool.query('SELECT 1');
-  return { ok: true };
+  // Render sets RENDER_GIT_COMMIT, so the running build can be checked without signing in to the demo
+  return { ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null };
 });
 await app.register(catalogueRoutes);
 await app.register(ruleRoutes);

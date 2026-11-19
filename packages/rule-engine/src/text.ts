@@ -1,6 +1,6 @@
 import { AGGS, ANCHORS, FUNCS, OPS } from './registry.ts';
 import { isNil, shape, valueComplete, type Scope } from './model.ts';
-import type { Condition, Expr, Field, Group, RuleDefinition, RuleHeader } from './types.ts';
+import type { Compare, Condition, Expr, Field, Group, RuleDefinition, RuleHeader } from './types.ts';
 
 /* Plain-English text, saved as rule_version.readable_text and shown in the builder */
 
@@ -45,8 +45,13 @@ export function condText(c: Condition, scope: Scope) {
   if (!p) return `(${c.field || 'choose a field'})`;
   return `${p.field} ${p.op}${p.value ? ' ' + p.value : ''}`;
 }
+/** "100% of YTD FYP Combined + … is at least 50% of 398,400" */
+export function compareText(c: Compare, scope: Scope) {
+  const op = OPS.NUMBER.find(([k]) => k === c.operator)?.[1] ?? 'compared with';
+  return `${exprText(c.left, scope)} ${op} ${exprText(c.right, scope)}`;
+}
 export function groupSentence(g: Group, scope: Scope, nested = false): string {
-  const parts = g.children.map(c => (c.type === 'group' ? groupSentence(c, scope, true) : condText(c, scope)));
+  const parts = g.children.map(c => (c.type === 'group' ? groupSentence(c, scope, true) : c.type === 'compare' ? compareText(c, scope) : condText(c, scope)));
   const body = parts.join(g.mode === 'ALL' ? ' and ' : ' or ');
   if (g.mode === 'NONE') return `not (${body})`;
   return nested && parts.length > 1 ? `(${body})` : body;
@@ -62,6 +67,8 @@ export function exprText(e: Expr | null | undefined, scope: Scope, nested = fals
   if (e.type === 'call') {
     const s = FUNCS[e.fn];
     if (!s) return e.fn;
+    // "10% of FYP" reads clearly inside a sum, so it isn't bracketed; a sum inside it is
+    if (s.text) return s.text.replace(/\{(\d)\}/g, (_, i) => exprText(e.args[Number(i)], scope, true));
     if (s.infix) {
       const t = `${exprText(e.args[0], scope, true)} ${s.label} ${exprText(e.args[1], scope, true)}`;
       return nested ? `(${t})` : t;

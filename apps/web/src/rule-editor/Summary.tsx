@@ -1,4 +1,4 @@
-import { AGGS, condParts, exprText, groupSentence, readableText, type Expr, type Group, type RuleDefinition, type RuleHeader, type Scope } from '@cc/rule-engine';
+import { AGGS, compareText, condParts, exprText, groupSentence, readableText, type Expr, type Group, type RuleDefinition, type RuleHeader, type Scope } from '@cc/rule-engine';
 
 /* The Plain English tab: the rule as nested lists, plus the readable_text that gets stored */
 
@@ -8,6 +8,7 @@ function GroupList({ g, scope }: { g: Group; scope: Scope }) {
     <ul>
       {g.children.map(c => {
         if (c.type === 'group') return <li key={c.id}><GroupBlock g={c} scope={scope} /></li>;
+        if (c.type === 'compare') return <li key={c.id}><b>{compareText(c, scope)}</b></li>;
         const p = condParts(c, scope);
         return <li key={c.id}>{p
           ? <><b>{p.field}</b> {p.op}{p.value && <> <b>{p.value}</b></>}</>

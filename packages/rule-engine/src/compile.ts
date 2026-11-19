@@ -4,7 +4,7 @@ import {
   type ScopeContext, type ValidateOptions,
 } from './model.ts';
 import { readableText } from './text.ts';
-import type { Anchor, Catalogue, Condition, DependsOn, Expr, Field, Group, Issue, RuleDefinition, RuleHeader, Unit, ValueType } from './types.ts';
+import type { Anchor, Catalogue, Compare, Condition, DependsOn, Expr, Field, Group, Issue, RuleDefinition, RuleHeader, Unit, ValueType } from './types.ts';
 
 const P = (n: number) => '  '.repeat(n);
 const P4 = (n: number) => '    '.repeat(n);
@@ -46,13 +46,17 @@ function condSql(c: Condition, scope: Scope): string {
   else rhs = sqlLit(f, v.value);
   return `${col} ${SQL_OP[op]} ${rhs}`;
 }
+/** A formula condition: left formula, operator, right formula (D-061) */
+function compareSql(c: Compare, L: number, scope: Scope): string {
+  return `${exprSql(c.left, L, false, scope)} ${SQL_OP[c.operator] ?? '«compare»'} ${exprSql(c.right, L, false, scope)}`;
+}
 function groupSql(g: Group, L: number, scope: Scope): string {
   if (!g.children.length) return '«empty group»';
   const neg = g.mode === 'NONE', inner = neg ? L + 1 : L;
   const joiner = g.mode === 'ALL' ? 'AND' : 'OR';
   const items = g.children.map(c => (c.type === 'group'
     ? (c.mode === 'NONE' ? groupSql(c, inner, scope) : `(\n${P(inner + 1)}${groupSql(c, inner + 1, scope)}\n${P(inner)})`)
-    : condSql(c, scope)));
+    : c.type === 'compare' ? compareSql(c, inner, scope) : condSql(c, scope)));
   const body = items.join(`\n${P(inner)}${joiner} `);
   return neg ? `NOT (\n${P(inner)}${body}\n${P(L)})` : body;
 }
@@ -129,6 +133,8 @@ function groupPy(g: Group, L: number, scope: Scope): string {
   const joiner = g.mode === 'ALL' ? '&' : '|';
   const items = g.children.map(c => {
     if (c.type === 'group') return c.mode === 'NONE' ? groupPy(c, inner, scope) : `(\n${P4(inner + 1)}${groupPy(c, inner + 1, scope)}\n${P4(inner)})`;
+    // Bracketed whole: & and | bind tighter than comparisons in Python
+    if (c.type === 'compare') return `(${exprPy(c.left, inner, true, scope)} ${PY_OP[c.operator] ?? '«compare»'} ${exprPy(c.right, inner, true, scope)})`;
     const s = condPy(c, scope);
     return g.children.length > 1 && !s.startsWith('(') ? `(${s})` : s;
   });

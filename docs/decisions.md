@@ -280,3 +280,13 @@ The user expected that changing Rule 2 would update Rule 1, which reads it. Unde
 
 Published versions still never change. The "unchanged" check now also compares `depends_on`. The publish message lists what was updated, moved and skipped. Tested on a PGlite copy of the example data (a chain, a diamond, a draft, an archived reader, an approved contest, and the unchanged case). Extends D-012; changes D-008 for draft contests.
 
+### D-061 · Rules can say "% of", and compare two formulas in a condition
+*19 Nov 2026 · user*
+The user's DERIVED_MDRT_FYP formula reads "IF 100% of ytd_fyp_combined + 10% of fyp_ytd_group_insurance + 6% of ytd_fyp_sp ≥ 50% of 398,400 AND 6% of unit trust ≥ 0 THEN … + 6% of unit trust ELSE …". The user wants it stored exactly as written: values mapped to columns, and no number they didn't write. That rules out ×0.1, ×0.06 and 199,200. The engine couldn't express it, so it gains:
+
+1. **A `PERCENT_OF` function:** "10% of FYP Group Insurance". It compiles to `value * percent / 100`, and plain English shows "10% of …".
+2. **A `compare` condition node:** a formula on each side, compared as numbers with ≥, >, ≤, <, = or ≠. It works anywhere a condition can go: flags, aggregate filters and If / then. Columns used inside it count as reads, so the rules it reads are pinned (D-012) and built into the combined code (D-057). It is checked like a formula: no empty slots, both sides numbers, and no If / then inside.
+3. **The builder:** a "Formula ≥ formula" item next to the connectors drops one into a group.
+
+A calculated rule can't read fact-table columns, so DERIVED_MDRT_FYP reads four General aggregates that just add up each column per agent over the contest period. All the weights and the threshold sit in the one formula. The earlier helpers (RUL-30, RUL-31), which had the weights inside them, were archived. The health check now reports the running commit (`RENDER_GIT_COMMIT`), so a deploy can be confirmed without the demo password.
+

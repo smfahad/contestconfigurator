@@ -67,7 +67,9 @@ export interface PublishedRule {
 /* ---------- Conditions ---------- */
 export interface Group { id: string; type: 'group'; mode: GroupMode; children: CondNode[] }
 export interface Condition { id: string; type: 'condition'; field: string; operator: string; value: CondValue | null }
-export type CondNode = Group | Condition;
+/** Two formulas compared, for a test a single column can't express: "100% of A + 10% of B is at least 50% of 398,400" (D-061) */
+export interface Compare { id: string; type: 'compare'; left: Expr; operator: string; right: Expr }
+export type CondNode = Group | Condition | Compare;
 
 export type Scalar = string | number | null;
 export type CondValue =

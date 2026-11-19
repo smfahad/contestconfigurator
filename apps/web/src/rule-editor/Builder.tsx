@@ -1,7 +1,7 @@
 import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
-  AGGS, ANCHORS, FUNCS, OPS, OP_SYMBOL, TYPE_LABEL, UNITS, C, G, X, become, defaultValue, enumLabel, fmtDate, inferType, lc, lit, mapT, nid,
-  shape, type AggFn, type CondValue, type Condition, type Expr, type Field, type Group, type Scope, type ValueType,
+  AGGS, ANCHORS, COMPARE_OPS, FUNCS, OPS, OP_SYMBOL, TYPE_LABEL, UNITS, C, G, K, X, become, defaultValue, enumLabel, fmtDate, inferType, lc, lit, mapT, nid,
+  shape, type AggFn, type Compare, type CondValue, type Condition, type Expr, type Field, type Group, type Scope, type ValueType,
 } from '@cc/rule-engine';
 import { useDropZone, type DragItem } from './dnd.ts';
 
@@ -51,9 +51,12 @@ export function GroupView({ g, depth, prefix, onRemove }: { g: Group; depth: num
   const empty = g.children.length === 0 || (g.children.length === 1 && !!blank);
   // A dropped column fills the blank condition or becomes a new one; a dropped connector becomes a new group inside this one
   const body = useDropZone(
-    i => (i.kind === 'field' && !!scope.fd(i.name)) || (i.kind === 'mode' && depth < 2),
+    i => (i.kind === 'field' && !!scope.fd(i.name)) || (i.kind === 'mode' && depth < 2) || i.kind === 'compare',
     i => {
-      if (i.kind === 'field') {
+      if (i.kind === 'compare') {
+        // A formula condition takes the blank starter condition's place, or goes at the end
+        if (blank && g.children.length === 1) g.children[0] = K(); else g.children.push(K());
+      } else if (i.kind === 'field') {
         const f = scope.fd(i.name)!;
         const op = OPS[f.type][0][0];
         if (blank) { blank.field = f.name; blank.operator = op; blank.value = defaultValue(f, op); }
@@ -80,6 +83,7 @@ export function GroupView({ g, depth, prefix, onRemove }: { g: Group; depth: num
             {i > 0 && <span className={`pill pill-mode${head.cls}`} {...head.props} title={modeTip}>{joiner}</span>}
             {c.type === 'group'
               ? <GroupView g={c} depth={depth + 1} onRemove={() => removeAt(i)} />
+              : c.type === 'compare' ? <CompareView c={c} onRemove={() => removeAt(i)} />
               : <CondView c={c} onRemove={() => removeAt(i)} />}
           </Fragment>
         ))}
@@ -123,6 +127,25 @@ function CondView({ c, onRemove }: { c: Condition; onRemove: () => void }) {
       {f && <ValueInput c={c} f={f} />}
       <button className="icon-btn" onClick={onRemove} aria-label="Remove condition" title="Remove condition"><TrashIcon /></button>
       {hint}
+    </span>
+  );
+}
+
+/** A formula condition (D-061): a formula on each side, compared as numbers */
+function CompareView({ c, onRemove }: { c: Compare; onRemove: () => void }) {
+  const { changed, incomplete } = useB();
+  const ops = OPS.NUMBER.filter(([k]) => (COMPARE_OPS as readonly string[]).includes(k));
+  // A dropped number operator changes how the two sides compare
+  const zone = useDropZone(i => i.kind === 'op' && ops.some(([k]) => k === i.op), i => { if (i.kind === 'op') { c.operator = i.op; changed(); } });
+  return (
+    <span className={`tok-cond tok-compare${incomplete.has(c.id) ? ' incomplete' : ''}${zone.cls}`} {...zone.props}>
+      <span className="pill">Formula</span>
+      {/* cd=2: If / then can't go inside a formula condition */}
+      <ExprView e={c.left} expected="NUMBER" cd={2} label="left formula" />
+      <Choice label="Compare" options={ops.map(([k, l]) => [k, `${OP_SYMBOL[k] ?? k}  ${l}`] as [string, string])} value={c.operator}
+        onPick={k => { c.operator = k; changed(); }} />
+      <ExprView e={c.right} expected="NUMBER" cd={2} label="right formula" />
+      <button className="icon-btn" onClick={onRemove} aria-label="Remove formula condition" title="Remove formula condition"><TrashIcon /></button>
     </span>
   );
 }

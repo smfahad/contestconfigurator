@@ -13,7 +13,9 @@ export type DragItem =
   | { kind: 'mode'; mode: 'ALL' | 'ANY' | 'NONE' }
   /** choice is what `become()` takes: "lit:NUMBER", "param:contest.start_date", "fn:ADD" or "case" */
   | { kind: 'expr'; choice: string; returns: ValueType | 'T' }
-  | { kind: 'agg'; fn: AggFn };
+  | { kind: 'agg'; fn: AggFn }
+  /** A formula condition: two formulas compared (D-061) */
+  | { kind: 'compare' };
 
 let current: DragItem | null = null;
 const subs = new Set<() => void>();

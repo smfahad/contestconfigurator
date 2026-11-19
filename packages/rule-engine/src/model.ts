@@ -1,6 +1,6 @@
-import { AGGS, FUNCS, PLACEHOLDERS, PURPOSES, TYPE_LABEL, mapT } from './registry.ts';
+import { AGGS, COMPARE_OPS, FUNCS, PLACEHOLDERS, PURPOSES, TYPE_LABEL, mapT } from './registry.ts';
 import type {
-  Anchor, Catalogue, CondNode, CondValue, Condition, DependsOn, Expr, Field, Group, GroupMode, Issue,
+  Anchor, Catalogue, Compare, CondNode, CondValue, Condition, DependsOn, Expr, Field, Group, GroupMode, Issue,
   PublishedRule, Purpose, RuleDefinition, RuleHeader, RuleKind, ValueType,
 } from './types.ts';
 
@@ -18,6 +18,8 @@ export const nid = () => Math.random().toString(36).slice(2, 10);
 export const G = (mode: GroupMode, children: CondNode[]): Group => ({ id: nid(), type: 'group', mode, children });
 export const C = (field = '', operator = '', value: CondValue | null = null): Condition => ({ id: nid(), type: 'condition', field, operator, value });
 export const lit = (value: any): CondValue => ({ type: 'literal', value });
+/** A formula condition: two formulas compared (D-061) */
+export const K = (left: Expr = X(), operator = 'GTE', right: Expr = X()): Compare => ({ id: nid(), type: 'compare', left, operator, right });
 export const X = (): Expr => ({ id: nid(), type: 'empty' });
 export const fld = (field: string): Expr => ({ id: nid(), type: 'field', field });
 export const nlit = (value: number | null): Expr => ({ id: nid(), type: 'literal', kind: 'NUMBER', value });
@@ -80,9 +82,15 @@ export function findNode(d: RuleDefinition, id: string) {
   roots(d).forEach(g => walk(g, (n, p) => { if (n.id === id) hit = { n, p }; }));
   return hit as { n: CondNode; p?: Group } | null;
 }
+/** Both sides of every formula condition in the rule */
+export function compareExprs(d: RuleDefinition): Expr[] {
+  const out: Expr[] = [];
+  roots(d).forEach(g => walk(g, n => { if (n.type === 'compare') out.push(n.left, n.right); }));
+  return out;
+}
 export function findExpr(d: RuleDefinition, id: string) {
   let hit: Expr | null = null;
-  exprRoots(d).forEach(e => walkExpr(e, x => { if (x.id === id) hit = x; }));
+  [...exprRoots(d), ...compareExprs(d)].forEach(e => walkExpr(e, x => { if (x.id === id) hit = x; }));
   return hit as Expr | null;
 }
 /** Column and output names the rule reads */
@@ -93,7 +101,8 @@ export function refsOf(d: RuleDefinition) {
     if (n.field) out.add(n.field);
     if (n.value && n.value.type === 'field' && n.value.field) out.add(n.value.field);
   }));
-  exprRoots(d).forEach(e => walkExpr(e, x => { if (x.type === 'field') out.add(x.field); }));
+  // Formula conditions read columns too, so the rules they read are pinned and built in
+  [...exprRoots(d), ...compareExprs(d)].forEach(e => walkExpr(e, x => { if (x.type === 'field') out.add(x.field); }));
   return out;
 }
 
@@ -253,9 +262,23 @@ export function collectIssues(h: RuleHeader, d: RuleDefinition, scope: Scope, op
     if (shape(c.operator) === 'range' && v && v.type === 'literal' && Array.isArray(v.value) && (v.value[0] as any) > (v.value[1] as any))
       out.push({ nodeId: c.id, builder: true, msg: `${f.label}: the first value must be the lower one` });
   };
+  const checkCompare = (c: Compare) => {
+    let empties = 0, cases = 0;
+    for (const side of [c.left, c.right]) walkExpr(side, x => {
+      if (x.type === 'empty' || (x.type === 'literal' && isNil(x.value))) empties++;
+      if (x.type === 'case') cases++;
+      if (x.type === 'field' && !scope.fd(x.field)) out.push({ nodeId: c.id, builder: true, msg: `${x.field} isn't available in this rule` });
+      if (x.type === 'call' && !FUNCS[x.fn]) out.push({ nodeId: c.id, builder: true, msg: `Unknown function ${x.fn}` });
+    });
+    if (empties) out.push({ nodeId: c.id, builder: true, msg: `Formula condition: fill ${empties} empty slot${empties === 1 ? '' : 's'}` });
+    if (cases) out.push({ nodeId: c.id, builder: true, msg: "Formula condition: If / then can't go inside it" });
+    if (!(COMPARE_OPS as readonly string[]).includes(c.operator)) out.push({ nodeId: c.id, builder: true, msg: 'Formula condition: choose how to compare' });
+    const bad = [c.left, c.right].map(x => inferType(x, scope)).find(t => t && t !== 'NUMBER');
+    if (bad) out.push({ nodeId: c.id, builder: true, msg: `Formula condition: both sides must be numbers, not ${TYPE_LABEL[bad].toLowerCase()}` });
+  };
   const checkGroup = (g: Group) => {
     if (!g.children.length) out.push({ nodeId: g.id, builder: true, msg: 'A group has no conditions' });
-    g.children.forEach(c => (c.type === 'group' ? checkGroup(c) : checkCond(c)));
+    g.children.forEach(c => (c.type === 'group' ? checkGroup(c) : c.type === 'compare' ? checkCompare(c) : checkCond(c)));
   };
   const checkExpr = (e: Expr) => {
     let empties = 0;

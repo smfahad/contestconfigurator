@@ -30,9 +30,11 @@ FLAG and CALC rules read the one-row-per-agent table: the AGENT catalogue tables
 ```json
 { "id": "a1", "type": "group", "mode": "ALL | ANY | NONE", "children": [ ... ] }
 { "id": "b2", "type": "condition", "field": "PRODUCT_TYPE", "operator": "EQ", "value": { ... } }
+{ "id": "c3", "type": "compare", "left": { "...expression..." }, "operator": "GTE", "right": { "...expression..." } }
 ```
 
-- `ALL` is AND, `ANY` is OR, and `NONE` is NOT (a OR b). Groups nest; children are groups or conditions.
+- `ALL` is AND, `ANY` is OR, and `NONE` is NOT (a OR b). Groups nest; children are groups, conditions or compares.
+- A `compare` (a formula condition, D-061) compares two expressions as numbers, for a test one column can't express: "100% of A + 10% of B is at least 50% of 398,400". Its operator is one of `EQ` `NEQ` `GT` `GTE` `LT` `LTE`. Spark SQL: `left >= right`. Neither side may contain a `case`.
 - `field` is a catalogue column name or another rule's `output_column`.
 - `id` values only identify nodes inside one rule. Ignore them.
 
@@ -75,6 +77,7 @@ Dates are `YYYY-MM-DD` strings. Empty values follow SQL's three-valued logic: `N
 The functions (`fn`) and their Spark SQL are in `FUNCS` in `packages/rule-engine/src/registry.ts`. The app's Catalogue page lists them too:
 
 - `ADD`, `SUBTRACT`, `MULTIPLY`
+- `PERCENT_OF` (D-061): `args` are the percent then the value, so 10% of FYP is `{ "fn": "PERCENT_OF", "args": [10, FYP] }`. Spark SQL: `value * percent / 100`.
 - `DIVIDE` (`try_divide`)
 - `LEAST`, `GREATEST`, `ROUND`, `COALESCE`
 - `MONTHS_BETWEEN`, `DAYS_BETWEEN`

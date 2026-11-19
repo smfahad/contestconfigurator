@@ -83,6 +83,7 @@ export function Palette({ scope, kind }: { scope: Scope; kind: RuleKind }) {
       <Section title="Available Connectors" icon="connectors" count={modes.length}>
         <div className="pal-chips">
           {modes.map(([item, l, t]) => <Chip key={item.mode} item={item} title={`${t}. Drop on a bracket or AND / OR to change a group, or inside a group to add a new one.`}>{l}</Chip>)}
+          <Chip item={{ kind: 'compare' }} title="Compare two formulas, for example 100% of A + 10% of B is at least 50% of 398,400. Drop inside a group.">Formula ≥ formula</Chip>
         </div>
       </Section>
 

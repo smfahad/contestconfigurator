@@ -13,6 +13,8 @@ export const OP_SYMBOL: Record<string, string> = {
   BETWEEN: 'BETWEEN', CONTAINS: 'CONTAINS', STARTS_WITH: 'STARTS WITH', ENDS_WITH: 'ENDS WITH', IS_NULL: 'IS NULL', IS_NOT_NULL: 'IS NOT NULL',
   IN: 'IN', NOT_IN: 'NOT IN', IN_CONTEST_PERIOD: 'IN CONTEST PERIOD', IN_SUBMISSION_PERIOD: 'IN SUBMISSION PERIOD', WITHIN: 'WITHIN',
 };
+/** Operators a formula condition can use: both sides are numbers */
+export const COMPARE_OPS = ['GTE', 'GT', 'LTE', 'LT', 'EQ', 'NEQ'] as const;
 export const SQL_OP: Record<string, string> = { EQ: '=', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
 export const PY_OP: Record<string, string> = { EQ: '==', NEQ: '!=', GT: '>', GTE: '>=', LT: '<', LTE: '<=' };
 
@@ -71,6 +73,8 @@ export interface FuncSpec {
   returns: ValueType | 'T';
   sql: string;
   py: string;
+  /** Plain-English template, when "name(a, b)" doesn't read well: "{0}% of {1}" */
+  text?: string;
   note?: string;
 }
 
@@ -79,6 +83,8 @@ export const FUNCS: Record<string, FuncSpec> = {
   ADD: { label: '+', name: 'Add', cat: 'Maths', infix: true, op: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: '{0} + {1}', py: '{0} + {1}' },
   SUBTRACT: { label: '−', name: 'Subtract', cat: 'Maths', infix: true, op: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: '{0} - {1}', py: '{0} - {1}' },
   MULTIPLY: { label: '×', name: 'Multiply', cat: 'Maths', infix: true, op: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: '{0} * {1}', py: '{0} * {1}' },
+  PERCENT_OF: { label: '% of', name: 'Percent of', cat: 'Maths', infix: true, op: true, args: ['NUMBER', 'NUMBER'], argNames: ['percent', 'value'], returns: 'NUMBER',
+    sql: '{1} * {0} / 100', py: '{1} * {0} / 100', text: '{0}% of {1}', note: '10 % of FYP is FYP × 10 ÷ 100' },
   DIVIDE: { label: '÷', name: 'Divide', cat: 'Maths', infix: true, args: ['NUMBER', 'NUMBER'], returns: 'NUMBER', sql: 'try_divide({0}, {1})', py: 'F.try_divide({0}, {1})', note: 'Gives an empty value instead of failing when dividing by 0' },
   LEAST: { label: 'Smaller of', cat: 'Functions', args: ['NUMBER', 'NUMBER'], argNames: ['first', 'second'], returns: 'NUMBER', sql: 'least({0}, {1})', py: 'F.least({0}, {1})', note: 'MIN(a, b). Ignores empty values.' },
   GREATEST: { label: 'Larger of', cat: 'Functions', args: ['NUMBER', 'NUMBER'], argNames: ['first', 'second'], returns: 'NUMBER', sql: 'greatest({0}, {1})', py: 'F.greatest({0}, {1})', note: 'MAX(a, b). Ignores empty values.' },
