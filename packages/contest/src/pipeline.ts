@@ -7,10 +7,10 @@ import type { Gate, Metric, Milestone, Reward, Route, Segment } from './index.ts
  * metrics, common qualifications, milestones reached and rewards earned. Reward resolution,
  * caps, recurrence and total rewards are listed for the pipeline to apply (D-040).
  *
- * One rule can be used several times with different settings (a derivation template on two
- * metric cards, a milestone template on every route, an agent rule per segment's As On Date).
- * So each rule version becomes a Python function: its body is the stored compiled_pyspark of
- * the rule and everything it reads, unchanged, and the per-use settings are its arguments.
+ * Every rule is complete (D-066): it reads its own columns and has its thresholds built in.
+ * Only an agent rule can change per use, with each segment's As On Date. So each rule version
+ * becomes a Python function: its body is the stored compiled_pyspark of the rule and everything
+ * it reads, unchanged, and the As On Date is its argument.
  */
 
 /** A rule version as the export document lists it */
@@ -158,9 +158,13 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
     ];
     // A comment, not a docstring: rule names are free text, and a backslash in a string could break the script
     out('', '', `# ${ruleCode(r.rule_no)} · ${oneLine(r.name)} (v${r.version}) gives ${r.output_column}. ${order.length ? `Reads ${order.length} other rule${order.length === 1 ? '' : 's'}.` : 'Reads no other rules.'}`,
-      `def ${fnName(r)}(base, as_on_date=None, base_metric=None, derived_metric=None, milestone_value=None):`,
+      `def ${fnName(r)}(base, as_on_date=None):`,
       indent(body.join('\n')));
   }
+  // Versions published before D-066 could leave slots for the contest to fill in; nothing fills them now
+  for (const r of used.values())
+    if (/\b(base_metric|derived_metric|milestone_value)\b/.test(r.compiled_pyspark))
+      todo.push(`${ref(r)} is a template rule from before D-066, so it can't run. Pick a complete rule instead.`);
   const call = (r: PipelineRule | null, base: string, args: string[] = []) =>
     r ? `${fnName(r)}(${[base, ...args].join(', ')})` : null;
 
@@ -191,9 +195,9 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
 
   /* ---------- 2. Derived metrics ---------- */
   out('', '', '# ---- 2. Derived metrics (Metrics Derivation) ----',
-    "# Each card's derivation rule runs with its base metric. An agent gets a value only from a card",
-    "# that covers one of their segments, and the first such card wins (D-030, D-031). The base",
-    "# metric's column must exist in the derivation rule's fact table (open questions 8 and 9).",
+    "# Each card's derivation rule works out the metric. An agent gets a value only from a card that",
+    "# covers one of their segments, and the first such card wins (D-030, D-031). The Base Metric on",
+    "# the card describes it; the rule itself says what is added up (D-066).",
     'results = members');
   const derived = [...new Set(doc.metrics.map(m => m.derived_column))];
   derived.forEach(col => {
@@ -202,10 +206,9 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
     const whens: string[] = [];
     cards.forEach(({ m, i }) => {
       const r = byVersionId(m.rule?.rule_version_id), tmp = `__metric_${i + 1}`;
-      const attr = m.base?.attribute ?? m.base_metric?.split('.').at(-1) ?? null;
       out(`# Card ${i + 1}: base metric ${m.base ? `${m.base.label} (${m.base.code})` : '«none»'}, rule ${r ? ref(r) : '«none»'}, for ${m.segment_ids.map(id => oneLine(segName.get(id))).join(', ') || '«no segments»'}`);
-      if (!r || !attr) { todo.push(`Metric card ${i + 1} (${col}) has no ${!r ? 'derivation rule' : 'base metric'}, so it gives no value.`); return; }
-      out(`results = results.join(${call(r, 'agents', [`base_metric=${py(attr)}`])}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`);
+      if (!r) { todo.push(`Metric card ${i + 1} (${col}) has no derivation rule, so it gives no value.`); return; }
+      out(`results = results.join(${call(r, 'agents')}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`);
       whens.push(`.when(${inSegs(m.segment_ids)}, F.col(${py(tmp)}))`);
     });
     out(`results = results.withColumn(${py(col)}, ${whens.length ? `F${whens.join('')}.otherwise(F.lit(None))` : 'F.lit(None)'})`);
@@ -230,8 +233,8 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
   const keep = ['AGENT_CODE', ...segCols, ...derived, ...gateCols, 'QUALIFIED'];
   doc.reward_definitions.forEach((d, di) => {
     out('', '', `# ---- 4. Milestones${doc.reward_definitions.length > 1 ? `, reward definition ${di + 1}` : ''} ----`,
-      "# A route applies to agents in its segments. Its derived metrics are added together, an empty one",
-      "# counting as 0, and the milestone rule checks the total against the route's value (D-035, D-039).",
+      "# A route applies to agents in its segments, and its milestone rule decides it with the threshold",
+      "# built in. The route's derived metrics and value describe it for agents (D-039, D-066).",
       '# A milestone is reached by any of its routes, once the agent is QUALIFIED (D-036).');
     const reached: { col: string; m: ExportMilestone }[] = [];
     d.milestones.forEach((m, mi) => {
@@ -240,13 +243,11 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
       m.routes.forEach((r, ri) => {
         const rule = byVersionId(r.rule?.rule_version_id), col = `${base}_ROUTE${ri + 1}`, tmp = `__${col.toLowerCase()}`;
         out(`# ${col}: ${oneLine(r.label)}. ${r.derived_columns.join(' + ') || '«no derived metrics»'} against ${r.value == null ? '«no value»' : fmtNum(r.value)}, for ${r.segment_ids.map(id => oneLine(segName.get(id))).join(', ') || '«no segments»'}, rule ${rule ? ref(rule) : '«none»'}`);
-        if (!rule || r.value == null || !r.derived_columns.length) {
-          todo.push(`Route ${oneLine(r.label)} has no ${!rule ? 'milestone rule' : r.value == null ? 'value' : 'derived metric'}, so it is never reached.`);
+        if (!rule) {
+          todo.push(`Route ${oneLine(r.label)} has no milestone rule, so it is never reached.`);
           out(`results = results.withColumn(${py(col)}, F.lit(False))`);
         } else {
-          const total = r.derived_columns.map(x => `F.coalesce(F.col(${py(x)}), F.lit(0))`).join(' + ');
-          out(`route_base = agents.join(results.select("AGENT_CODE", (${total}).alias("__DERIVED_METRIC")), "AGENT_CODE", "left")`,
-            `results = results.join(${call(rule, 'route_base', ['derived_metric=F.col("__DERIVED_METRIC")', `milestone_value=${r.value}`])}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`,
+          out(`results = results.join(${call(rule, 'agents')}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`,
             `results = results.withColumn(${py(col)}, (${inSegs(r.segment_ids)}) & ${isY(tmp)})`);
         }
         routeCols.push(col);

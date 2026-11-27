@@ -110,17 +110,5 @@ export function sampleRules(): Sample[] {
         [G('ANY', ['MDRT_FYP', 'MDRT_FYC', 'MDRT_INCOME'].map(f => eq(f, 'Y'))), tlit('MDRT')],
       ], tlit('NOT QUALIFIED')) })),
 
-    // Templates the contest fills in (D-029, D-034) and a reward condition (D-037)
-    rule('DERIVATION', 'Production Rule', 'PRODUCTION', 'Weighted production for any base metric: reversals count as 0, single premium, group and unit trust business is weighted down. Counts rows in the contest period.',
-      def('AGGREGATE', { source: 'PRODUCTION_FACT', aggregate: { fn: 'SUM', filter: period(), expr: kase([
-        [G('ALL', [eq('EVENTTYPEID', 'REVERSAL')]), nlit(0)],
-        [G('ALL', [C('PREMIUM_TYPE', 'EQ', lit('Single'))]), call('MULTIPLY', [fld('$BASE_METRIC'), nlit(0.06)])],
-        [G('ANY', [eq('PRODUCT_TYPE', 'Group Life')]), call('MULTIPLY', [fld('$BASE_METRIC'), nlit(0.1)])],
-        [G('ANY', [eq('PRODUCT_TYPE', 'Unit Trust')]), call('MULTIPLY', [fld('$BASE_METRIC'), nlit(0.06)])],
-      ], fld('$BASE_METRIC')) } })),
-    rule('MILESTONE', 'Milestone Threshold Rule', 'MILESTONE_REACHED', 'Y when the route\'s derived metric reaches its milestone value.',
-      def('FLAG', { condition: G('ALL', [C('$DERIVED_METRIC', 'GTE', { type: 'field', field: '$MILESTONE_VALUE' })]) })),
-    rule('REWARD', 'Highest MDRT Milestone', 'HIGHEST_MDRT_MILESTONE', 'Y when MDRT is the highest milestone the agent reached.',
-      def('FLAG', { condition: G('ALL', [eq('FINAL_MILESTONE', 'MDRT')]) })),
   ];
 }

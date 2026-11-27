@@ -5,8 +5,8 @@ import { publishRule } from '../library.ts';
 import { loadPwp } from './contests/pwp-2027.ts';
 
 /*
- * Loads example data: the catalogue, lists of values, the rules from Contest Column.xlsx
- * plus template rules, and an MDRT 2026 contest filled in through every wizard step. Then the
+ * Loads example data: the catalogue, lists of values, the rules from Contest Column.xlsx (each
+ * complete, D-066), and an MDRT 2026 contest filled in through every wizard step. Then the
  * contests built from the user stories (scripts/contests), with their catalogue additions and rules.
  *   npm run db:seed    only when the database is empty
  *   npm run db:reset   wipes everything first

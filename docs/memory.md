@@ -1,6 +1,6 @@
 # Project memory
 
-What we know so far, kept current. Last updated 27 Nov 2026 (rewards are one list; PWP 2027 loaded).
+What we know so far, kept current. Last updated 28 Nov 2026 (no templates: every rule is complete).
 
 ## The product
 
@@ -15,7 +15,7 @@ What we know so far, kept current. Last updated 27 Nov 2026 (rewards are one lis
 - A working full-stack app in the PRUForce look: React + Fastify + PostgreSQL. The database is the Neon project `rapid-dream-98511756` (branch `production`, D-052). Local PostgreSQL 16 from Homebrew is the offline fallback (Docker was removed from the user's machine on 30 Oct 2026; D-050).
   - **Contest Setup** has status tabs (Draft, Pending Approval, Scheduled, Ongoing, Ended).
   - **The six-step wizard** builds contests to `docs/screens.md`, with submit, approve and reject.
-  - **Rule Library** has purposes, drafts, publish, versions, archive and delete. The builder supports template placeholders and submission and as-on dates.
+  - **Rule Library** has purposes, drafts, publish, versions, archive and delete. Every rule is complete, with no placeholders (D-066). The builder supports submission and as-on dates.
   - **Admin pages:** Catalogue and Lists of values.
   - **Pipeline export:** a PySpark script and a JSON document per contest (D-058).
   - **One reward per contest**, after the Reward Definition blocks, with no "+ New Reward". Its Reward rule gives each agent's reward, for example their highest milestone (D-065).

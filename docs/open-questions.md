@@ -10,8 +10,8 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 4. **Changing approved contests.** Approved contests are locked (D-018). Can an approved or ongoing contest be reopened, and does that go back through approval?
 5. **Catalogue source.** It is seeded and editable now. Should it sync from Databricks Unity Catalog later, and who owns it (the data team?)?
 6. **Hosting.** The database is on Neon (D-052), with a free demo on Render (D-051). Where will the real app run: Custom D infrastructure, the client's cloud, or Databricks Apps?
-8. **Base metric and rule compatibility.** These are kept independent for now (D-028). Should we later warn when a derivation rule uses a column that the base metric's parent doesn't have?
-9. **TPC as a base metric.** TPC lives in the metric store, one row per agent, not in a fact table. How does a SUM-style derivation template apply to it? This needs the data team.
+8. **Base metric and rule compatibility.** These are kept independent for now (D-028), and since D-066 the base metric doesn't change the calculation. Should we later warn when a card's derivation rule doesn't read its base metric's column?
+9. **TPC as a base metric.** TPC lives in the metric store, one row per agent, not in a fact table. With complete rules (D-066), a TPC derivation rule reads the metric store's columns itself, so this is now part of question 20.
 10. **Reward option meanings.** Review the draft meanings for Reward Resolution, Cap Instance, Recurrence and Total Rewards in `docs/screens.md`, especially "Total" vs "Per Contest" and "Every Active Agent".
 11. **Reward Type list.** Only "Digital Recognition" is known. What are the other reward types? Do some need extra fields, for example a cash amount?
 12. **Milestone priority order.** The spec (D-033) says priority 1 is the top tier, so the seed has TOT 1, COT 2, MDRT 3. But the screenshot shows MDRT as priority 01. Is priority 1 the lowest tier, the highest, or just the order routes are checked in?
@@ -23,11 +23,13 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 18. **PWP 2027 contest dates.** The story gives no dates. The contest is set to 1 Jan to 31 Dec 2026, visible until 31 Mar 2027 (D-063). What are the real contest and display dates?
 20. **TPC and IPR from the metric store.** The client says TPC, IPR and case count come from the metric store directly. Which table and columns hold them, at what grain (one row per agent, or a YTD snapshot per day), and with what types? AGENT_PRODUCTION_CONTEST has YTD TPC columns typed as text. Once known, PWP's six helper totals can go (D-064).
 21. **Rankings and team roll-ups.** Presidents' Club, Top Achievers and RAAP rank candidates (top N, per region, with tie-breaks) and add up figures over a unit or group. These need new rule types, unless the metric store supplies the unit and group figures.
-22. **Templates in the rule builder.** Every rule should be complete (D-065), but the builder still offers the Base metric, Derived metric and Milestone value placeholders (D-029, D-047), and MDRT_01's metric cards use the "Production Rule" template. Should the placeholders be removed from the builder, and the template rules archived?
 23. **Contest dates in rule SQL.** Rules use `:contest_start_date` and `:contest_end_date` so one rule works for any contest (D-004). Should the rule library's SQL show a contest's dates filled in, so it runs as it is?
+24. **What the Base Metric and Milestone Value are for.** Since D-066 the rules do every calculation, so a card's Base Metric and a route's Derived Metric Name and Milestone Value only describe the metric and the target shown to agents. Should they stay required as the screens have them, be filled in from the chosen rule, or be checked against it?
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered
+
+- **Templates in the rule builder** (28 Nov 2026, question 22): remove them. The builder has no placeholders, every rule is complete, MDRT_01's metric cards use complete rules, and the two template rules are archived (D-066).
 
 - **Can a reward use the contest's own milestones?** (27 Nov 2026) Yes: a reward can pick the milestone that earns it, and Highest Tier Wins keeps only the top one. The reward rule becomes optional (D-064).
 

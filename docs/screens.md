@@ -75,14 +75,12 @@ A contest has one or more **Metric** cards ("Metric 1", "Metric 2"…). Each can
 
 | Field | Type | Rules |
 |---|---|---|
-| Base Metrics * | Single select from the `BASE_METRIC` list | Each entry is a **parent + attribute** pair. The label is shown (FYP); the value saved is `PARENT.ATTRIBUTE` (for example `PRODUCTION_FACT.FYP`). The parent can be a fact table or a metric table (D-028). |
+| Base Metrics * | Single select from the `BASE_METRIC` list | Each entry is a **parent + attribute** pair. The label is shown (FYP); the value saved is `PARENT.ATTRIBUTE` (for example `PRODUCTION_FACT.FYP`). The parent can be a fact table or a metric table (D-028). It describes the metric; the Derivation Rule does the calculation (D-066). |
 | Derived Metrics * | Text | The derived metric's name, for example "Derived TPC (Without Repricing)". It works like a variable: Rewards Qualification picks derived metrics by this name. The app also generates a technical column name from it (`DERIVED_TPC_WITHOUT_REPRICING`) for the pipeline. |
-| Derivation Rule * | Rule picker with **+ Add Rule** | Lists rules whose purpose is **Derivation** (D-032). These are template rules with a "Base metric" slot (D-029). |
+| Derivation Rule * | Rule picker with **+ Add Rule** | Lists rules whose purpose is **Derivation** (D-032). Each is a complete rule that works out the metric, for example DERIVED_FYP_RULE (D-066). |
 | Agent Segment * | Multi-select of this contest's segments | The metric is calculated only for agents in at least one of the selected segments. Other agents get no value (D-030). |
 
-**How a metric is calculated (D-029):** the derivation rule is a reusable template: an aggregated metric rule whose value uses a **Base metric** placeholder instead of a fixed column. For example, Production Rule is SUM(if reversal then 0; if single premium then Base metric × 0.06; otherwise Base metric) over rows in the contest period. The contest supplies the actual base metric, so one Production Rule serves FYP, FYC, TPC and others.
-
-**Base metric and rule are independent (D-028):** the contest stores both, and the dropdowns don't filter or check each other. If a rule uses a column that the base metric's parent doesn't have, the data team deals with it. This is a known gap; we may add a compatibility check later.
+**How a metric is calculated (D-066):** the card's Derivation Rule is a complete rule. It says which column is added up and how, for example DERIVED_FYP_RULE: SUM of FYP over the contest period, with reversals as 0 and single premium weighted at 6%. Its SQL runs on its own. The Base Metric doesn't change the calculation; it tells people what the metric is built from (open question 24).
 
 **Same name on several cards (D-031):** two cards can give the same derived metric name with different rules, for example a different rule for Rookie and Non-Rookie agents. This is only allowed when their segments don't overlap. If an agent is in segments on both cards, the first card's value is used. Rewards sees it as one derived metric.
 
@@ -120,7 +118,7 @@ Reward                                     one for the contest, no "+ New Reward
 | Priority * | Milestone | Number | 1 is the top tier. It decides "highest tier" and the order in which milestones are checked. Unique within the block. |
 | Milestone Name * | Milestone | Text | MDRT, COT, TOT… Unique within the block. |
 | Award/Segment * | Route | Multi-select of segments | The route only applies to agents in these segments. For example, MDRT can have a Rookie route with a lower value and a Non-Rookie route with a higher value (D-039). |
-| Derived Metric Name * | Route | Multi-select of this contest's derived metrics, with Select All | If several are picked, they're **added together** and the total is checked (D-035). |
+| Derived Metric Name * | Route | Multi-select of this contest's derived metrics, with Select All | The metrics the route is about, shown to agents. The Milestone Rule does the check, so a rule that needs a total adds it up itself (D-066). |
 | Milestone Value * | Route | Number | For example 398,400. |
 | Milestone Rule * | Route | Rule picker with **+ Add Rule** | A complete Yes / No Milestone rule for this tier, for example MDRT_FYP_RULE (DERIVED_FYP ≥ 398,400). Its SQL runs on its own (D-065). The Milestone Value is the target shown to agents. |
 
@@ -226,7 +224,4 @@ All of these are built (D-047, D-048).
 
 - **Purpose** on every rule: Eligibility, Derivation, Milestone or Reward (D-032).
 - **New date anchors:** submission period, "is within the submission period", and as on date (D-017, D-023).
-- **Placeholders** that the contest fills in:
-  - **Base metric**, for Derivation rules (D-029).
-  - **Derived metric** and **Milestone value**, for Milestone template rules (D-034).
-- Compiled code takes these as parameters, and the pipeline evaluates each use with its own values.
+- **No placeholders** (D-066): every rule is complete, so its SQL runs as it is. The pipeline only sets the dates, and each segment's As On Date for its agent rule.

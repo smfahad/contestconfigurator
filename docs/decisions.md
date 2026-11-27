@@ -122,7 +122,7 @@ It is stored as `ALL`. Picking a specific level clears it.
 *29 Oct 2026 · user*
 Base metrics are a list of values stored as a parent/child pair. The parent is a fact or metric table and the attribute is a field. The dropdown shows the label (FYP) and the contest saves `PARENT.ATTRIBUTE`, so more base metrics can be added later as rows. There are five today: FYP, FYC, TPC with repricing, TPC without repricing, Total Income. **The base metric and the derivation rule are independent:** they aren't linked or checked against each other.
 
-### D-029 · Derivation rules are template aggregates with a "Base metric" slot
+### D-029 · Derivation rules are template aggregates with a "Base metric" slot (superseded by D-066)
 *29 Oct 2026 · user*
 A derivation rule is an aggregated metric rule whose value can use **Base metric** instead of a fixed column. Its conditions use the columns of a chosen reference fact table. The contest's metric card supplies the actual base metric, so one rule (for example Production Rule) works for any base metric. This extends the rule engine: a new `base_metric` expression node, and the compiled code gets the base metric's column as a parameter.
 
@@ -142,11 +142,11 @@ Each rule has a purpose: Eligibility, Derivation, Milestone or Reward. Each cont
 *29 Oct 2026 · user*
 A milestone (MDRT, COT, TOT) has a Priority and a name. Alternate routes are other ways to reach the same milestone, and each route has its own segments, derived metrics, value and rule. Rewards belong to a milestone.
 
-### D-034 · Milestone rules are templates; common qualifications are gates (templates superseded by D-065)
+### D-034 · Milestone rules are templates; common qualifications are gates (templates superseded by D-065 and D-066)
 *29 Oct 2026 · user*
 A milestone rule uses **Derived metric** and **Milestone value** placeholders, which each route fills in. One rule can then serve every tier. A common qualification is a Yes / No gate: every one that covers an agent's segment must be Y before that agent can reach any milestone.
 
-### D-035 · Several derived metrics on a route are summed
+### D-035 · Several derived metrics on a route are summed (superseded by D-066)
 *29 Oct 2026 · user*
 If a route picks several derived metrics, their total is checked against the milestone value. Separate ways to qualify use alternate routes instead.
 
@@ -194,7 +194,7 @@ Overview fields are `contest` columns. Segments, metrics, gates, reward definiti
 *29 Oct 2026 · Claude, during the build*
 `GET /api/contests/:id/export` returns the configuration plus every pinned rule version and the versions they read (definition, compiled code, stage). It also includes the base metric parent and attribute, derived column names, route labels and participant agent IDs. This is the proposed hand-off to the data team; open question 2 is still open.
 
-### D-047 · How the contest fills in template rules
+### D-047 · How the contest fills in template rules (placeholders superseded by D-066)
 *29 Oct 2026 · Claude, during the build*
 Template slots are special fields named `$BASE_METRIC`, `$DERIVED_METRIC` and `$MILESTONE_VALUE`. They're only offered to rules of the matching purpose.
 
@@ -338,4 +338,16 @@ The stories agree: the reward is one rule that gives each agent's eligible rewar
 - **765 MDRT 2026:** its nine routes use TOT_FYP_RULE … MDRT_INCOME_RULE, its Derived FYP card uses DERIVED_FYP_RULE, and its reward is MDRT_HIGHEST_MILESTONE_RULE (now a Reward rule, v2). **MDRT_01** gets the same reward rule; its own metric cards still use the Production Rule template (open question 22).
 - Contest dates stay as parameters (`:contest_start_date`, D-004), so a rule's SQL still needs the dates set when it runs (open question 23).
 
-Supersedes D-062 and D-064, and the template part of D-034. The template features (D-029 base metric, D-047) still exist in the rule builder.
+Supersedes D-062 and D-064, and the template part of D-034. The template features (D-029 base metric, D-047) still exist in the rule builder (removed by D-066).
+
+### D-066 · No templates: the builder has no placeholders, and every rule is complete
+*28 Nov 2026 · user ("Yes, remove them")*
+Following D-065, the user agreed to remove templates altogether. A rule's SQL now always runs as it is and gives each agent's answer.
+
+- **Rule builder:** the Base metric, Derived metric and Milestone value placeholders (`$BASE_METRIC`, `$DERIVED_METRIC`, `$MILESTONE_VALUE`) are gone for every purpose. A rule that uses one isn't valid. The compiler and the combined script no longer know them. Published versions never change, so the two old template versions keep the code stored with them.
+- **Contests:** a metric card's Derivation Rule works out the metric itself, and a route's Milestone Rule has its threshold built in. The card's **Base Metric** and the route's **Derived Metric Name** and **Milestone Value** stay in the form, as `docs/screens.md` has them, but they only describe the metric and the target shown to agents. They don't change any calculation (open question 24). Several derived metrics on one route are no longer added up by the contest; a rule that needs a total adds it up itself.
+- **Pipeline script:** each rule function takes only the As On Date. Cards and routes call their rule as it is. A contest that still pins a template version gets a "to check" note saying it can't run.
+- **Production, 28 Nov 2026:** MDRT_01's four metric cards moved from Production Rule v1 to the complete rules MDRT 2026 (765) uses: DERIVED_FYP, DERIVED_FYC, DERIVED_TPC_WITH_REPRICING and DERIVED_TPC_WITHOUT_REPRICING. Its routes already read these (MDRT_FYP_RULE and MDRT_FYC_RULE). Production Rule (RUL-019) and Milestone Threshold Rule (RUL-020) are archived. The seed no longer creates them, nor the unused Highest MDRT Milestone reward rule.
+
+Supersedes D-029, D-035, the placeholder part of D-047 and what was left of D-034's templates. Answers open question 22.
+

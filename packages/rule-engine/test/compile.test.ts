@@ -77,25 +77,24 @@ test('incomplete rules report issues and show gaps in SQL', () => {
   assert.match(c.compiled_sql, /«incomplete»/);
 });
 
-test('derivation templates use the base metric placeholder', () => {
-  const r = publishAll().out.find(x => x.output_column === 'PRODUCTION')!;
-  assert.deepEqual(r.issues, []);
-  assert.match(r.compiled_sql, /THEN \{base_metric\} \* 0\.06/);
-  assert.match(r.compiled_sql, /ELSE \{base_metric\}/);
-  assert.match(r.compiled_pyspark, /F\.col\(base_metric\) \* F\.lit\(0\.06\)/);
+// Every rule is complete (D-066): the builder offers no placeholders, so a new rule can't use one
+const legacyMilestone: RuleDefinition = { schema_version: 1, kind: 'FLAG', source: null, aggregate: null, expression: null,
+  condition: { id: 'g', type: 'group', mode: 'ALL', children: [
+    { id: 'c', type: 'condition', field: '$DERIVED_METRIC', operator: 'GTE', value: { type: 'field', field: '$MILESTONE_VALUE' } } as any] } };
+const legacyDerivation: RuleDefinition = { schema_version: 1, kind: 'AGGREGATE', source: 'PRODUCTION_FACT', condition: null, expression: null,
+  aggregate: { fn: 'SUM', filter: null, expr: { id: 'e', type: 'field', field: '$BASE_METRIC' } } as any };
+
+test('placeholders are not offered for any purpose, so a new rule using one is not valid', () => {
+  for (const purpose of ['DERIVATION', 'MILESTONE', 'GENERAL'] as const) {
+    const m = compileRule({ name: 'X', output_column: 'X_OUT', description: '' }, legacyMilestone, { catalogue: sampleCatalogue(), rules: [], purpose });
+    assert.ok(m.issues.some(i => /\$DERIVED_METRIC isn't available/.test(i.msg)), purpose);
+    const d = compileRule({ name: 'Y', output_column: 'Y_OUT', description: '' }, legacyDerivation, { catalogue: sampleCatalogue(), rules: [], purpose });
+    assert.ok(d.issues.some(i => /\$BASE_METRIC isn't available/.test(i.msg)), purpose);
+  }
 });
 
-test('milestone templates compare the derived metric with the milestone value', () => {
-  const r = publishAll().out.find(x => x.output_column === 'MILESTONE_REACHED')!;
-  assert.deepEqual(r.issues, []);
-  assert.match(r.compiled_sql, /WHEN \{derived_metric\} >= :milestone_value/);
-  assert.match(r.compiled_pyspark, /\(derived_metric >= F\.lit\(milestone_value\)\)/);
-});
-
-test('placeholders only exist for their purpose', () => {
-  const s = sampleRules().find(x => x.header.output_column === 'MILESTONE_REACHED')!;
-  const c = compileRule(s.header, s.definition, { catalogue: sampleCatalogue(), rules: [], purpose: 'ELIGIBILITY' });
-  assert.ok(c.issues.some(i => /\$DERIVED_METRIC isn't available/.test(i.msg)));
+test('no sample rule is a template', () => {
+  for (const s of sampleRules()) assert.doesNotMatch(JSON.stringify(s.definition), /"\$[A-Z_]+"/, s.header.name);
 });
 
 test('purpose decides the output type a rule must give', () => {

@@ -127,15 +127,6 @@ function clashes(order: { part: RulePart }[]) {
 export function combinedPy(rule: Pick<OwnRule, 'output_column' | 'kind' | 'py' | 'deps'>, parts: RulePart[], catalogue: Catalogue): string {
   const { order, missing } = readsInOrder(rule.deps, parts);
   const standaloneAgg = rule.kind === 'AGGREGATE' && !order.length;
-  const all = [...order.map(o => o.part.compiled_pyspark), rule.py].join('\n');
-  const uses = (name: string) => new RegExp(`\\b${name}\\b`).test(all);
-
-  const templates = [
-    uses('base_metric') && 'base_metric = ""  # the metric card\'s base metric column, for example "FYP"',
-    uses('derived_metric') && 'derived_metric = F.col("")  # the route\'s derived metric column (several are added together)',
-    uses('milestone_value') && 'milestone_value = 0  # the route\'s milestone value, for example 398400',
-  ].filter(Boolean);
-
   const tables = agentColumns(catalogue);
   const sel = (t: { table: string; cols: string[] }) => `spark.table("${t.table}").select(${['AGENT_CODE', ...t.cols].map(c => `"${c}"`).join(', ')})`;
   const base = tables.length
@@ -165,7 +156,7 @@ end = F.to_date(F.lit(params["contest_end_date"]))
 sub_start = F.to_date(F.lit(params["submission_start_date"]))
 sub_end = F.to_date(F.lit(params["submission_end_date"]))
 as_on = F.to_date(F.lit(params["as_on_date"]))
-${templates.length ? `\n# Template slots, set where the contest uses this rule\n${templates.join('\n')}\n` : ''}${standaloneAgg ? '' : `
+${standaloneAgg ? '' : `
 # One row per agent from the agent-level tables. Each rule adds one column.
 ${base}`}`;
 

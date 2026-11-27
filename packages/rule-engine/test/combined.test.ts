@@ -85,14 +85,6 @@ test('the PySpark script sets the dates, builds df and adds every rule read befo
   assert.match(py, new RegExp(`result = df\\.select\\("AGENT_CODE", "${last.output_column}"\\)$`));
 });
 
-test('template slots are declared at the top of the PySpark script', () => {
-  const { catalogue, parts } = publishAll();
-  const tpl = parts.find(p => p.compiled_pyspark.includes('base_metric'));
-  if (!tpl) return;
-  const py = combinedPy({ output_column: tpl.output_column, kind: tpl.kind, py: tpl.compiled_pyspark, deps: tpl.depends_on }, parts, catalogue);
-  assert.match(py, /^base_metric = ""/m);
-});
-
 test('the JSON adds the definition of every rule read, with its stage', () => {
   const { parts } = publishAll();
   const last = parts[17];
@@ -106,7 +98,7 @@ test('the JSON adds the definition of every rule read, with its stage', () => {
 
 test('an aggregate on its own keeps its totals, as its SQL does, rather than joining them to every agent', () => {
   const { catalogue, parts } = publishAll();
-  const agg = parts.find(p => p.kind === 'AGGREGATE' && !p.compiled_pyspark.includes('base_metric'))!;
+  const agg = parts.find(p => p.kind === 'AGGREGATE')!;
   const py = combinedPy({ output_column: agg.output_column, kind: agg.kind, py: agg.compiled_pyspark, deps: [] }, parts, catalogue);
   assert.match(py, /reads its fact table directly/);
   assert.match(py, /^from pyspark\.sql import functions as F$/m);

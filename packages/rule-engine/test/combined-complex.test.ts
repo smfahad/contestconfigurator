@@ -8,7 +8,7 @@ import {
 /*
  * A complex, nested rule set: five levels, a diamond (DEC_AVG_CASE and DEC_TIER both read
  * DEC_FYP), an aggregate read at levels 2 and 3, CASE inside CASE, NONE inside ALL inside ANY,
- * every date option, division, a template slot, and DEC_TPC read at two versions.
+ * every date option, division, and DEC_TPC read at two versions.
  * The same set was run on test data in DuckDB (SQL) and sqlframe (PySpark) on 18 Nov 2026 and
  * matched values worked out by hand; these tests keep its structure from regressing.
  */
@@ -79,10 +79,6 @@ function build() {
   ]) }));
   publish('DEC_TOP', 'REWARD', def('FLAG', { condition: all(C('DEC_BONUS', 'GTE', lit(6000)), C('DEC_TIER', 'EQ', lit('GOLD'))) }));
 
-  // ---- A template rule ----
-  publish('DEC_BASE', 'DERIVATION', def('AGGREGATE', { source: 'PRODUCTION_FACT', aggregate: { fn: 'SUM', expr: fld('$BASE_METRIC'),
-    filter: all(C('BUSINESS_DATE', 'IN_CONTEST_PERIOD', null)) } }));
-
   // ---- Two versions: DEC_TPC v2 doubles the part B cap; DEC_QUALIFIER stays pinned to v1 ----
   publish('DEC_TPC', 'GENERAL', def('CALC', { expression: call('ADD', [
     call('COALESCE', [fld('PART_A_WITH_REPRICING'), nlit(0)]),
@@ -140,8 +136,3 @@ test('complex set: the JSON lists each rule read once, in stage order, after wha
   for (const r of j.reads_rules) for (const d of r.depends_on) assert.ok(pos.get(d.output_column)! < pos.get(r.output_column)!, `${r.output_column} after ${d.output_column}`);
 });
 
-test('complex set: the template rule keeps its slot in SQL and declares it in PySpark', () => {
-  const { catalogue, parts, own } = build();
-  assert.match(combinedSql(own('DEC_BASE'), parts, catalogue), /SUM\(\{base_metric\}\)/);
-  assert.match(combinedPy(own('DEC_BASE'), parts, catalogue), /^base_metric = ""/m);
-});

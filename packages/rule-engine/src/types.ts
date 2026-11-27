@@ -31,8 +31,6 @@ export interface Field {
   group?: string;
   /** Set when the field is another rule's output */
   ruleId?: string;
-  /** Set for values the contest fills in, such as the base metric */
-  placeholder?: boolean;
 }
 
 export interface CatalogueTable {

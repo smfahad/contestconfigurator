@@ -573,7 +573,7 @@ erDiagram
 | | `agent_rule` | RuleRef, optional | An Eligibility rule. The agent must have Y. |
 | | `participants` | FileRef, optional | A participant list. The agent must be in it. |
 | **metric** | `id` | string | |
-| | `base_metric` | string | A `BASE_METRIC` code, for example `PRODUCTION_FACT.FYP`. |
+| | `base_metric` | string | A `BASE_METRIC` code, for example `PRODUCTION_FACT.FYP`. It describes the metric; the derivation rule does the calculation (D-066). |
 | | `derived_name` | string | The metric's name, for example "Derived FYP". Its column name is this in capitals with `_` (`DERIVED_FYP`). Several metrics can share a name if their segments differ. |
 | | `rule` | RuleRef | A Derivation rule that works out the value. |
 | | `segment_ids` | string[] | The segments the metric is worked out for. |
@@ -590,7 +590,7 @@ erDiagram
 | **route** | `id` | string | |
 | | `segment_ids` | string[] | The segments the route applies to. |
 | | `derived_names` | string[] | The metrics checked, by `derived_name`. Several are added together. |
-| | `value` | number | The milestone value to reach, for example 2,390,400. |
+| | `value` | number | The milestone value shown to agents, for example 2,390,400. The milestone rule has the threshold built in (D-066). |
 | | `rule` | RuleRef | A Milestone rule that compares the metrics with the value. |
 | **reward** | `id` | string | |
 | | `type` | string | A `REWARD_TYPE` code. |

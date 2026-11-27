@@ -4,6 +4,20 @@ One entry per session, newest first.
 
 ---
 
+## 28 Nov 2026: templates removed from the rule builder
+
+**Asked:** "Yes, remove them": take the Base metric, Derived metric and Milestone value placeholders out of the rule builder, archive the template rules, and move MDRT_01's metric cards to complete rules.
+
+**Done:**
+- D-066: the rule engine no longer offers or compiles placeholders, for any purpose, and a rule that uses one isn't valid. Purpose help text, the sample rules and the seed no longer mention templates (the unused Highest MDRT Milestone reward rule went from the seed too).
+- Pipeline script: rule functions take only the As On Date; cards and routes call their complete rule. A contest still pinning a template version gets a "to check" note. Tests updated (the test contest now uses complete tier rules) and a test added that a new rule can't use a placeholder.
+- Production (Neon snapshot `backup-before-d066-2026-11-28` first): MDRT_01's four cards moved from Production Rule v1 to DERIVED_FYP, DERIVED_FYC, DERIVED_TPC_WITH_REPRICING and DERIVED_TPC_WITHOUT_REPRICING, the same as 765. Production Rule (RUL-019) and Milestone Threshold Rule (RUL-020) archived.
+- Rehearsed on a fresh copy of production first: the PWP loader kept all 17 rules unchanged, all three contests validate, no contest pins a template version, each contest's script has no gaps, and the PWP script ran on the 16 test agents (all right). The builder shows no placeholders for Derivation or Milestone rules.
+
+**Next:** open question 24 (what the Base Metric, Derived Metric Name and Milestone Value fields are for now) and 23 (contest dates in rule SQL). MDRT_01's COT routes use the MDRT_FYP and MDRT_FYC rules (398,400 and 132,800); worth checking with the user.
+
+---
+
 ## 27 Nov 2026 (evening): one reward per contest, and every rule complete
 
 **Asked:** why the Milestone Threshold Rule's SQL has `{derived_metric}`: every rule should be complete, so its SQL can be run as it is and give Y or N. And there should be one reward, not four: several reward definitions with priority, but one reward, with no "+ New Reward" (as in the screenshot). Re-check the stories and fix it.

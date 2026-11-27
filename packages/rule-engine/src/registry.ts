@@ -42,22 +42,13 @@ export const PERIODS: Record<string, { sql: [string, string]; py: [string, strin
 /** `needs`: the output types a purpose accepts (null: any) */
 export const PURPOSES: Record<Purpose, { label: string; help: string; needs: ValueType[] | null }> = {
   ELIGIBILITY: { label: 'Eligibility', help: 'Agent Rule on an eligible segment. Must be a Yes / No flag.', needs: ['FLAG'] },
-  DERIVATION: { label: 'Derivation', help: 'Derivation Rule on a metric. Gives a number and can use the Base metric the contest fills in.', needs: ['NUMBER'] },
-  MILESTONE: { label: 'Milestone', help: 'Common qualifications and milestone routes. A Yes / No flag that can use the Derived metric and Milestone value the contest fills in.', needs: ['FLAG'] },
+  DERIVATION: { label: 'Derivation', help: 'Derivation Rule on a metric card. Gives the derived metric as a number.', needs: ['NUMBER'] },
+  MILESTONE: { label: 'Milestone', help: 'Common qualifications and milestone routes. A Yes / No flag with the threshold built in.', needs: ['FLAG'] },
   // The contest's one reward: the rule gives each agent's reward, for example their highest tier, or Yes / No (D-065)
   REWARD: { label: 'Reward', help: "Reward Rule on the contest's reward. Gives the agent's reward as text (for example their highest milestone) or Yes / No.", needs: ['TEXT', 'FLAG'] },
   GENERAL: { label: 'General', help: 'A building block other rules read. Not offered in contest dropdowns.', needs: null },
 };
 
-/**
- * Values a template rule leaves for the contest to fill in. In SQL, {name} is a column the
- * pipeline substitutes and :name is a bound value; in PySpark they are variables it sets.
- */
-export const PLACEHOLDERS: Record<string, { label: string; purpose: Purpose; sql: string; py: string; description: string }> = {
-  $BASE_METRIC: { label: 'Base metric', purpose: 'DERIVATION', sql: '{base_metric}', py: 'F.col(base_metric)', description: "The metric card's Base Metric column, for example PRODUCTION_FACT.FYP" },
-  $DERIVED_METRIC: { label: 'Derived metric', purpose: 'MILESTONE', sql: '{derived_metric}', py: 'derived_metric', description: "The route's derived metric (several are added together)" },
-  $MILESTONE_VALUE: { label: 'Milestone value', purpose: 'MILESTONE', sql: ':milestone_value', py: 'F.lit(milestone_value)', description: "The route's Milestone Value, for example 398,400" },
-};
 export const UNITS: Unit[] = ['days', 'months', 'years'];
 
 export interface FuncSpec {

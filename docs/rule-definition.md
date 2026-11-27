@@ -85,19 +85,11 @@ The functions (`fn`) and their Spark SQL are in `FUNCS` in `packages/rule-engine
 
 The aggregates (`aggregate.fn`) are `SUM`, `COUNT`, `AVG`, `MIN` and `MAX`.
 
-## Template placeholders (D-029, D-034, D-047)
+## Complete rules (D-066)
 
-A rule can leave values for the contest to fill in. These are written as field references with a `$` name. They're only offered to rules of the matching purpose (`rule_version.purpose`).
+Every rule is complete: its SQL runs as it is and gives each agent's answer. There are no placeholders for a contest to fill in. Thresholds are typed into the rule, for example `MDRT_FYP = Y when DERIVED_FYP >= 398400`. Only dates are parameters: the contest and submission dates (`:contest_start_date` and so on, D-004, D-017) and the segment's As On Date (`segment.as_on_date` compiles to `:as_on_date` and `as_on`).
 
-| Field | Purpose | Spark SQL | PySpark | Filled in by |
-|---|---|---|---|---|
-| `$BASE_METRIC` | DERIVATION | `{base_metric}` | `F.col(base_metric)` | The metric card's Base Metric (`PARENT.ATTRIBUTE`) |
-| `$DERIVED_METRIC` | MILESTONE | `{derived_metric}` | `derived_metric` | The route's derived metrics, added together |
-| `$MILESTONE_VALUE` | MILESTONE | `:milestone_value` | `F.lit(milestone_value)` | The route's Milestone Value |
-
-`{name}` is a column the pipeline substitutes, and `:name` is a bound value. The anchor `segment.as_on_date` compiles to `:as_on_date` and `as_on`, taken from the segment that uses the rule.
-
-Example. Milestone Threshold Rule is `MILESTONE_REACHED = Y when {derived_metric} >= :milestone_value`. A route "MDRT FYP Route" runs it with `derived_metric = DERIVED_FYP` and `milestone_value = 398400`.
+Two versions published before 28 Nov 2026 (Production Rule and Milestone Threshold Rule, both archived) used `$BASE_METRIC`, `$DERIVED_METRIC` and `$MILESTONE_VALUE`. Their stored code still shows `{base_metric}`, `{derived_metric}` and `:milestone_value`. No contest uses them.
 
 ## Alongside the definition (rule_version)
 

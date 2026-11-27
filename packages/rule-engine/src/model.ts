@@ -1,4 +1,4 @@
-import { AGGS, COMPARE_OPS, FUNCS, PLACEHOLDERS, PURPOSES, TYPE_LABEL, mapT } from './registry.ts';
+import { AGGS, COMPARE_OPS, FUNCS, PURPOSES, TYPE_LABEL, mapT } from './registry.ts';
 import type {
   Anchor, Catalogue, Compare, CondNode, CondValue, Condition, DependsOn, Expr, Field, Group, GroupMode, Issue,
   PublishedRule, Purpose, RuleDefinition, RuleHeader, RuleKind, ValueType,
@@ -113,13 +113,9 @@ export interface ScopeContext {
   rules: PublishedRule[];
   /** The rule being edited, so it and the rules that use it are left out */
   ruleId?: string | null;
-  /** Decides which contest-filled placeholders the rule may use */
+  /** The rule's purpose, which decides what it must give */
   purpose?: Purpose | null;
 }
-
-const placeholderFields = (purpose?: Purpose | null): Field[] => Object.entries(PLACEHOLDERS)
-  .filter(([, p]) => p.purpose === purpose)
-  .map(([name, p]) => ({ name, label: p.label, type: 'NUMBER', description: p.description, group: 'Filled in by the contest', placeholder: true }));
 
 export function ruleOutputField(r: PublishedRule): Field {
   const f = { name: r.output_column, label: r.output_column, ruleId: r.rule_id, description: `Output of ${ruleCode(r.rule_no)} ${r.name} (v${r.version})` };
@@ -158,7 +154,7 @@ function scopeFields(def: RuleDefinition, ctx: ScopeContext): Field[] {
   const { catalogue, rules, ruleId } = ctx;
   if (def.kind === 'AGGREGATE') {
     const t = catalogue.tables.find(x => x.code === def.source);
-    return [...(t ? t.fields.map(f => ({ ...f, group: `${t.label} columns` })) : []), ...placeholderFields(ctx.purpose)];
+    return t ? t.fields.map(f => ({ ...f, group: `${t.label} columns` })) : [];
   }
   const blocked = ruleId ? dependentsOf(ruleId, rules) : new Set<string>();
   if (ruleId) blocked.add(ruleId);
@@ -168,7 +164,7 @@ function scopeFields(def: RuleDefinition, ctx: ScopeContext): Field[] {
   const outs = rules.filter(r => !blocked.has(r.rule_id) && !seen.has(r.output_column))
     .sort((a, b) => a.rule_no - b.rule_no)
     .map(r => ({ ...ruleOutputField(r), group: 'Outputs of other rules' }));
-  return [...agentCols, ...outs, ...placeholderFields(ctx.purpose)];
+  return [...agentCols, ...outs];
 }
 
 /* ---------- Types ---------- */

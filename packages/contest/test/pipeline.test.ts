@@ -9,20 +9,26 @@ const between = (s: string, a: string, b: string) => s.slice(s.indexOf(a), s.ind
 test('one function per rule version the contest uses; rules only read by others are built inside them', () => {
   const py = gen();
   assert.deepEqual([...py.matchAll(/^def (rule_\d+_v\d+)\(/gm)].map(m => m[1]),
-    ['rule_201_v1', 'rule_203_v1', 'rule_204_v1', 'rule_205_v1', 'rule_207_v1', 'rule_208_v1']);
+    ['rule_201_v1', 'rule_203_v1', 'rule_204_v1', 'rule_205_v1', 'rule_206_v1', 'rule_208_v1', 'rule_210_v1', 'rule_211_v1', 'rule_212_v1']);
   assert.match(between(py, 'def rule_203_v1', 'def rule_204_v1'), /RUL-202 · T_SENIOR_LEVEL_RULE \(v1\), read by this rule/);
-  assert.match(between(py, 'def rule_207_v1', 'def rule_208_v1'), /RUL-206 · T_TPC_RULE \(v1\), read by this rule/);
+  assert.match(between(py, 'def rule_208_v1', 'def rule_210_v1'), /RUL-207 · T_TPC_RULE \(v1\), read by this rule/);
+  assert.match(between(py, 'def rule_210_v1', 'def rule_211_v1'), /RUL-209 · T_FYP_FYC_RULE \(v1\), read by this rule/);
 });
 
-test('each use passes its own settings: base metric per card, As On Date per segment, value per route', () => {
+test('rules are complete: only the As On Date changes per use, and cards and routes call their rule as it is', () => {
   const py = gen();
-  assert.match(py, /rule_204_v1\(agents, base_metric="FYP"\)/);
-  assert.match(py, /rule_204_v1\(agents, base_metric="API"\)/);
+  assert.match(py, /^def rule_201_v1\(base, as_on_date=None\):$/m);
   assert.match(py, /rule_201_v1\(agents, as_on_date="2026-06-30"\)/);
   assert.match(py, /rule_201_v1\(agents, as_on_date="2025-12-31"\)/);
-  for (const v of [300000, 100000, 20000])
-    assert.ok(py.includes(`rule_208_v1(route_base, derived_metric=F.col("__DERIVED_METRIC"), milestone_value=${v})`), String(v));
-  assert.ok(py.includes('(F.coalesce(F.col("FYP"), F.lit(0)) + F.coalesce(F.col("FYC"), F.lit(0))).alias("__DERIVED_METRIC")'));
+  for (const n of [204, 205, 206, 210, 211, 212]) assert.ok(py.includes(`rule_${n}_v1(agents).withColumnRenamed`), String(n));
+  assert.doesNotMatch(py, /base_metric=|derived_metric|milestone_value|route_base/);
+});
+
+test('a template rule from before D-066 is listed as something to fix', () => {
+  const { doc } = testContest();
+  const card = doc.rules[doc.metrics[0].rule!.rule_version_id];
+  card.compiled_pyspark = card.compiled_pyspark.replace('F.col("FYP")', 'F.col(base_metric)');
+  assert.match(gen(doc), /^#   - RUL-204 T_SUM_FYP \(v1\) is a template rule from before D-066, so it can't run\. Pick a complete rule instead\.$/m);
 });
 
 test('overlapping cards: the first card that covers the agent wins', () => {
@@ -47,11 +53,11 @@ test('the result has each column once, and reward options are listed but not app
 
 test('gaps in the setup are listed at the top, and large participant lists are read from a file', () => {
   const { doc } = testContest();
-  doc.reward_definitions[0].milestones[0].routes[0].value = null;
+  doc.reward_definitions[0].milestones[0].routes[0].rule = null;
   doc.segments[1].agent_ids = Array.from({ length: INLINE_PARTICIPANTS + 1 }, (_, i) => `A${i}`);
   const py = gen(doc);
   assert.match(py, /^# To check before running:$/m);
-  assert.match(py, /^#   - Route TOT FYP \+ FYC Route has no value, so it is never reached\.$/m);
+  assert.match(py, /^#   - Route TOT FYP \+ FYC Route has no milestone rule, so it is never reached\.$/m);
   assert.match(py, /^#   - Set PARTICIPANT_FILES/m);
   assert.match(py, /"SEG_2": None,  # Leaders: 5,001 agents/);
   assert.doesNotMatch(py, /"A5000"/);
