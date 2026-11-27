@@ -99,6 +99,11 @@ await tx(async c => {
     routes: ([['Derived FYP', fyp], ['Derived FYC', fyc], ['Derived Total Income', income]] as const).map(([m, value]) =>
       ({ ...emptyRoute(), segment_ids: both, derived_names: [m], value, rule: ref('MILESTONE_REACHED') })),
   });
+  const milestones = [
+    milestone(1, 'TOT', 2390400, 796800, 1380600),
+    milestone(2, 'COT', 1195200, 398400, 690300),
+    milestone(3, 'MDRT', 398400, 132800, 230100),
+  ];
   const config: ContestConfig = {
     segments: [
       { id: nonRookie, name: 'Non-Rookie Agent', levels: ['ALL'], as_on_date: '2026-12-31', agent_rule: ref('NON_ROOKIE'), participants: null },
@@ -112,14 +117,10 @@ await tx(async c => {
       metric('METRIC_STORE.TPC_WITHOUT_REPRICING', 'Derived TPC (Without Repricing)', 'DERIVED_TPC_WITHOUT_REPRICING'),
     ],
     gates: [{ id: newId(), segment_ids: both, criteria_name: 'Minimum TPC', rule: ref('MINIMUM_TPC') }],
-    reward_definitions: [{ id: newId(), milestones: [
-      milestone(1, 'TOT', 2390400, 796800, 1380600),
-      milestone(2, 'COT', 1195200, 398400, 690300),
-      milestone(3, 'MDRT', 398400, 132800, 230100),
-    ] }],
-    // One list for the whole contest (D-062): the reward rule decides who earns it
-    rewards: [{ ...emptyReward(), type: 'DIGITAL_RECOGNITION', object_value: 'MDRT Status Level', resolution: 'HIGHEST_TIER_WINS',
-      cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: ref('HIGHEST_MDRT_MILESTONE') }],
+    reward_definitions: [{ id: newId(), milestones }],
+    // One reward per milestone; Highest Tier Wins gives an agent only their top one (D-062, D-064)
+    rewards: milestones.map(m => ({ ...emptyReward(), milestone_id: m.id, type: 'DIGITAL_RECOGNITION', object_value: `${m.name} Status Level`,
+      resolution: 'HIGHEST_TIER_WINS', cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: null })),
     total_rewards: 'HIGHEST',
     content: { logo: null, brochure: null, notes: 'Example contest built from Contest Column.xlsx.' },
   };

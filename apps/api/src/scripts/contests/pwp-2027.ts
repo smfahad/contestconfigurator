@@ -1,12 +1,17 @@
-import { C, G, call, fld, kase, lit, nlit, tlit, type CatalogueType, type Purpose, type RuleDefinition } from '@cc/rule-engine';
+import { C, G, call, compileRule, fld, kase, lit, nlit, type CatalogueType, type Purpose, type RuleDefinition } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
 import { one, q, type Db } from '../../db.ts';
-import { publishRule } from '../../library.ts';
+import { engineContext, publishRule, takenOutputs } from '../../library.ts';
 
 /*
  * Prudential Wealth Planner (PWP) 2027, from user story ARVIJ-225 (signed off 20 Nov 2026).
  * Every rule is named and output as PWP_… so the rule library shows which contest it belongs to.
  * Like the MDRT example in seed.ts, this is data someone could build in the form, not fixed logic.
+ *
+ * Only what the contest screens can't do themselves is a rule (D-064): eligibility, TPC, the IPRs
+ * and the IPR qualification. The tiers are routes on the shared Milestone Threshold Rule (TPC ≥ the
+ * route's value); the segment already requires eligibility and the common qualification the IPR.
+ * Each reward picks its tier, and Highest Tier Wins gives only the top one.
  *
  * Read from the story, where it was unclear (see docs/decisions.md, D-063):
  *   - PWP_AGENT_ELIGIBILITY_RULE starts "WHEN ROOKIE_AGENT_FLAG = 'N'", but the IPR rule and the
@@ -73,10 +78,15 @@ const notPsa = () => G('ALL', [C('PSA_FLAG', 'NEQ', lit('Y'))]);
 const ipr = (top: string, bottom: string) => call('MULTIPLY', [call('DIVIDE', [fld(top), fld(bottom)]), nlit(100)]);
 
 export const PWP_TIERS = [
-  { priority: 1, name: 'Premier Wealth Planner', tpc: 500000, flag: 'PWP_PREMIER_WP_QUALIFIED_FLAG', rule: 'PWP_PREMIER_WEALTH_PLANNER_RULE', reward: 'PWP_PREMIER_WP_REWARD' },
-  { priority: 2, name: 'Senior Wealth Planner', tpc: 375000, flag: 'PWP_SENIOR_WP_QUALIFIED_FLAG', rule: 'PWP_SENIOR_WEALTH_PLANNER_RULE', reward: 'PWP_SENIOR_WP_REWARD' },
-  { priority: 3, name: 'Executive Wealth Planner', tpc: 250000, flag: 'PWP_EXECUTIVE_WP_QUALIFIED_FLAG', rule: 'PWP_EXECUTIVE_WEALTH_PLANNER_RULE', reward: 'PWP_EXECUTIVE_WP_REWARD' },
-  { priority: 4, name: 'Prudential Wealth Planner', tpc: 125000, flag: 'PWP_QUALIFIED_FLAG', rule: 'PWP_PRUDENTIAL_WEALTH_PLANNER_RULE', reward: 'PWP_PRUDENTIAL_WP_REWARD' },
+  { priority: 1, name: 'Premier Wealth Planner', tpc: 500000 },
+  { priority: 2, name: 'Senior Wealth Planner', tpc: 375000 },
+  { priority: 3, name: 'Executive Wealth Planner', tpc: 250000 },
+  { priority: 4, name: 'Prudential Wealth Planner', tpc: 125000 },
+];
+/** Rules from the first load (D-063) that the contest's milestones and rewards now do (D-064). Archived. */
+export const PWP_RETIRED = [
+  'PWP_QUALIFIED_FLAG', 'PWP_EXECUTIVE_WP_QUALIFIED_FLAG', 'PWP_SENIOR_WP_QUALIFIED_FLAG', 'PWP_PREMIER_WP_QUALIFIED_FLAG',
+  'PWP_WEALTH_PLANNER_QUALIFICATION_LEVEL', 'PWP_PREMIER_WP_REWARD', 'PWP_SENIOR_WP_REWARD', 'PWP_EXECUTIVE_WP_REWARD', 'PWP_PRUDENTIAL_WP_REWARD',
 ];
 
 /** In dependency order, so each can be published after the ones it reads */
@@ -117,27 +127,16 @@ export function pwpRules(): PwpRule[] {
     r('DERIVATION', 'PWP_CURRENT_YEAR_IPR_RULE', 'PWP_CURRENT_YEAR_IPR', 'Rule 5: current-year IPR as a percentage. Empty when nothing is due.',
       def('CALC', { expression: ipr('PWP_CY_IPR_COLLECTED', 'PWP_CY_IPR_DUE') })),
 
-    // Rule 6, as signed off on 20 Nov 2026: rookies and agents appointed 1 Jan to 30 Sep 2025 meet it with
-    // current-year IPR ≥ 90 or first-year IPR ≥ 85; everyone else with first-year IPR ≥ 85
-    r('MILESTONE', 'PWP_IPR_QUALIFICATION_RULE', 'PWP_IPR_QUALIFIED_FLAG', 'Rule 6: rookies and agents appointed 1 Jan to 30 Sep 2025 need current-year IPR of at least 90% or first-year IPR of at least 85%. Everyone else needs first-year IPR of at least 85%.',
+    // Rule 6, as signed off on 20 Nov 2026: first-year IPR ≥ 85 for everyone, or current-year IPR ≥ 90
+    // for rookies and agents appointed 1 Jan to 30 Sep 2025. Same results as the story's nested CASE.
+    r('MILESTONE', 'PWP_IPR_QUALIFICATION_RULE', 'PWP_IPR_QUALIFIED_FLAG', 'Rule 6: first-year IPR of at least 85%, or, for rookies and agents appointed 1 Jan to 30 Sep 2025, current-year IPR of at least 90%.',
       def('FLAG', { condition: G('ANY', [
-        G('ALL', [
-          G('ANY', [C('APPOINTMENT_DATE', 'BETWEEN', lit(['2025-01-01', '2025-09-30'])), eq('PWP_ROOKIE_AGENT_FLAG', 'Y')]),
-          G('ANY', [gte('PWP_CURRENT_YEAR_IPR', 90), gte('PWP_FIRST_YEAR_IPR', 85)]),
-        ]),
         gte('PWP_FIRST_YEAR_IPR', 85),
+        G('ALL', [
+          G('ANY', [eq('PWP_ROOKIE_AGENT_FLAG', 'Y'), C('APPOINTMENT_DATE', 'BETWEEN', lit(['2025-01-01', '2025-09-30']))]),
+          gte('PWP_CURRENT_YEAR_IPR', 90),
+        ]),
       ]) })),
-
-    // AC3: one rule per tier, with the story's thresholds
-    ...PWP_TIERS.slice().reverse().map((t, i) => r('MILESTONE', t.rule, t.flag,
-      `Rule ${7 + i}: ${t.name} needs eligibility, TPC of at least RM${t.tpc.toLocaleString('en-NZ')} and the IPR qualification.`,
-      def('FLAG', { condition: G('ALL', [eq('PWP_ELIGIBLE_FLAG', 'Y'), gte('PWP_ELIGIBLE_TPC', t.tpc), eq('PWP_IPR_QUALIFIED_FLAG', 'Y')]) }))),
-
-    // AC4: the highest level reached, then one reward rule per level
-    r('GENERAL', 'PWP_HIGHEST_RECOGNITION_RULE', 'PWP_WEALTH_PLANNER_QUALIFICATION_LEVEL', 'Rule 11: the highest level reached, from Premier down to Prudential Wealth Planner, otherwise NOT QUALIFIED.',
-      def('CALC', { expression: kase(PWP_TIERS.map(t => [G('ALL', [eq(t.flag, 'Y')]), tlit(t.name.toUpperCase())]), tlit('NOT QUALIFIED')) })),
-    ...PWP_TIERS.map(t => r('REWARD', `${t.reward}_RULE`, t.reward, `Y when ${t.name} is the highest level the agent reached.`,
-      def('FLAG', { condition: G('ALL', [eq('PWP_WEALTH_PLANNER_QUALIFICATION_LEVEL', t.name.toUpperCase())]) }))),
   ];
 }
 
@@ -146,6 +145,11 @@ type Ref = { rule_id: string; rule_version_id: string };
 export function pwpConfig(ref: (output: string) => Ref): ContestConfig {
   const seg = newId();
   const tpc = 'Derived PWP TPC';
+  // The shared template (Milestone Threshold Rule): the route's TPC is at least the route's value
+  const milestones = PWP_TIERS.map(t => ({
+    id: newId(), priority: t.priority, name: t.name,
+    routes: [{ ...emptyRoute(), segment_ids: [seg], derived_names: [tpc], value: t.tpc, rule: ref('MILESTONE_REACHED') }],
+  }));
   return {
     segments: [{ id: seg, name: 'PWP Eligible Agent', levels: ['AGENT', 'UM1', 'UM2'], as_on_date: '2026-12-31', agent_rule: ref('PWP_ELIGIBLE_FLAG'), participants: null }],
     metrics: [
@@ -154,12 +158,10 @@ export function pwpConfig(ref: (output: string) => Ref): ContestConfig {
       { id: newId(), base_metric: 'PERSISTENCY_FACT.PERSISTENCY_PREMIUM_CONTRIBUTION', derived_name: 'Derived Current Year IPR', rule: ref('PWP_CURRENT_YEAR_IPR'), segment_ids: [seg] },
     ],
     gates: [{ id: newId(), segment_ids: [seg], criteria_name: 'IPR Qualification', rule: ref('PWP_IPR_QUALIFIED_FLAG') }],
-    reward_definitions: [{ id: newId(), milestones: PWP_TIERS.map(t => ({
-      id: newId(), priority: t.priority, name: t.name,
-      routes: [{ ...emptyRoute(), segment_ids: [seg], derived_names: [tpc], value: t.tpc, rule: ref(t.flag) }],
-    })) }],
-    rewards: PWP_TIERS.map(t => ({ ...emptyReward(), type: 'DIGITAL_RECOGNITION', object_value: t.name, resolution: 'HIGHEST_TIER_WINS',
-      cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: ref(t.reward) })),
+    reward_definitions: [{ id: newId(), milestones }],
+    // One reward per tier; Highest Tier Wins gives an agent only their top one (D-064)
+    rewards: milestones.map(m => ({ ...emptyReward(), milestone_id: m.id, type: 'DIGITAL_RECOGNITION', object_value: m.name,
+      resolution: 'HIGHEST_TIER_WINS', cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: null })),
     total_rewards: 'HIGHEST',
     content: { logo: null, brochure: null, notes: 'Built from user story ARVIJ-225. Its rules are named PWP_… in the rule library.' },
   };
@@ -168,8 +170,9 @@ export function pwpConfig(ref: (output: string) => Ref): ContestConfig {
 export interface LoadReport { catalogue: string[]; rules: string[]; contest: string }
 
 /**
- * Adds what's missing, so it can run on any database and again without harm:
- * catalogue tables, columns and values, the base metric, each rule (by output column) and the contest.
+ * Brings any database up to this definition, and can run again without harm: adds missing catalogue
+ * tables, columns, values and the base metric; publishes each rule (by output column) only when it is
+ * new or has changed; archives retired rules; and adds the contest or updates it while it is a Draft.
  */
 export async function loadPwp(db: Db): Promise<LoadReport> {
   const report: LoadReport = { catalogue: [], rules: [], contest: '' };
@@ -207,32 +210,76 @@ export async function loadPwp(db: Db): Promise<LoadReport> {
     report.catalogue.push(`Added base metric ${label}`);
   }
 
-  const pinned = new Map<string, Ref>();
+  const existing = await one(db, 'SELECT id, status, config FROM contest WHERE bulletin_number = $1', [PWP_BULLETIN]);
+  if (existing && existing.status !== 'DRAFT') {
+    report.contest = `Kept contest ${PWP_BULLETIN}: it is ${existing.status}, so it can't change`;
+    return report;
+  }
+  // Rules the first load made that the contest's milestones and rewards now do (D-064). Archived first,
+  // so republishing a rule they read doesn't give them new versions (D-060).
+  const retired = await q<{ name: string }>(db, `UPDATE rule SET archived_at = now(), updated_at = now()
+    WHERE output_column = ANY($1) AND archived_at IS NULL RETURNING name`, [PWP_RETIRED]);
+  retired.forEach(r => report.rules.push(`Archived ${r.name}`));
+
+  const ctx = await engineContext(db);
   for (const s of pwpRules()) {
-    const have = await one(db, `SELECT r.id, r.name, v.id AS version_id, v.version FROM rule r
+    const have = await one(db, `SELECT r.id, r.rule_no, r.name, r.description, r.purpose, r.archived_at, v.version, v.compiled_sql, v.readable_text FROM rule r
       LEFT JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version WHERE r.output_column = $1`, [s.output_column]);
-    if (have) {
-      if (!have.version_id) throw new Error(`${s.output_column} exists but has never been published`);
-      pinned.set(s.output_column, { rule_id: have.id, rule_version_id: have.version_id });
-      report.rules.push(`Kept ${have.name} v${have.version}`);
-      continue;
+    if (have?.archived_at) throw new Error(`${have.name} is archived. Unarchive it before loading PWP.`);
+    if (have?.version) {
+      // Node ids are new on every load, so compare what the rule does and says, not its JSON
+      const c = compileRule({ rule_no: have.rule_no, name: s.name, output_column: s.output_column, description: s.description }, s.definition,
+        { ...ctx, ruleId: have.id, purpose: s.purpose }, { takenOutputs: await takenOutputs(db, have.id) });
+      if (c.compiled_sql === have.compiled_sql && c.readable_text === have.readable_text
+        && have.name === s.name && have.description === s.description && have.purpose === s.purpose) {
+        report.rules.push(`Kept ${s.name} v${have.version}`);
+        continue;
+      }
     }
-    const row = await one(db, `INSERT INTO rule (name, output_column, kind, description, draft, draft_updated_at, purpose)
-      VALUES ($1, $2, $3, $4, $5, now(), $6) RETURNING id`, [s.name, s.output_column, s.definition.kind, s.description, JSON.stringify(s.definition), s.purpose]);
-    const v = await publishRule(db, row.id, STORY);
-    pinned.set(s.output_column, { rule_id: row.id, rule_version_id: v.id! });
-    report.rules.push(`Published ${s.name} v${v.version}`);
+    const id = have?.id ?? (await one(db, `INSERT INTO rule (name, output_column, kind, description, purpose) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [s.name, s.output_column, s.definition.kind, s.description, s.purpose])).id;
+    await q(db, `UPDATE rule SET name = $2, description = $3, purpose = $4, draft = $5, draft_updated_at = now() WHERE id = $1`,
+      [id, s.name, s.description, s.purpose, JSON.stringify(s.definition)]);
+    const v = await publishRule(db, id, STORY);
+    report.rules.push(`Published ${s.name} v${v.version}${v.updated.length ? `, which updated ${v.updated.map(u => u.output_column).join(', ')}` : ''}`);
   }
 
-  const existing = await one(db, 'SELECT id FROM contest WHERE bulletin_number = $1', [PWP_BULLETIN]);
-  if (existing) { report.contest = `Kept contest ${PWP_BULLETIN}`; return report; }
-  const config = pwpConfig(out => pinned.get(out)!);
-  const contest = await one(db, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different, config)
-    VALUES ($1, 'Prudential Wealth Planner (PWP) 2027', '2026-01-01', '2026-12-31', '2027-03-31', false, $2) RETURNING id`, [PWP_BULLETIN, JSON.stringify(config)]);
-  for (const { usage, ref } of ruleRefs(config))
-    await q(db, 'INSERT INTO contest_rule (contest_id, usage, rule_id, rule_version_id) VALUES ($1, $2, $3, $4)', [contest.id, usage, ref.rule_id, ref.rule_version_id]);
-  report.contest = `Added contest ${PWP_BULLETIN} (Draft)`;
+  const latest = new Map((await q<Ref & { output_column: string }>(db, `SELECT r.output_column, r.id AS rule_id, v.id AS rule_version_id
+    FROM rule r JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version`)).map(x => [x.output_column, { rule_id: x.rule_id, rule_version_id: x.rule_version_id }]));
+  const config = pwpConfig(out => {
+    const ref = latest.get(out);
+    if (!ref) throw new Error(`No published rule gives ${out}`);
+    return ref;
+  });
+  if (existing && shape(existing.config) === shape(config)) report.contest = `Kept contest ${PWP_BULLETIN}`;
+  else {
+    const id = existing
+      ? (await q(db, 'UPDATE contest SET config = $2, updated_at = now() WHERE id = $1', [existing.id, JSON.stringify(config)]), existing.id)
+      : (await one(db, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different, config)
+          VALUES ($1, 'Prudential Wealth Planner (PWP) 2027', '2026-01-01', '2026-12-31', '2027-03-31', false, $2) RETURNING id`, [PWP_BULLETIN, JSON.stringify(config)])).id;
+    await q(db, 'DELETE FROM contest_rule WHERE contest_id = $1', [id]);
+    for (const { usage, ref } of ruleRefs(config))
+      await q(db, 'INSERT INTO contest_rule (contest_id, usage, rule_id, rule_version_id) VALUES ($1, $2, $3, $4)', [id, usage, ref.rule_id, ref.rule_version_id]);
+    report.contest = existing ? `Updated contest ${PWP_BULLETIN} (Draft)` : `Added contest ${PWP_BULLETIN} (Draft)`;
+  }
   return report;
+}
+
+/** The config with keys sorted and generated ids replaced by their order, so two loads of the same contest compare equal */
+function shape(config: unknown) {
+  const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
+  const ids = new Map<string, string>();
+  const collect = (v: any) => {
+    if (Array.isArray(v)) v.forEach(collect);
+    else if (v && typeof v === 'object') {
+      if (typeof v.id === 'string' && !ids.has(v.id)) ids.set(v.id, `#${ids.size}`);
+      Object.values(v).forEach(collect);
+    }
+  };
+  const c = sorted(config);
+  collect(c);
+  return JSON.stringify(c, (_, v) => (typeof v === 'string' && ids.has(v) ? ids.get(v) : v));
 }
 
 async function addFields(db: Db, tableId: string, code: string, fields: Field[], report: LoadReport) {

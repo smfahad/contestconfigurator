@@ -63,7 +63,7 @@ test('participant CSV parsing', () => {
 });
 
 test('rewards are one list for the contest; older drafts with rewards on milestones move them across (D-062)', () => {
-  const w = (id: string) => ({ id, type: 'DIGITAL_RECOGNITION', object_value: id, resolution: null, cap_value: 1, cap_instance: null, recurrence: null,
+  const w = (id: string) => ({ id, milestone_id: null as string | null, type: 'DIGITAL_RECOGNITION', object_value: id, resolution: null, cap_value: 1, cap_instance: null, recurrence: null,
     rule: { rule_id: `r-${id}`, rule_version_id: `v-${id}` } });
   const old: any = { segments: [], metrics: [], gates: [], total_rewards: null, reward_definitions: [
     { id: 'd1', milestones: [{ ...emptyMilestone(1), rewards: [w('a'), w('b')] }, { ...emptyMilestone(2), rewards: [w('c')] }] },
@@ -71,6 +71,9 @@ test('rewards are one list for the contest; older drafts with rewards on milesto
   ] };
   const c = normaliseConfig(old);
   assert.deepEqual(c.rewards.map(x => x.id), ['a', 'b', 'c']);
+  // Each keeps the milestone it came from as the one that earns it (D-064)
+  const [m1, m2] = old.reward_definitions[0].milestones;
+  assert.deepEqual(c.rewards.map(x => x.milestone_id), [m1.id, m1.id, m2.id]);
   assert.ok(c.reward_definitions.every(d => d.milestones.every(m => !('rewards' in m))));
   // Ids are kept, so the contest_rule rows keyed reward:<id> still match
   assert.deepEqual(ruleRefs(c).filter(r => r.usage.startsWith('reward:')).map(r => r.usage), ['reward:a', 'reward:b', 'reward:c']);
@@ -80,4 +83,12 @@ test('rewards are one list for the contest; older drafts with rewards on milesto
   const d = emptyDoc();
   d.config.rewards = [];
   assert.ok(msgs(d, 'rewards').includes('rewards: Add at least one reward'));
+  // A reward needs a milestone or a reward rule; either alone is enough
+  const w0 = { ...w('x'), rule: null };
+  d.config.rewards = [w0];
+  assert.ok(msgs(d, 'rewards').includes('rewards.x.milestone_id: Choose the milestone that earns this reward, or a reward rule'));
+  w0.milestone_id = d.config.reward_definitions[0].milestones[0].id;
+  assert.ok(!msgs(d, 'rewards').some(m => m.startsWith('rewards.x.milestone_id') || m.startsWith('rewards.x.rule')));
+  w0.milestone_id = 'gone';
+  assert.ok(msgs(d, 'rewards').includes('rewards.x.milestone_id: The chosen milestone no longer exists'));
 });

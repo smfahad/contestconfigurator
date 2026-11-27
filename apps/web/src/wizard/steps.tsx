@@ -199,7 +199,7 @@ function MilestoneBlock({ m, def, index }: { m: Milestone; def: RewardDefinition
 }
 
 export function RewardsStep() {
-  const { doc, changed, err } = useWizard();
+  const { doc, changed, err, readOnly } = useWizard();
   const segs = useSegmentOptions();
   const c = doc.config;
   const nextPriority = (d: RewardDefinition) => Math.max(0, ...d.milestones.map(m => m.priority || 0)) + 1;
@@ -241,10 +241,22 @@ export function RewardsStep() {
     {err('rewards') && <div className="banner error">{err('rewards')}</div>}
     {c.rewards.map((w, wi) => {
       const wp = `rewards.${w.id}`;
+      // Milestones from every reward definition, named by definition when there are several (D-064)
+      const milestones = c.reward_definitions.flatMap((d, di) => d.milestones.map(m => ({
+        id: m.id, label: `${c.reward_definitions.length > 1 ? `Reward Definition ${di + 1} · ` : ''}${m.name || `Milestone (priority ${m.priority ?? '…'})`}`,
+      })));
+      const missing = !!w.milestone_id && !milestones.some(m => m.id === w.milestone_id);
       return (
         <WCard key={w.id} title={c.rewards.length > 1 ? `Reward ${wi + 1}` : 'Reward'} deleteLabel="Delete reward" canCollapse
           onDelete={c.rewards.length > 1 ? () => { c.rewards.splice(wi, 1); changed(); } : undefined}>
           <div className="grid3">
+            <F label="Milestone" path={`${wp}.milestone_id`} help={w.milestone_id ? 'Earned by reaching this milestone. With Highest Tier Wins, only when it is the agent\'s highest.' : 'Or leave empty and let the reward rule decide.'}>
+              <select aria-label="Milestone" value={w.milestone_id || ''} disabled={readOnly} onChange={e => { w.milestone_id = e.target.value || null; changed(); }}>
+                <option value="">No milestone</option>
+                {missing && <option value={w.milestone_id!}>Milestone no longer exists</option>}
+                {milestones.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            </F>
             <F label="Reward Type" required path={`${wp}.type`}><LovSelect list="REWARD_TYPE" label="Reward Type" value={w.type} onChange={v => { w.type = v; changed(); }} /></F>
             <F label="Reward Object/Value" required path={`${wp}.object_value`}>
               <TextInput label="Reward Object/Value" placeholder="Enter Reward Name" value={w.object_value} maxLength={120} onChange={v => { w.object_value = v; changed(); }} />
@@ -253,7 +265,7 @@ export function RewardsStep() {
             <F label="Reward Cap Value" required path={`${wp}.cap_value`}><NumInput aria-label="Reward Cap Value" value={w.cap_value} onChange={v => { w.cap_value = v; changed(); }} /></F>
             <F label="Reward Cap Instance" required path={`${wp}.cap_instance`}><LovSelect list="REWARD_CAP_INSTANCE" label="Reward Cap Instance" value={w.cap_instance} onChange={v => { w.cap_instance = v; changed(); }} /></F>
             <F label="Recurrence" required path={`${wp}.recurrence`}><LovSelect list="RECURRENCE" label="Recurrence" placeholder="Choose Option" value={w.recurrence} onChange={v => { w.recurrence = v; changed(); }} /></F>
-            <F label="Reward Rule" required path={`${wp}.rule`} help="A Yes / No rule that says who earns this reward.">
+            <F label="Reward Rule" required={!w.milestone_id} path={`${wp}.rule`} help={w.milestone_id ? 'Optional: an extra Yes / No condition on top of the milestone.' : 'A Yes / No rule that says who earns this reward.'}>
               <RuleSelect label="Reward Rule" purpose="REWARD" value={w.rule} onChange={v => { w.rule = v; changed(); }} />
             </F>
           </div>

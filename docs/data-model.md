@@ -593,6 +593,7 @@ erDiagram
 | | `value` | number | The milestone value to reach, for example 2,390,400. |
 | | `rule` | RuleRef | A Milestone rule that compares the metrics with the value. |
 | **reward** | `id` | string | |
+| | `milestone_id` | string, optional | The milestone that earns it, from any reward definition (D-064). |
 | | `type` | string | A `REWARD_TYPE` code. |
 | | `object_value` | string | What is given, for example "TOT Status Level". |
 | | `resolution` | string | A `REWARD_RESOLUTION` code. |
@@ -648,13 +649,14 @@ From MDRT 2026, cut down to one item of each list:
   }],
   "rewards": [{
     "id": "y281oo4o",
+    "milestone_id": "ane3h1b4",
     "type": "DIGITAL_RECOGNITION",
-    "object_value": "MDRT Status Level",
+    "object_value": "TOT Status Level",
     "resolution": "HIGHEST_TIER_WINS",
     "cap_value": 1,
     "cap_instance": "PER_PARTICIPANT",
     "recurrence": "ONCE",
-    "rule": { "rule_id": "cf963f44-174b-4ea2-9fb6-d34b2239e4ca", "rule_version_id": "9992776e-c658-4ded-9d74-c6e834c6e3d6" }
+    "rule": null
   }],
   "total_rewards": "HIGHEST",
   "content": { "logo": null, "brochure": null, "notes": "Example contest built from Contest Column.xlsx." }

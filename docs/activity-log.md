@@ -4,6 +4,22 @@ One entry per session, newest first.
 
 ---
 
+## 27 Nov 2026 (later): rewards pick a milestone, and PWP trimmed from 21 rules to 12
+
+**Asked:** the user hasn't read the six stories: consult the advisor and find the best way, make the rules user friendly (no clutter), and say whether anything code-side (operators and so on) was added. Then "Yes, go ahead" with the recommendation.
+
+**Done:**
+- A subagent summarised all six stories. No reward is given per tier reached: three stories reward the highest tier, three reward ranked candidates. Rankings (34 rules) and team roll-ups (37) can't be expressed yet (open question 21). The client says TPC, IPR and case count come from the metric store (open question 20).
+- Code check: nothing changed in the rule engine, builder or migrations this session. The code changes were D-062 and the loader.
+- D-064: a reward can pick the milestone that earns it; Highest Tier Wins gives only the top one, and the reward rule is optional. Older contests keep each reward's original milestone.
+- PWP: the tiers use the shared Milestone Threshold Rule, the rewards pick their tiers, 9 rules are archived and the IPR rule (v2) no longer repeats a check. 12 PWP rules remain; 6 of them are helper totals until the metric store is confirmed.
+- The loader now republishes only rules whose SQL or text changed. The first rehearsal caught it republishing everything (the comparison left out the rule number); fixed.
+- Rehearsed on a fresh copy of production: dry run, apply, rerun with no change, submit validation, wizard, and the PySpark script run end to end in sqlframe on 16 test agents (all right).
+
+**Next:** the data team on open questions 16 and 20; then 2027 MDRT Series, which needs no new code.
+
+---
+
 ## 27 Nov 2026: rewards as one list, and the PWP 2027 contest from its user story
 
 **Asked:** on the Rewards Qualification screen, rewards shouldn't belong to each milestone; there is one Reward section across all Reward Definitions (screenshot). Then build one of the six contests in `docs/contests-user-stories` end to end, with its rules named for the contest, and commit, push and deploy.

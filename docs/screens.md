@@ -128,19 +128,20 @@ An agent reaches a milestone when they pass the common gates **and** at least on
 
 ### 4.3 Reward (D-062)
 
-Rewards are one list for the whole contest, shared by every Reward Definition block. They aren't tied to a milestone: each reward's rule decides who earns it, and the rule can read the milestone rules (for example "the agent's highest milestone is TOT").
+Rewards are one list for the whole contest, shared by every Reward Definition block. Each reward says who earns it with a milestone, a reward rule or both (D-064).
 
 **Reward fields**
 
 | Field | Type | Rules |
 |---|---|---|
+| Milestone | Dropdown of the contest's milestones | Optional. The reward is earned by reaching this milestone. With Highest Tier Wins, only when it's the agent's highest milestone in its Reward Definition (D-064). |
 | Reward Type * | `REWARD_TYPE` list | Only "Digital Recognition" is known so far. The full list is to come. |
 | Reward Object/Value * | Text | For example "MDRT Status Level". |
 | Reward Resolution * | `REWARD_RESOLUTION` list | See the draft meanings below. |
 | Reward Cap Value * | Whole number ≥ 1 | |
 | Reward Cap Instance * | `REWARD_CAP_INSTANCE` list | |
 | Recurrence * | `RECURRENCE` list | |
-| Reward Rule * | Rule picker with **+ Add Rule** | A Yes / No rule with purpose Reward. The agent earns the reward when it is Y. For example, "Highest MDRT Milestone" is Y when MDRT is the agent's highest milestone (D-062, which replaces D-036 and D-037). |
+| Reward Rule | Rule picker with **+ Add Rule** | A Yes / No rule with purpose Reward. Required when no milestone is picked; otherwise an optional extra condition (D-064). |
 
 ### 4.4 Reward Qualifications (Consolidated)
 

@@ -18,8 +18,8 @@ What we know so far, kept current. Last updated 27 Nov 2026 (rewards are one lis
   - **Rule Library** has purposes, drafts, publish, versions, archive and delete. The builder supports template placeholders and submission and as-on dates.
   - **Admin pages:** Catalogue and Lists of values.
   - **Pipeline export:** a PySpark script and a JSON document per contest (D-058).
-  - **Rewards** are one list for the whole contest, after the Reward Definition blocks, and each is earned by its reward rule (D-062, 27 Nov 2026).
-- **Contests from user stories:** the client's Jira stories are in `docs/contests-user-stories` (six contests: 2027 MDRT Series, Presidents' Club, PRUMDA, Prudential Wealth Planner, 2026 Top Achievers, 2026 RAAP). PWP 2027 (ARVIJ-225) is built with 21 `PWP_` rules, loaded by `npm run db:load-contest -- pwp` and in production since 27 Nov 2026 (D-063). The other five are still to do, one at a time, each with rules prefixed by its contest.
+  - **Rewards** are one list for the whole contest, after the Reward Definition blocks (D-062). Each picks the milestone that earns it and/or a reward rule; Highest Tier Wins gives only the top tier (D-064).
+- **Contests from user stories:** the client's Jira stories are in `docs/contests-user-stories` (six contests: 2027 MDRT Series, Presidents' Club, PRUMDA, Prudential Wealth Planner, 2026 Top Achievers, 2026 RAAP). PWP 2027 (ARVIJ-225) is built with 12 `PWP_` rules (D-063, trimmed by D-064), loaded by `npm run db:load-contest -- pwp` and in production since 27 Nov 2026. The other five are still to do. **The user wants rules kept few and readable:** let the contest screens do what they can (segments, common qualifications, the shared Milestone Threshold Rule, rewards picking milestones) and only write rules for the rest. 2027 MDRT Series needs no new code; Presidents' Club, Top Achievers and RAAP need rankings and roll-ups (open question 21).
 - The example data comes from `docs/reference/Contest Column.xlsx`: 18 MDRT/COT/TOT rules, a five-table catalogue and an "MDRT 2026" contest. **These rules are only examples of what someone built in the form, not fixed business logic** (the user's words). Don't hard-code them anywhere except the seed.
 - **Demo hosting:** `deploy/` runs the app on Render (free) with a Neon PostgreSQL database, public for now (D-053); a shared password can be turned on with `DEMO_PASSWORD` (D-051). Setup steps are in `deploy/README.md`. The user's Plesk (Windows, MariaDB and MS SQL only) was ruled out for now.
 - `prototype/rule-builder.html` is the earlier clickable prototype, published as a private claude.ai artifact (https://claude.ai/artifact/S3ugLSK76FwKhG3fKkQ3Wm).
@@ -44,6 +44,7 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 
 ## Coming next
 
-- Build the other five contests from `docs/contests-user-stories` the same way as PWP (a module in `apps/api/src/scripts/contests/`, rules named after the contest).
+- Build the other five contests from `docs/contests-user-stories` the same way as PWP (a module in `apps/api/src/scripts/contests/`, rules named after the contest), starting with 2027 MDRT Series.
+- Ask the data team about the join key (open question 16) and the metric store columns for TPC and IPR (open question 20).
 - Open questions 17 and 18 (PWP rookies and dates) are for the contest team.
 - The developer's parallel codebase still needs D-061 (see `docs/handover/port-percent-of-prompt.md` on `v1`) and now D-062's reward shape.

@@ -116,8 +116,9 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
   /* ---------- Reward settings, for the pipeline to apply ---------- */
   const rewardRows: string[] = [];
   const rewards = doc.rewards ?? [];
+  const milestoneName = new Map(doc.reward_definitions.flatMap(d => d.milestones.map(m => [m.id, m.name] as const)));
   rewards.forEach((w: Reward, wi) => {
-    rewardRows.push(`    ${py(`REWARD${wi + 1}`)}: {"type": ${py(w.type)}, "object_value": ${py(w.object_value)}, `
+    rewardRows.push(`    ${py(`REWARD${wi + 1}`)}: {"milestone": ${w.milestone_id ? py(milestoneName.get(w.milestone_id) ?? '«missing»') : 'None'}, "type": ${py(w.type)}, "object_value": ${py(w.object_value)}, `
       + `"resolution": ${py(w.resolution)}, "cap_value": ${w.cap_value ?? 'None'}, "cap_instance": ${py(w.cap_instance)}, "recurrence": ${py(w.recurrence)}},`);
   });
   out('', '# Reward options, as set in the contest. The pipeline applies these; this script only lists them.',
@@ -230,6 +231,8 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
 
   /* ---------- 4. Milestones ---------- */
   const keep = ['AGENT_CODE', ...segCols, ...derived, ...gateCols, 'QUALIFIED'];
+  // Where each milestone's result lands, for the rewards that pick it (D-064)
+  const milestoneCols = new Map<string, { reached: string; highest: string; name: string }>();
   doc.reward_definitions.forEach((d, di) => {
     out('', '', `# ---- 4. Milestones${doc.reward_definitions.length > 1 ? `, reward definition ${di + 1}` : ''} ----`,
       "# A route applies to agents in its segments. Its derived metrics are added together, an empty one",
@@ -256,6 +259,7 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
       out(`results = results.withColumn(${py(`${base}_REACHED`)}, F.col("QUALIFIED") & (${anyOf(routeCols)}))`);
       keep.push(...routeCols, `${base}_REACHED`);
       reached.push({ col: `${base}_REACHED`, m });
+      milestoneCols.set(m.id, { reached: `${base}_REACHED`, highest: `RD${di + 1}_HIGHEST_MILESTONE`, name: m.name });
     });
     // Priority 1 is the top tier (D-033); open question 12 asks whether that's right
     const ranked = reached.filter(x => x.m.priority != null).sort((a, b) => a.m.priority! - b.m.priority!);
@@ -267,17 +271,26 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
 
   /* ---------- 5. Rewards ---------- */
   out('', '', '# ---- 5. Rewards ----',
-    '# Rewards are one list for the whole contest, shared by every reward definition. A reward is',
-    '# earned when its reward rule is Y; the rule can read the milestone rules it depends on (D-062).');
+    '# Rewards are one list for the whole contest. A reward with a milestone is earned when that',
+    '# milestone is reached; with Highest Tier Wins, only when it is the highest one reached in its',
+    '# reward definition. A reward rule, if set, must also be Y (D-062, D-064).');
   rewards.forEach((w, wi) => {
     const r = byVersionId(w.rule?.rule_version_id), col = `REWARD${wi + 1}_EARNED`, tmp = `__${col.toLowerCase()}`;
-    out(`# ${col}: ${oneLine(w.type) || 'Reward'} "${oneLine(w.object_value)}", reward rule ${r ? ref(r) : '«none»'}`);
-    if (r) out(`results = results.join(${call(r, 'agents')}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`,
-      `results = results.withColumn(${py(col)}, ${isY(tmp)})`);
-    else { todo.push(`Reward ${wi + 1} has no reward rule, so nobody earns it.`); out(`results = results.withColumn(${py(col)}, F.lit(False))`); }
+    const ms = w.milestone_id ? milestoneCols.get(w.milestone_id) : undefined;
+    const topOnly = !!ms && w.resolution === 'HIGHEST_TIER_WINS';
+    out(`# ${col}: ${oneLine(w.type) || 'Reward'} "${oneLine(w.object_value)}"${ms ? ` for ${oneLine(ms.name)}${topOnly ? ' (highest tier only)' : ''}` : ''}, reward rule ${r ? ref(r) : 'none'}`);
+    const conds: string[] = [];
+    if (w.milestone_id && !ms) { todo.push(`Reward ${wi + 1}'s milestone no longer exists, so nobody earns it.`); conds.push('F.lit(False)'); }
+    if (ms) conds.push(`F.col(${py(ms.reached)})`);
+    if (topOnly) conds.push(`F.coalesce(F.col(${py(ms!.highest)}) == F.lit(${py(ms!.name)}), F.lit(False))`);
+    if (r) {
+      out(`results = results.join(${call(r, 'agents')}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`);
+      conds.push(isY(tmp));
+    }
+    if (!conds.length) { todo.push(`Reward ${wi + 1} has no milestone or reward rule, so nobody earns it.`); conds.push('F.lit(False)'); }
+    out(`results = results.withColumn(${py(col)}, ${conds.join(' & ')})`);
     keep.push(col);
   });
-
   out('', '', '# ---- Result: one row per agent ----', 'result = results.select(', ...keep.map(k => `    ${py(k)},`), ')');
   const text = L.join('\n') + '\n';
   return text.replace('%%TODO%%\n', todo.length ? `#\n# To check before running:\n${todo.map(t => `#   - ${t}`).join('\n')}\n\n` : '\n');

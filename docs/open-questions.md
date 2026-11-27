@@ -21,10 +21,13 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 16. **Join key per table.** The engine joins and groups every table on AGENT_CODE, but AGENT_PRODUCTION_CONTEST, AGENT_DIM and AGENT_PRODUCTION_CONTEST_OLD (added 19 Nov 2026) use AGENT_ID. Should each catalogue table name its key column? Should agent-level tables be checked for one row per agent?
 17. **PWP eligibility and rookies.** ARVIJ-225 Rule 1 starts "WHEN ROOKIE_AGENT_FLAG = 'N'", which would leave rookies out, but the IPR rule and the sign-off comments let rookies qualify. PWP_AGENT_ELIGIBILITY_RULE doesn't exclude rookies (D-063). Is that right?
 18. **PWP 2027 contest dates.** The story gives no dates. The contest is set to 1 Jan to 31 Dec 2026, visible until 31 Mar 2027 (D-063). What are the real contest and display dates?
-19. **Can a reward use the contest's own milestones?** Rewards are earned by their reward rule alone (D-062). A reward rule reads other rules, not the contest's routes, so it can't say "reached TOT in this contest" when the milestones use the template Milestone Threshold Rule with route values. PWP works because its tier rules hold their thresholds. Should a reward be able to pick a milestone (or "the highest milestone reached") from the contest?
+20. **TPC and IPR from the metric store.** The client says TPC, IPR and case count come from the metric store directly. Which table and columns hold them, at what grain (one row per agent, or a YTD snapshot per day), and with what types? AGENT_PRODUCTION_CONTEST has YTD TPC columns typed as text. Once known, PWP's six helper totals can go (D-064).
+21. **Rankings and team roll-ups.** Presidents' Club, Top Achievers and RAAP rank candidates (top N, per region, with tie-breaks) and add up figures over a unit or group. These need new rule types, unless the metric store supplies the unit and group figures.
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered
+
+- **Can a reward use the contest's own milestones?** (27 Nov 2026) Yes: a reward can pick the milestone that earns it, and Highest Tier Wins keeps only the top one. The reward rule becomes optional (D-064).
 
 - **Overview screen** (29 Oct 2026): Visible Until must be on or after the end date (D-016). The submission period is a separate window for rules (D-017). Status: approval, then dates, with one user doing everything for now (D-018). Saving: save any time, check on Next (D-019). Bulletin Number is unique and alphanumeric (D-020). Match the PRUForce look (D-021).
 - **Milestones Display and Content screens** (29 Oct 2026): the preview is read-only, viewed per segment (D-041). Route labels are generated (D-042). Create checks every step and submits for approval (D-043). Files are stored in Postgres for now (D-044).
