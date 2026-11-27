@@ -134,3 +134,5 @@ Two more changes landed on `main` after this prompt was written. Port them too.
 | `1c6d33f` | D-063 | **PWP 2027 contest from user story ARVIJ-225.** `apps/api/src/scripts/contests/pwp-2027.ts` and `npm run db:load-contest -- pwp`: catalogue additions (PERSISTENCY_FACT and new columns and values), 21 rules named `PWP_…`, and the contest. The seed runs it too. |
 
 **Urgent if you share the production Neon database:** contest PWP_2027 is saved in the new shape, with no `rewards` on its milestones. Code that reads `milestone.rewards` without a fallback will crash or show nothing for it. Port D-062 first, or at least read `config.rewards` when `milestone.rewards` is missing.
+
+**And D-064 (`ed48c05`), also on 27 Nov 2026:** each reward has an optional `milestone_id`. With it the reward is earned by reaching that milestone, and with Highest Tier Wins only when it's the agent's highest. The reward rule becomes optional. `normaliseConfig` gives rewards lifted off milestones their original `milestone_id`. PWP now has 12 rules: its tiers use the shared Milestone Threshold Rule, its rewards pick their tiers, and 9 rules are archived.
