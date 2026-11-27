@@ -142,7 +142,7 @@ Each rule has a purpose: Eligibility, Derivation, Milestone or Reward. Each cont
 *29 Oct 2026 · user*
 A milestone (MDRT, COT, TOT) has a Priority and a name. Alternate routes are other ways to reach the same milestone, and each route has its own segments, derived metrics, value and rule. Rewards belong to a milestone.
 
-### D-034 · Milestone rules are templates; common qualifications are gates
+### D-034 · Milestone rules are templates; common qualifications are gates (templates superseded by D-065)
 *29 Oct 2026 · user*
 A milestone rule uses **Derived metric** and **Milestone value** placeholders, which each route fills in. One rule can then serve every tier. A common qualification is a Yes / No gate: every one that covers an agent's segment must be Y before that agent can reach any milestone.
 
@@ -291,7 +291,7 @@ The user's DERIVED_MDRT_FYP formula reads "IF 100% of ytd_fyp_combined + 10% of 
 A calculated rule can't read fact-table columns, so DERIVED_MDRT_FYP reads four General aggregates that just add up each column per agent over the contest period. All the weights and the threshold sit in the one formula. The earlier helpers (RUL-30, RUL-31), which had the weights inside them, were archived. The health check now reports the running commit (`RENDER_GIT_COMMIT`), so a deploy can be confirmed without the demo password.
 
 
-### D-062 · Rewards are one list for the contest, earned by their reward rule (earning changed by D-064)
+### D-062 · Rewards are one list for the contest, earned by their reward rule (superseded by D-065)
 *27 Nov 2026 · user*
 The user's updated Rewards Qualification screen has Reward Definition blocks for milestones and routes only, with a Reward section and "+ New Reward" after them. Rewards aren't specific to a milestone or a Reward Definition block: they are one list for the whole contest (`config.rewards`). Asked whether rewards should belong to each block or to the contest, the user chose the contest.
 
@@ -314,7 +314,7 @@ The user added six Jira stories to `docs/contests-user-stories` (ARVIJ-221, 222,
 - **Gaps in the story, read as follows** (open questions 17 and 18): rookies aren't excluded from eligibility, although Rule 1 starts "WHEN ROOKIE_AGENT_FLAG = 'N'", because the IPR rule and the sign-off comments let rookies qualify. AGENT_TIER is the catalogue's AGENT_LEVEL, and PRODUCTION_DATE is BUSINESS_DATE. The contest runs 1 Jan to 31 Dec 2026, visible until 31 Mar 2027.
 - **Checked:** DuckDB on the stored combined SQL gave the expected result for the seven IPR scenarios signed off in the story's comments, a 2025-appointed agent, the 25% cap on part B, each tier and three ineligible agents (13 agents).
 
-### D-064 · A reward can pick the milestone that earns it, and PWP uses the screens instead of extra rules
+### D-064 · A reward can pick the milestone that earns it, and PWP uses the screens instead of extra rules (superseded by D-065)
 *27 Nov 2026 · user approved Claude's recommendation (with the advisor)*
 The user found the first PWP load too cluttered (21 rules) and asked for the best way across all six user stories. None of the stories gives a reward per tier reached: MDRT Series, PRUMDA and PWP give the agent's **highest** tier, and Presidents' Club, Top Achievers and RAAP give rewards to ranked candidates. Under D-062 a reward could only be earned through a reward rule, so PWP needed a highest-level rule and a rule per reward, and its tier rules repeated the eligibility and IPR checks.
 
@@ -324,3 +324,18 @@ The user found the first PWP load too cluttered (21 rules) and asked for the bes
 - **PWP now has 12 rules, down from 21.** The four tiers are routes on the shared Milestone Threshold Rule (Derived PWP TPC ≥ the route's value), because the segment already requires eligibility and the common qualification already requires the IPR. The four rewards pick their tiers with Highest Tier Wins. The tier, highest-level and per-reward rules were archived. The IPR rule (v2) reads "first-year IPR ≥ 85, or, for rookies and 2025-appointed agents, current-year IPR ≥ 90", which gives the same results as the story without repeating a check.
 - **Still to go:** the six helper totals (TPC parts and IPR collected / due) remain until TPC and IPR are read from the metric store, as the client says they will be; the data team has to confirm the metric store's columns and grain first. Rankings and team roll-ups (Presidents' Club, Top Achievers, RAAP) need new rule types.
 - The loader republishes a rule only when its SQL or text changed, archives retired rules first (so automatic republishing doesn't touch them), and updates the contest only while it is a Draft and only when it differs.
+
+### D-065 · One reward per contest, and every rule complete
+*27 Nov 2026 · user*
+The user corrected two things. **A contest has one reward**, after all the Reward Definitions, with no "+ New Reward" (their screenshot): "multiple reward definitions with priority but only one reward". D-062 had read "one list for the contest" as a list. And **every rule must be complete**: its SQL should run as it is and give each agent's answer, with no placeholders like `{derived_metric}` or `:milestone_value` for a contest to fill in.
+
+The stories agree: the reward is one rule that gives each agent's eligible reward (`MDRT_HIGHEST_MILESTONE_RULE` → FINAL_MILESTONE, `PRUMDA_FINAL_RECOGNITION_RULE`, `PWP_HIGHEST_RECOGNITION_RULE` → "Current Eligible Reward"), and the milestone rules are complete (`MDRT_FYP_RULE`: DERIVED_FYP ≥ 398,400).
+
+- `config.reward` is one object; `config.rewards` and the Milestone dropdown (D-064) are gone. Older contests keep their first reward, with its id.
+- **Reward rules can give text or Yes / No.** The text is the agent's reward, for example "PREMIER WEALTH PLANNER" or "NOT QUALIFIED". The PySpark script writes it as `ELIGIBLE_REWARD`, for agents in a segment.
+- Contests use complete rules: each route has its own tier rule, and the route's Milestone Value is the target shown to agents.
+- **PWP:** the story's Rules 7 to 10 (tier rules) and Rule 11 (highest level, now the Reward rule) are back, reading the latest versions. The four per-tier reward rules stay archived. 17 rules in use.
+- **765 MDRT 2026:** its nine routes use TOT_FYP_RULE … MDRT_INCOME_RULE, its Derived FYP card uses DERIVED_FYP_RULE, and its reward is MDRT_HIGHEST_MILESTONE_RULE (now a Reward rule, v2). **MDRT_01** gets the same reward rule; its own metric cards still use the Production Rule template (open question 22).
+- Contest dates stay as parameters (`:contest_start_date`, D-004), so a rule's SQL still needs the dates set when it runs (open question 23).
+
+Supersedes D-062 and D-064, and the template part of D-034. The template features (D-029 base metric, D-047) still exist in the rule builder.

@@ -96,8 +96,9 @@ await tx(async c => {
   const metric = (base: string, name: string, rule: string) => ({ id: newId(), base_metric: base, derived_name: name, rule: ref(rule), segment_ids: both });
   const milestone = (priority: number, name: string, fyp: number, fyc: number, income: number) => ({
     id: newId(), priority, name,
-    routes: ([['Derived FYP', fyp], ['Derived FYC', fyc], ['Derived Total Income', income]] as const).map(([m, value]) =>
-      ({ ...emptyRoute(), segment_ids: both, derived_names: [m], value, rule: ref('MILESTONE_REACHED') })),
+    // Each route uses the story's complete rule for that tier and metric, e.g. TOT_FYP_RULE (D-065)
+    routes: ([['Derived FYP', fyp, 'FYP'], ['Derived FYC', fyc, 'FYC'], ['Derived Total Income', income, 'INCOME']] as const).map(([m, value, part]) =>
+      ({ ...emptyRoute(), segment_ids: both, derived_names: [m], value, rule: ref(`${name}_${part}`) })),
   });
   const milestones = [
     milestone(1, 'TOT', 2390400, 796800, 1380600),
@@ -110,7 +111,7 @@ await tx(async c => {
       { id: rookie, name: 'Rookie Agent', levels: ['ALL'], as_on_date: '2026-12-31', agent_rule: ref('ROOKIE_AGENT'), participants: null },
     ],
     metrics: [
-      metric('PRODUCTION_FACT.FYP', 'Derived FYP', 'PRODUCTION'),
+      metric('PRODUCTION_FACT.FYP', 'Derived FYP', 'DERIVED_FYP'),
       metric('MDRT_FYC_FACT.FYC', 'Derived FYC', 'DERIVED_FYC'),
       metric('INCOME_FACT.QUALIFYING_INCOME', 'Derived Total Income', 'DERIVED_INCOME'),
       metric('METRIC_STORE.TPC_WITH_REPRICING', 'Derived TPC (With Repricing)', 'DERIVED_TPC_WITH_REPRICING'),
@@ -118,9 +119,9 @@ await tx(async c => {
     ],
     gates: [{ id: newId(), segment_ids: both, criteria_name: 'Minimum TPC', rule: ref('MINIMUM_TPC') }],
     reward_definitions: [{ id: newId(), milestones }],
-    // One reward per milestone; Highest Tier Wins gives an agent only their top one (D-062, D-064)
-    rewards: milestones.map(m => ({ ...emptyReward(), milestone_id: m.id, type: 'DIGITAL_RECOGNITION', object_value: `${m.name} Status Level`,
-      resolution: 'HIGHEST_TIER_WINS', cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: null })),
+    // One reward: the rule gives each agent's highest milestone, TOT, COT, MDRT or NOT QUALIFIED (D-065)
+    reward: { ...emptyReward(), type: 'DIGITAL_RECOGNITION', object_value: 'MDRT Status Level', resolution: 'HIGHEST_TIER_WINS',
+      cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: ref('FINAL_MILESTONE') },
     total_rewards: 'HIGHEST',
     content: { logo: null, brochure: null, notes: 'Example contest built from Contest Column.xlsx.' },
   };

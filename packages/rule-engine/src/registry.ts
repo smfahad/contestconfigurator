@@ -39,11 +39,13 @@ export const PERIODS: Record<string, { sql: [string, string]; py: [string, strin
   IN_SUBMISSION_PERIOD: { sql: [':submission_start_date', ':submission_end_date'], py: ['sub_start', 'sub_end'] },
 };
 
-export const PURPOSES: Record<Purpose, { label: string; help: string; needs: ValueType | null }> = {
-  ELIGIBILITY: { label: 'Eligibility', help: 'Agent Rule on an eligible segment. Must be a Yes / No flag.', needs: 'FLAG' },
-  DERIVATION: { label: 'Derivation', help: 'Derivation Rule on a metric. Gives a number and can use the Base metric the contest fills in.', needs: 'NUMBER' },
-  MILESTONE: { label: 'Milestone', help: 'Common qualifications and milestone routes. A Yes / No flag that can use the Derived metric and Milestone value the contest fills in.', needs: 'FLAG' },
-  REWARD: { label: 'Reward', help: 'Reward Rule on a reward. Must be a Yes / No flag.', needs: 'FLAG' },
+/** `needs`: the output types a purpose accepts (null: any) */
+export const PURPOSES: Record<Purpose, { label: string; help: string; needs: ValueType[] | null }> = {
+  ELIGIBILITY: { label: 'Eligibility', help: 'Agent Rule on an eligible segment. Must be a Yes / No flag.', needs: ['FLAG'] },
+  DERIVATION: { label: 'Derivation', help: 'Derivation Rule on a metric. Gives a number and can use the Base metric the contest fills in.', needs: ['NUMBER'] },
+  MILESTONE: { label: 'Milestone', help: 'Common qualifications and milestone routes. A Yes / No flag that can use the Derived metric and Milestone value the contest fills in.', needs: ['FLAG'] },
+  // The contest's one reward: the rule gives each agent's reward, for example their highest tier, or Yes / No (D-065)
+  REWARD: { label: 'Reward', help: "Reward Rule on the contest's reward. Gives the agent's reward as text (for example their highest milestone) or Yes / No.", needs: ['TEXT', 'FLAG'] },
   GENERAL: { label: 'General', help: 'A building block other rules read. Not offered in contest dropdowns.', needs: null },
 };
 

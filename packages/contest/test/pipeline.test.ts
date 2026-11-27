@@ -40,8 +40,8 @@ test('the result has each column once, and reward options are listed but not app
   const cols = [...py.slice(py.indexOf('result = results.select(')).matchAll(/^ {4}"([A-Z0-9_]+)",$/gm)].map(m => m[1]);
   assert.equal(new Set(cols).size, cols.length);
   assert.deepEqual(cols.slice(0, 4), ['AGENT_CODE', 'SEG_1', 'SEG_2', 'SEG_3']);
-  assert.ok(cols.includes('RD1_HIGHEST_MILESTONE') && cols.includes('REWARD1_EARNED') && cols.includes('REWARD2_EARNED'));
-  assert.match(py, /"REWARD2": \{"milestone": None, "type": "DIGITAL_RECOGNITION", "object_value": "MDRT badge", "resolution": "HIGHEST_REWARD_WINS", "cap_value": 1/);
+  assert.ok(cols.includes('RD1_HIGHEST_MILESTONE') && cols.includes('ELIGIBLE_REWARD'));
+  assert.match(py, /^REWARD = \{\n {4}"type": "DIGITAL_RECOGNITION", "object_value": "MDRT badge", "resolution": "HIGHEST_REWARD_WINS",\n {4}"cap_value": 1,/m);
   assert.match(py, /^TOTAL_REWARDS = "HIGHEST"$/m);
 });
 
@@ -70,17 +70,11 @@ test('free-text names only ever land in comments or escaped strings, so they can
   assert.doesNotMatch(py, /^\s*"""/m);
 });
 
-test('a reward that picks a milestone is earned by reaching it, and Highest Tier Wins keeps only the top one (D-064)', () => {
+test('the one reward comes from its reward rule, for agents in a segment (D-065)', () => {
   const { doc } = testContest();
   let py = gen(doc);
-  // TOT badge picks the TOT milestone and has no rule
-  assert.match(py, /^results = results\.withColumn\("REWARD1_EARNED", F\.col\("RD1_M1_TOT_REACHED"\)\)$/m);
-  // MDRT badge has only a reward rule
-  assert.match(py, /^results = results\.withColumn\("REWARD2_EARNED", F\.coalesce\(F\.col\("__reward2_earned"\) == "Y", F\.lit\(False\)\)\)$/m);
-  doc.rewards[0].resolution = 'HIGHEST_TIER_WINS';
+  assert.match(py, /^results = results\.withColumn\("ELIGIBLE_REWARD", F\.when\(F\.col\("SEG_1"\) \| F\.col\("SEG_2"\) \| F\.col\("SEG_3"\), F\.col\("__reward"\)\)\)$/m);
+  doc.reward.rule = null;
   py = gen(doc);
-  assert.match(py, /"REWARD1_EARNED", F\.col\("RD1_M1_TOT_REACHED"\) & F\.coalesce\(F\.col\("RD1_HIGHEST_MILESTONE"\) == F\.lit\("TOT"\), F\.lit\(False\)\)\)/);
-  doc.rewards[1].rule = null;
-  py = gen(doc);
-  assert.match(py, /^#   - Reward 2 has no milestone or reward rule, so nobody earns it\.$/m);
+  assert.match(py, /^#   - The reward has no reward rule, so nobody gets it\.$/m);
 });

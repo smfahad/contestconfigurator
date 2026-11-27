@@ -201,7 +201,8 @@ export function RuleSelect({ value, onChange, purpose, label }: {
   const options = rules.filter(r => r.purpose === purpose && r.latest_version && !r.archived_at)
     .filter(r => !q || `${r.name} ${r.output_column}`.toLowerCase().includes(q.toLowerCase()));
   const cur = value ? info[value.rule_version_id] : null;
-  const why = (r: RuleListRow) => (needs && r.output_type !== needs ? (needs === 'FLAG' ? 'Needs a Yes / No rule' : 'Needs a rule that gives a number') : null);
+  const why = (r: RuleListRow) => (needs && !needs.includes(r.output_type as any)
+    ? `Needs a rule that gives ${needs.map(n => (n === 'FLAG' ? 'Yes / No' : n === 'NUMBER' ? 'a number' : 'text')).join(' or ')}` : null);
 
   const pick = (r: RuleListRow) => { addInfo(infoFromRow(r)); onChange({ rule_id: r.id, rule_version_id: r.latest_version_id! }); setOpen(false); };
   const published = async (p: { rule_id: string; rule_version_id: string }) => {

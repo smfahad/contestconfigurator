@@ -296,8 +296,8 @@ export function collectIssues(h: RuleHeader, d: RuleDefinition, scope: Scope, op
 
   const needs = opts.purpose ? PURPOSES[opts.purpose].needs : null;
   const gives = outputType(d, scope);
-  if (needs && gives && gives !== needs)
-    out.push({ msg: `${PURPOSES[opts.purpose!].label} rules must give ${needs === 'FLAG' ? 'Yes / No' : `a ${TYPE_LABEL[needs].toLowerCase()}`}, but this one gives ${TYPE_LABEL[gives].toLowerCase()}` });
+  if (needs && gives && !needs.includes(gives))
+    out.push({ msg: `${PURPOSES[opts.purpose!].label} rules must give ${needs.map(n => (n === 'FLAG' ? 'Yes / No' : TYPE_LABEL[n].toLowerCase())).join(' or ')}, but this one gives ${TYPE_LABEL[gives].toLowerCase()}` });
 
   if (d.kind === 'FLAG') checkGroup(d.condition!);
   else if (d.kind === 'AGGREGATE') {

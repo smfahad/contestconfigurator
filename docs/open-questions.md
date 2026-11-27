@@ -23,6 +23,8 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 18. **PWP 2027 contest dates.** The story gives no dates. The contest is set to 1 Jan to 31 Dec 2026, visible until 31 Mar 2027 (D-063). What are the real contest and display dates?
 20. **TPC and IPR from the metric store.** The client says TPC, IPR and case count come from the metric store directly. Which table and columns hold them, at what grain (one row per agent, or a YTD snapshot per day), and with what types? AGENT_PRODUCTION_CONTEST has YTD TPC columns typed as text. Once known, PWP's six helper totals can go (D-064).
 21. **Rankings and team roll-ups.** Presidents' Club, Top Achievers and RAAP rank candidates (top N, per region, with tie-breaks) and add up figures over a unit or group. These need new rule types, unless the metric store supplies the unit and group figures.
+22. **Templates in the rule builder.** Every rule should be complete (D-065), but the builder still offers the Base metric, Derived metric and Milestone value placeholders (D-029, D-047), and MDRT_01's metric cards use the "Production Rule" template. Should the placeholders be removed from the builder, and the template rules archived?
+23. **Contest dates in rule SQL.** Rules use `:contest_start_date` and `:contest_end_date` so one rule works for any contest (D-004). Should the rule library's SQL show a contest's dates filled in, so it runs as it is?
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered

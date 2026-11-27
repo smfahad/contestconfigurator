@@ -4,6 +4,20 @@ One entry per session, newest first.
 
 ---
 
+## 27 Nov 2026 (evening): one reward per contest, and every rule complete
+
+**Asked:** why the Milestone Threshold Rule's SQL has `{derived_metric}`: every rule should be complete, so its SQL can be run as it is and give Y or N. And there should be one reward, not four: several reward definitions with priority, but one reward, with no "+ New Reward" (as in the screenshot). Re-check the stories and fix it.
+
+**Done:**
+- D-065: `config.reward` is one object, the Rewards step shows one Reward card, and the Milestone dropdown (D-064) is gone. Reward rules can give text (the agent's reward) or Yes / No; the PySpark script writes `ELIGIBLE_REWARD`.
+- PWP: the story's complete tier rules (Rules 7 to 10) are back on the routes, and Rule 11 (highest level) is the Reward rule. The loader unarchives rules it needs again and republishes rules that read older versions.
+- 765 MDRT 2026: routes use the nine complete MDRT/COT/TOT rules, Derived FYP uses DERIVED_FYP_RULE, and the reward rule is MDRT_HIGHEST_MILESTONE_RULE (now a Reward rule). MDRT_01 gets the same reward rule. The seed matches.
+- Rehearsed on a fresh copy of production: all three contests validate, 765 and PWP use no placeholder rules, the PWP script ran end to end on 16 test agents (all right), and the tier and reward rules' stored SQL ran directly in DuckDB (all right).
+
+**Next:** open questions 22 (remove templates from the builder?) and 23 (contest dates in rule SQL).
+
+---
+
 ## 27 Nov 2026 (later): rewards pick a milestone, and PWP trimmed from 21 rules to 12
 
 **Asked:** the user hasn't read the six stories: consult the advisor and find the best way, make the rules user friendly (no clutter), and say whether anything code-side (operators and so on) was added. Then "Yes, go ahead" with the recommendation.

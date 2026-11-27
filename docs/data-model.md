@@ -337,7 +337,7 @@ A rule that reads other rules has a `depends_on` like this:
 | `submission_different` | boolean | no | Whether the submission period differs from the contest period. |
 | `submission_start_date`, `submission_end_date` | date | no | The submission period, inside the contest period. Only used when `submission_different` is true. |
 | `status` | text | yes | `DRAFT` (being built), `PENDING_APPROVAL` (submitted) or `APPROVED` (locked). Scheduled, Ongoing and Ended aren't stored: they come from today's date compared with the contest dates. |
-| `config` | jsonb | yes | Wizard steps 2 to 6: segments, metrics, gates, reward definitions, rewards, total rewards and content. |
+| `config` | jsonb | yes | Wizard steps 2 to 6: segments, metrics, gates, reward definitions, the reward, total rewards and content. |
 | `submitted_at` | timestamptz | no | When it was submitted for approval. |
 | `approved_at` | timestamptz | no | When it was approved. |
 | `rejection_comment` | text | yes | Why it was last rejected. Blank otherwise. |
@@ -483,7 +483,7 @@ erDiagram
     config ||--o{ gate : gates
     config ||--o{ reward_definition : reward_definitions
     config ||--|| content : content
-    config ||--o{ reward : rewards
+    config ||--|| reward : reward
     reward_definition ||--o{ milestone : milestones
     milestone ||--o{ route : routes
     metric }o..o{ segment : "segment_ids"
@@ -563,7 +563,7 @@ erDiagram
 | | `metrics` | metric[] | Metrics Derivation step. |
 | | `gates` | gate[] | Common qualifications on the Rewards Qualification step. |
 | | `reward_definitions` | reward_definition[] | Rewards Qualification step: milestones and routes. |
-| | `rewards` | reward[] | One list for the whole contest, shared by every reward definition (D-062). |
+| | `reward` | reward | The contest's one reward (D-065). |
 | | `total_rewards` | string | How several reward definitions combine for an agent (`TOTAL_REWARDS` code). |
 | | `content` | content | Content step. |
 | **segment** | `id` | string | |
@@ -593,7 +593,6 @@ erDiagram
 | | `value` | number | The milestone value to reach, for example 2,390,400. |
 | | `rule` | RuleRef | A Milestone rule that compares the metrics with the value. |
 | **reward** | `id` | string | |
-| | `milestone_id` | string, optional | The milestone that earns it, from any reward definition (D-064). |
 | | `type` | string | A `REWARD_TYPE` code. |
 | | `object_value` | string | What is given, for example "TOT Status Level". |
 | | `resolution` | string | A `REWARD_RESOLUTION` code. |
@@ -647,17 +646,16 @@ From MDRT 2026, cut down to one item of each list:
       }]
     }]
   }],
-  "rewards": [{
+  "reward": {
     "id": "y281oo4o",
-    "milestone_id": "ane3h1b4",
     "type": "DIGITAL_RECOGNITION",
-    "object_value": "TOT Status Level",
+    "object_value": "MDRT Status Level",
     "resolution": "HIGHEST_TIER_WINS",
     "cap_value": 1,
     "cap_instance": "PER_PARTICIPANT",
     "recurrence": "ONCE",
-    "rule": null
-  }],
+    "rule": { "rule_id": "cf963f44-174b-4ea2-9fb6-d34b2239e4ca", "rule_version_id": "9992776e-c658-4ded-9d74-c6e834c6e3d6" }
+  },
   "total_rewards": "HIGHEST",
   "content": { "logo": null, "brochure": null, "notes": "Example contest built from Contest Column.xlsx." }
 }

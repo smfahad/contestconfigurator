@@ -104,13 +104,13 @@ Before an agent can reach **any** milestone, every common qualification that cov
 
 ### 4.2 Reward Definition: milestones and routes (D-033)
 
-A contest can have **several Reward Definition blocks** (D-038), for example one for MDRT tiers and one for a separate incentive. Each block holds milestones and their routes. Rewards are one list for the whole contest, after every block (D-062).
+A contest can have **several Reward Definition blocks** (D-038), for example one for MDRT tiers and one for a separate incentive. Each block holds milestones and their routes. The contest has **one reward**, after every block (D-065).
 
 ```
 Reward Definition                          "+ New Reward Definition"
 └── Milestone (MDRT, COT, TOT…)            "+ New Milestone"
     └── Route 1, Route 2…                  "+ New Alternate Route": other ways to reach the same milestone
-Reward 1, Reward 2…                        "+ New Reward": one list, shared by every Reward Definition (D-062)
+Reward                                     one for the contest, no "+ New Reward" (D-065)
 ```
 
 **Milestone and route fields**
@@ -122,26 +122,23 @@ Reward 1, Reward 2…                        "+ New Reward": one list, shared by
 | Award/Segment * | Route | Multi-select of segments | The route only applies to agents in these segments. For example, MDRT can have a Rookie route with a lower value and a Non-Rookie route with a higher value (D-039). |
 | Derived Metric Name * | Route | Multi-select of this contest's derived metrics, with Select All | If several are picked, they're **added together** and the total is checked (D-035). |
 | Milestone Value * | Route | Number | For example 398,400. |
-| Milestone Rule * | Route | Rule picker with **+ Add Rule** | A **template** Milestone rule with placeholders for **Derived metric** and **Milestone value**, for example "Derived metric ≥ Milestone value". The route plugs in its metric total and value, so one rule serves MDRT, COT and TOT (D-034). |
+| Milestone Rule * | Route | Rule picker with **+ Add Rule** | A complete Yes / No Milestone rule for this tier, for example MDRT_FYP_RULE (DERIVED_FYP ≥ 398,400). Its SQL runs on its own (D-065). The Milestone Value is the target shown to agents. |
 
 An agent reaches a milestone when they pass the common gates **and** at least one route applies to their segment and its rule is Y.
 
-### 4.3 Reward (D-062)
+### 4.3 Reward (D-065)
 
-Rewards are one list for the whole contest, shared by every Reward Definition block. Each reward says who earns it with a milestone, a reward rule or both (D-064).
-
-**Reward fields**
+The contest has one reward, after every Reward Definition block. Its Reward Rule gives each agent's eligible reward, for example their highest milestone (TOT, COT, MDRT or NOT QUALIFIED).
 
 | Field | Type | Rules |
 |---|---|---|
-| Milestone | Dropdown of the contest's milestones | Optional. The reward is earned by reaching this milestone. With Highest Tier Wins, only when it's the agent's highest milestone in its Reward Definition (D-064). |
 | Reward Type * | `REWARD_TYPE` list | Only "Digital Recognition" is known so far. The full list is to come. |
 | Reward Object/Value * | Text | For example "MDRT Status Level". |
 | Reward Resolution * | `REWARD_RESOLUTION` list | See the draft meanings below. |
 | Reward Cap Value * | Whole number ≥ 1 | |
 | Reward Cap Instance * | `REWARD_CAP_INSTANCE` list | |
 | Recurrence * | `RECURRENCE` list | |
-| Reward Rule | Rule picker with **+ Add Rule** | A Yes / No rule with purpose Reward. Required when no milestone is picked; otherwise an optional extra condition (D-064). |
+| Reward Rule * | Rule picker with **+ Add Rule** | A Reward rule that gives text (the agent's reward, for example their highest milestone) or Yes / No. |
 
 ### 4.4 Reward Qualifications (Consolidated)
 

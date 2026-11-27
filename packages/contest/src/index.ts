@@ -31,15 +31,13 @@ export interface Gate { id: string; segment_ids: string[]; criteria_name: string
 export interface Route { id: string; segment_ids: string[]; derived_names: string[]; value: number | null; rule: RuleRef | null }
 export interface Reward {
   id: string;
-  /** The milestone that earns it, from any reward definition (D-064). Empty: only the reward rule decides. */
-  milestone_id: string | null;
   type: string | null;
   object_value: string;
   resolution: string | null;
   cap_value: number | null;
   cap_instance: string | null;
   recurrence: string | null;
-  /** Optional extra Yes / No condition, or the only one when no milestone is picked */
+  /** Gives each agent's reward, for example their highest milestone, or Yes / No (D-065) */
   rule: RuleRef | null;
 }
 export interface Milestone { id: string; priority: number | null; name: string; routes: Route[] }
@@ -49,8 +47,8 @@ export interface ContestConfig {
   metrics: Metric[];
   gates: Gate[];
   reward_definitions: RewardDefinition[];
-  /** One list for the whole contest, shared by every reward definition (D-062) */
-  rewards: Reward[];
+  /** The contest's one reward, after every reward definition (D-065) */
+  reward: Reward;
   total_rewards: string | null;
   content: { logo: FileRef | null; brochure: FileRef | null; notes: string };
 }
@@ -101,13 +99,13 @@ export const emptySegment = (): Segment => ({ id: newId(), name: '', levels: [],
 export const emptyMetric = (): Metric => ({ id: newId(), base_metric: null, derived_name: '', rule: null, segment_ids: [] });
 export const emptyGate = (): Gate => ({ id: newId(), segment_ids: [], criteria_name: '', rule: null });
 export const emptyRoute = (): Route => ({ id: newId(), segment_ids: [], derived_names: [], value: null, rule: null });
-export const emptyReward = (): Reward => ({ id: newId(), milestone_id: null, type: null, object_value: '', resolution: null, cap_value: null, cap_instance: null, recurrence: null, rule: null });
+export const emptyReward = (): Reward => ({ id: newId(), type: null, object_value: '', resolution: null, cap_value: null, cap_instance: null, recurrence: null, rule: null });
 export const emptyMilestone = (priority: number | null = null): Milestone => ({ id: newId(), priority, name: '', routes: [emptyRoute()] });
 export const emptyDefinition = (): RewardDefinition => ({ id: newId(), milestones: [emptyMilestone(1)] });
 export function emptyConfig(): ContestConfig {
   return {
     segments: [emptySegment()], metrics: [emptyMetric()], gates: [], reward_definitions: [emptyDefinition()],
-    rewards: [emptyReward()], total_rewards: null, content: { logo: null, brochure: null, notes: '' },
+    reward: emptyReward(), total_rewards: null, content: { logo: null, brochure: null, notes: '' },
   };
 }
 export function emptyDoc(): ContestDoc {
@@ -119,14 +117,14 @@ export function emptyDoc(): ContestDoc {
 /** Fills anything missing, so older or partial drafts load safely */
 export function normaliseConfig(c: Partial<ContestConfig> | null | undefined): ContestConfig {
   const e = emptyConfig();
-  // Rewards used to sit on each milestone. They move, ids and all, to the contest's one list (D-062),
-  // and keep the milestone they came from as the one that earns them (D-064)
+  // Rewards used to sit on each milestone (D-036), then in a list (D-062). A contest has one reward
+  // now (D-065): the first one found is kept, with its id, so its reward:<id> usage row still matches.
   const moved: Reward[] = [];
   const reward_definitions = (c?.reward_definitions ?? e.reward_definitions).map(d => ({
     ...d,
     milestones: d.milestones.map(m => {
       const { rewards, ...rest } = m as Milestone & { rewards?: Reward[] };
-      if (rewards) moved.push(...rewards.map(w => ({ ...w, milestone_id: m.id })));
+      if (rewards) moved.push(...rewards);
       return rest;
     }),
   }));
@@ -135,7 +133,13 @@ export function normaliseConfig(c: Partial<ContestConfig> | null | undefined): C
     metrics: c?.metrics ?? e.metrics,
     gates: c?.gates ?? [],
     reward_definitions,
-    rewards: c ? [...(c.rewards ?? []), ...moved].map(w => ({ ...w, milestone_id: w.milestone_id ?? null })) : e.rewards,
+    reward: (() => {
+      const old = c as (Partial<ContestConfig> & { rewards?: Reward[] }) | null | undefined;
+      const found = old?.reward ?? old?.rewards?.[0] ?? moved[0];
+      if (!found) return e.reward;
+      const { milestone_id: _drop, ...w } = found as Reward & { milestone_id?: unknown };
+      return w;
+    })(),
     total_rewards: c?.total_rewards ?? null,
     content: { ...e.content, ...(c?.content || {}) },
   };
@@ -155,7 +159,7 @@ export function ruleRefs(c: ContestConfig): { usage: string; ref: RuleRef }[] {
   c.metrics.forEach(m => add(`metric:${m.id}`, m.rule));
   c.gates.forEach(g => add(`gate:${g.id}`, g.rule));
   c.reward_definitions.forEach(d => d.milestones.forEach(m => m.routes.forEach(r => add(`route:${r.id}`, r.rule))));
-  c.rewards.forEach(w => add(`reward:${w.id}`, w.rule));
+  add(`reward:${c.reward.id}`, c.reward.rule);
   return out;
 }
 
@@ -201,7 +205,7 @@ export interface ValidationContext {
   lovs: Record<string, Set<string>>;
 }
 
-const PURPOSE_NEEDS: Record<Purpose, string | null> = { ELIGIBILITY: 'FLAG', DERIVATION: 'NUMBER', MILESTONE: 'FLAG', REWARD: 'FLAG', GENERAL: null };
+const PURPOSE_NEEDS: Record<Purpose, string[] | null> = { ELIGIBILITY: ['FLAG'], DERIVATION: ['NUMBER'], MILESTONE: ['FLAG'], REWARD: ['TEXT', 'FLAG'], GENERAL: null };
 const PURPOSE_LABEL: Record<Purpose, string> = { ELIGIBILITY: 'an Eligibility', DERIVATION: 'a Derivation', MILESTONE: 'a Milestone', REWARD: 'a Reward', GENERAL: 'a General' };
 
 export function validateStep(step: StepKey, d: ContestDoc, ctx: ValidationContext): StepIssue[] {
@@ -219,7 +223,7 @@ export function validateStep(step: StepKey, d: ContestDoc, ctx: ValidationContex
     if (!f) return add(path, 'The chosen rule version no longer exists');
     if (f.purpose !== purpose) add(path, `Choose ${PURPOSE_LABEL[purpose]} rule`);
     const needs = PURPOSE_NEEDS[purpose];
-    if (needs && f.output_type !== needs) add(path, needs === 'FLAG' ? 'This needs a Yes / No rule' : 'This needs a rule that gives a number');
+    if (needs && !needs.includes(f.output_type ?? '')) add(path, needs[0] === 'FLAG' ? 'This needs a Yes / No rule' : needs[0] === 'NUMBER' ? 'This needs a rule that gives a number' : 'This needs a rule that gives text or Yes / No');
   };
   const segments = (ids: string[], path: string) => {
     if (!ids.length) add(path, 'Choose at least one segment');
@@ -311,21 +315,14 @@ export function validateStep(step: StepKey, d: ContestDoc, ctx: ValidationContex
         });
       });
     });
-    if (!c.rewards.length) add('rewards', 'Add at least one reward');
-    const milestoneIds = new Set(c.reward_definitions.flatMap(d => d.milestones.map(m => m.id)));
-    c.rewards.forEach(w => {
-      const wp = `rewards.${w.id}`;
-      if (w.milestone_id && !milestoneIds.has(w.milestone_id)) add(`${wp}.milestone_id`, 'The chosen milestone no longer exists');
-      lov('REWARD_TYPE', w.type, `${wp}.type`, 'a reward type');
-      if (!w.object_value.trim()) add(`${wp}.object_value`, 'Enter the reward');
-      lov('REWARD_RESOLUTION', w.resolution, `${wp}.resolution`, 'a resolution');
-      if (w.cap_value == null || !Number.isInteger(w.cap_value) || w.cap_value < 1) add(`${wp}.cap_value`, 'Enter a whole number from 1');
-      lov('REWARD_CAP_INSTANCE', w.cap_instance, `${wp}.cap_instance`, 'a cap instance');
-      lov('RECURRENCE', w.recurrence, `${wp}.recurrence`, 'a recurrence');
-      // A reward needs something that says who earns it: a milestone, a reward rule or both (D-064)
-      if (!w.milestone_id && !w.rule) add(`${wp}.milestone_id`, 'Choose the milestone that earns this reward, or a reward rule');
-      rule(w.rule, 'REWARD', `${wp}.rule`, false);
-    });
+    const w = c.reward, wp = 'reward';
+    lov('REWARD_TYPE', w.type, `${wp}.type`, 'a reward type');
+    if (!w.object_value.trim()) add(`${wp}.object_value`, 'Enter the reward');
+    lov('REWARD_RESOLUTION', w.resolution, `${wp}.resolution`, 'a resolution');
+    if (w.cap_value == null || !Number.isInteger(w.cap_value) || w.cap_value < 1) add(`${wp}.cap_value`, 'Enter a whole number from 1');
+    lov('REWARD_CAP_INSTANCE', w.cap_instance, `${wp}.cap_instance`, 'a cap instance');
+    lov('RECURRENCE', w.recurrence, `${wp}.recurrence`, 'a recurrence');
+    rule(w.rule, 'REWARD', `${wp}.rule`, true);
     lov('TOTAL_REWARDS', c.total_rewards, 'total_rewards', 'how rewards add up');
   }
 

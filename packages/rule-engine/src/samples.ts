@@ -102,7 +102,8 @@ export function sampleRules(): Sample[] {
     thr('TOT_FYP_RULE', 'TOT_FYP', 'DERIVED_FYP', 2390400),
     thr('TOT_FYC_RULE', 'TOT_FYC', 'DERIVED_FYC', 796800),
     thr('TOT_INCOME_RULE', 'TOT_INCOME', 'DERIVED_INCOME', 1380600),
-    rule('GENERAL', 'MDRT_HIGHEST_MILESTONE_RULE', 'FINAL_MILESTONE', 'Highest milestone reached, in the order TOT, COT, MDRT, then NOT QUALIFIED.',
+    // The contest's Reward Rule (story ARVIJ-221 Rule 18, D-065): gives the agent's reward as text
+    rule('REWARD', 'MDRT_HIGHEST_MILESTONE_RULE', 'FINAL_MILESTONE', 'Highest milestone reached, in the order TOT, COT, MDRT, then NOT QUALIFIED.',
       def('CALC', { expression: kase([
         [G('ANY', ['TOT_FYP', 'TOT_FYC', 'TOT_INCOME'].map(f => eq(f, 'Y'))), tlit('TOT')],
         [G('ANY', ['COT_FYP', 'COT_FYC', 'COT_INCOME'].map(f => eq(f, 'Y'))), tlit('COT')],
