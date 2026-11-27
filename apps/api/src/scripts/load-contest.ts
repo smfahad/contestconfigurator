@@ -1,0 +1,36 @@
+import { migrate, pool } from '../db.ts';
+import { refreshCombined } from '../library.ts';
+import { loadPwp } from './contests/pwp-2027.ts';
+
+/*
+ * Loads one of the contests built from the user stories in docs/contests-user-stories, with its
+ * catalogue additions and rules, into an existing database:
+ *   npm run db:load-contest -- pwp            dry run: does the work in a transaction and rolls it back
+ *   npm run db:load-contest -- pwp --apply    saves it
+ * Anything already there (matched by code, output column or bulletin number) is kept as it is.
+ */
+const CONTESTS = { pwp: loadPwp };
+const name = process.argv.slice(2).find(a => !a.startsWith('--')) as keyof typeof CONTESTS | undefined;
+if (!name || !CONTESTS[name]) {
+  console.error(`Say which contest to load: ${Object.keys(CONTESTS).join(', ')}`);
+  process.exit(1);
+}
+const apply = process.argv.includes('--apply');
+await migrate();
+const c = await pool.connect();
+try {
+  await c.query('BEGIN');
+  const report = await CONTESTS[name](c);
+  // New catalogue columns can change how other rules' combined code reads the agent tables
+  const combined = await refreshCombined(c);
+  console.log(`${apply ? 'Applied' : 'Dry run (nothing saved)'}:`);
+  [...report.catalogue, ...report.rules, report.contest].forEach(l => console.log(`  ${l}`));
+  console.log(`  Combined code rebuilt for ${combined.changed} of ${combined.versions} versions`);
+  await c.query(apply ? 'COMMIT' : 'ROLLBACK');
+} catch (e) {
+  await c.query('ROLLBACK');
+  throw e;
+} finally {
+  c.release();
+  await pool.end();
+}

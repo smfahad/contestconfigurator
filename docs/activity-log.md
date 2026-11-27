@@ -4,6 +4,19 @@ One entry per session, newest first.
 
 ---
 
+## 27 Nov 2026: rewards as one list, and the PWP 2027 contest from its user story
+
+**Asked:** on the Rewards Qualification screen, rewards shouldn't belong to each milestone; there is one Reward section across all Reward Definitions (screenshot). Then build one of the six contests in `docs/contests-user-stories` end to end, with its rules named for the contest, and commit, push and deploy.
+
+**Done:**
+- Exported the production database to a SQL file for another PostgreSQL (`db-export/`, git-ignored), checked by importing into PostgreSQL 16 and comparing every table.
+- Asked one question: rewards per Reward Definition or one list for the contest. The user chose one list for the contest (D-062). `config.rewards` replaces each milestone's `rewards`; the reward rule alone decides who earns it. Older contests move when read, ids kept; checked read-only on all 22 production contests. The wizard, the export, the PySpark script, the seed and the docs follow. Pushed `main` (1345762).
+- Chose PWP 2027 (ARVIJ-225) and built it as a loader (D-063): catalogue additions, 21 `PWP_` rules and the contest, all steps valid. Tested on a local copy of production (dry run, apply, run again with no change, submit validation, wizard, preview and PySpark export) and in DuckDB against the story's signed-off IPR scenarios, the TPC cap and the tier ladder.
+
+**Next:** the other five stories. Open questions 17 and 18 (PWP rookies and dates). Existing contests whose rewards relied on "milestone reached" (MDRT 2026 has three rewards with the same rule) need their reward rules checked.
+
+---
+
 ## 19 Nov 2026 (later): DERIVED_MDRT_FYP as written, with "% of" and formula conditions
 
 **Asked:** where 199,200 came from. The formula must read as written, with percentages ("100% of ytd_fyp_combined", "10% of fyp_ytd_group_insurance") and values mapped to columns, not worked-out numbers. Publish it to production.

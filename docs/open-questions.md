@@ -19,6 +19,8 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 14. **Unused uploads.** Files are uploaded before a contest is saved, so abandoned uploads stay in `contest_file`. Should there be a clean-up job?
 15. **As On Date outside segments.** In the pipeline script, a rule that uses the As On Date gets the segment's date only as a segment's agent rule. Used as a qualification, milestone or reward rule, the date is empty, so the rule is never Y. Should those uses take a date too, for example the contest end date?
 16. **Join key per table.** The engine joins and groups every table on AGENT_CODE, but AGENT_PRODUCTION_CONTEST, AGENT_DIM and AGENT_PRODUCTION_CONTEST_OLD (added 19 Nov 2026) use AGENT_ID. Should each catalogue table name its key column? Should agent-level tables be checked for one row per agent?
+17. **PWP eligibility and rookies.** ARVIJ-225 Rule 1 starts "WHEN ROOKIE_AGENT_FLAG = 'N'", which would leave rookies out, but the IPR rule and the sign-off comments let rookies qualify. PWP_AGENT_ELIGIBILITY_RULE doesn't exclude rookies (D-063). Is that right?
+18. **PWP 2027 contest dates.** The story gives no dates. The contest is set to 1 Jan to 31 Dec 2026, visible until 31 Mar 2027 (D-063). What are the real contest and display dates?
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered

@@ -10,7 +10,8 @@
     "seed": "tsx src/scripts/seed.ts",
     "reset": "tsx src/scripts/seed.ts --reset",
     "typecheck": "tsc -p tsconfig.json",
-    "refresh": "tsx src/scripts/refresh.ts"
+    "refresh": "tsx src/scripts/refresh.ts",
+    "load-contest": "tsx src/scripts/load-contest.ts"
   },
   "dependencies": {
     "@cc/rule-engine": "*",

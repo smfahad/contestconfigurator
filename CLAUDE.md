@@ -8,7 +8,7 @@ Read these before starting work. They hold the context from earlier sessions:
 @docs/decisions.md
 @docs/open-questions.md
 
-The contest screens spec (built up screen by screen) is in `docs/screens.md`. The session history is in `docs/activity-log.md`. The architecture is in `docs/architecture.md` (database guide and ER diagram in `docs/data-model.md`), and the rule JSON format for the data team is in `docs/rule-definition.md`.
+The contest screens spec (built up screen by screen) is in `docs/screens.md`. The client's contest user stories (Jira exports) go in `docs/contests-user-stories`; contests built from them are loaded by `apps/api/src/scripts/contests/` (D-063). The session history is in `docs/activity-log.md`. The architecture is in `docs/architecture.md` (database guide and ER diagram in `docs/data-model.md`), and the rule JSON format for the data team is in `docs/rule-definition.md`.
 
 ## Keeping the record up to date
 
@@ -48,6 +48,7 @@ npm install
 npm run db:up        # local PostgreSQL 16 from Homebrew (port 5433), only if .env points at it; it normally points at Neon
 npm run db:reset     # wipe the database, migrate, and load the example data
 npm run db:refresh   # update dependent rules, draft contests and stored combined code (dry run; add -- --apply)
+npm run db:load-contest -- pwp   # add a contest built from a user story, with its catalogue and rules (dry run; add --apply)
 npm run dev          # API on :3001 and web on :5173
 npm test             # rule engine tests
 npm run typecheck

@@ -2,10 +2,12 @@ import { sampleCatalogue, sampleRules } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
 import { migrate, one, pool, q, tx } from '../db.ts';
 import { publishRule } from '../library.ts';
+import { loadPwp } from './contests/pwp-2027.ts';
 
 /*
  * Loads example data: the catalogue, lists of values, the rules from Contest Column.xlsx
- * plus template rules, and an MDRT 2026 contest filled in through every wizard step.
+ * plus template rules, and an MDRT 2026 contest filled in through every wizard step. Then the
+ * contests built from the user stories (scripts/contests), with their catalogue additions and rules.
  *   npm run db:seed    only when the database is empty
  *   npm run db:reset   wipes everything first
  */
@@ -125,7 +127,10 @@ await tx(async c => {
     VALUES ('765', 'MDRT 2026', '2026-01-01', '2026-12-31', '2027-03-31', false, $1) RETURNING id`, [JSON.stringify(config)]);
   for (const { usage, ref: r } of ruleRefs(config))
     await q(c, 'INSERT INTO contest_rule (contest_id, usage, rule_id, rule_version_id) VALUES ($1, $2, $3, $4)', [contest.id, usage, r.rule_id, r.rule_version_id]);
+
+  // Contests built from the user stories in docs/contests-user-stories
+  await loadPwp(c);
 });
 
-console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest`);
+console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027`);
 await pool.end();

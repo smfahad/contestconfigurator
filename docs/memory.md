@@ -1,6 +1,6 @@
 # Project memory
 
-What we know so far, kept current. Last updated 29 Oct 2026 (contest wizard built).
+What we know so far, kept current. Last updated 27 Nov 2026 (rewards are one list; PWP 2027 loaded).
 
 ## The product
 
@@ -17,7 +17,9 @@ What we know so far, kept current. Last updated 29 Oct 2026 (contest wizard buil
   - **The six-step wizard** builds contests to `docs/screens.md`, with submit, approve and reject.
   - **Rule Library** has purposes, drafts, publish, versions, archive and delete. The builder supports template placeholders and submission and as-on dates.
   - **Admin pages:** Catalogue and Lists of values.
-  - **Pipeline export:** one JSON document per contest.
+  - **Pipeline export:** a PySpark script and a JSON document per contest (D-058).
+  - **Rewards** are one list for the whole contest, after the Reward Definition blocks, and each is earned by its reward rule (D-062, 27 Nov 2026).
+- **Contests from user stories:** the client's Jira stories are in `docs/contests-user-stories` (six contests: 2027 MDRT Series, Presidents' Club, PRUMDA, Prudential Wealth Planner, 2026 Top Achievers, 2026 RAAP). PWP 2027 (ARVIJ-225) is built with 21 `PWP_` rules, loaded by `npm run db:load-contest -- pwp` and in production since 27 Nov 2026 (D-063). The other five are still to do, one at a time, each with rules prefixed by its contest.
 - The example data comes from `docs/reference/Contest Column.xlsx`: 18 MDRT/COT/TOT rules, a five-table catalogue and an "MDRT 2026" contest. **These rules are only examples of what someone built in the form, not fixed business logic** (the user's words). Don't hard-code them anywhere except the seed.
 - **Demo hosting:** `deploy/` runs the app on Render (free) with a Neon PostgreSQL database, public for now (D-053); a shared password can be turned on with `DEMO_PASSWORD` (D-051). Setup steps are in `deploy/README.md`. The user's Plesk (Windows, MariaDB and MS SQL only) was ruled out for now.
 - `prototype/rule-builder.html` is the earlier clickable prototype, published as a private claude.ai artifact (https://claude.ai/artifact/S3ugLSK76FwKhG3fKkQ3Wm).
@@ -42,5 +44,6 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 
 ## Coming next
 
-- All six wizard steps are analysed (29 Oct 2026). Waiting for the user to say proceed. The draft reward option meanings still need their review. Ask questions one at a time for each screen.
-- When the user says proceed, build the wizard to `docs/screens.md`. Fields marked "+ Add Rule" in the screens use `RuleField` / the rule builder popup.
+- Build the other five contests from `docs/contests-user-stories` the same way as PWP (a module in `apps/api/src/scripts/contests/`, rules named after the contest).
+- Open questions 17 and 18 (PWP rookies and dates) are for the contest team.
+- The developer's parallel codebase still needs D-061 (see `docs/handover/port-percent-of-prompt.md` on `v1`) and now D-062's reward shape.
