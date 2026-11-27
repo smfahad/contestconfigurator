@@ -13,7 +13,11 @@ One entry per session, newest first.
 - Asked one question: rewards per Reward Definition or one list for the contest. The user chose one list for the contest (D-062). `config.rewards` replaces each milestone's `rewards`; the reward rule alone decides who earns it. Older contests move when read, ids kept; checked read-only on all 22 production contests. The wizard, the export, the PySpark script, the seed and the docs follow. Pushed `main` (1345762).
 - Chose PWP 2027 (ARVIJ-225) and built it as a loader (D-063): catalogue additions, 21 `PWP_` rules and the contest, all steps valid. Tested on a local copy of production (dry run, apply, run again with no change, submit validation, wizard, preview and PySpark export) and in DuckDB against the story's signed-off IPR scenarios, the TPC cap and the tier ladder.
 
-**Next:** the other five stories. Open questions 17 and 18 (PWP rookies and dates). Existing contests whose rewards relied on "milestone reached" (MDRT 2026 has three rewards with the same rule) need their reward rules checked.
+- Pushed `main` (1c6d33f) and loaded PWP into production after a Neon snapshot branch (`backup-before-pwp-2026-11-27`, expires 27 Dec 2026). Production check: no validation issues, 13 rule uses pinned, 21 `PWP_` versions with combined code.
+- At the user's request, deleted the 20 test contests in production. Kept 765 (MDRT 2026), MDRT_01 and PWP_2027. Rules, catalogue, lists of values and uploaded files were left as they were. The snapshot branch still holds the deleted contests.
+- The Render demo now asks for a password, so `DEMO_PASSWORD` has been set since D-053.
+
+**Next:** the other five stories. Open questions 17 and 18 (PWP rookies and dates) and 19 (rewards can't use the contest's own milestones). MDRT 2026 and MDRT_01 have rewards that relied on "milestone reached"; their reward rules need checking.
 
 ---
 

@@ -253,7 +253,7 @@ export function RewardsStep() {
             <F label="Reward Cap Value" required path={`${wp}.cap_value`}><NumInput aria-label="Reward Cap Value" value={w.cap_value} onChange={v => { w.cap_value = v; changed(); }} /></F>
             <F label="Reward Cap Instance" required path={`${wp}.cap_instance`}><LovSelect list="REWARD_CAP_INSTANCE" label="Reward Cap Instance" value={w.cap_instance} onChange={v => { w.cap_instance = v; changed(); }} /></F>
             <F label="Recurrence" required path={`${wp}.recurrence`}><LovSelect list="RECURRENCE" label="Recurrence" placeholder="Choose Option" value={w.recurrence} onChange={v => { w.recurrence = v; changed(); }} /></F>
-            <F label="Reward Rule" required path={`${wp}.rule`} help="Who earns this reward. It can read the milestone rules.">
+            <F label="Reward Rule" required path={`${wp}.rule`} help="A Yes / No rule that says who earns this reward.">
               <RuleSelect label="Reward Rule" purpose="REWARD" value={w.rule} onChange={v => { w.rule = v; changed(); }} />
             </F>
           </div>

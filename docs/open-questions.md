@@ -21,6 +21,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 16. **Join key per table.** The engine joins and groups every table on AGENT_CODE, but AGENT_PRODUCTION_CONTEST, AGENT_DIM and AGENT_PRODUCTION_CONTEST_OLD (added 19 Nov 2026) use AGENT_ID. Should each catalogue table name its key column? Should agent-level tables be checked for one row per agent?
 17. **PWP eligibility and rookies.** ARVIJ-225 Rule 1 starts "WHEN ROOKIE_AGENT_FLAG = 'N'", which would leave rookies out, but the IPR rule and the sign-off comments let rookies qualify. PWP_AGENT_ELIGIBILITY_RULE doesn't exclude rookies (D-063). Is that right?
 18. **PWP 2027 contest dates.** The story gives no dates. The contest is set to 1 Jan to 31 Dec 2026, visible until 31 Mar 2027 (D-063). What are the real contest and display dates?
+19. **Can a reward use the contest's own milestones?** Rewards are earned by their reward rule alone (D-062). A reward rule reads other rules, not the contest's routes, so it can't say "reached TOT in this contest" when the milestones use the template Milestone Threshold Rule with route values. PWP works because its tier rules hold their thresholds. Should a reward be able to pick a milestone (or "the highest milestone reached") from the contest?
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered
