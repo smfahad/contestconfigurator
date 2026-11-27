@@ -14,7 +14,7 @@ One entry per session, newest first.
 - Production (Neon snapshot `backup-before-d066-2026-11-28` first): MDRT_01's four cards moved from Production Rule v1 to DERIVED_FYP, DERIVED_FYC, DERIVED_TPC_WITH_REPRICING and DERIVED_TPC_WITHOUT_REPRICING, the same as 765. Production Rule (RUL-019) and Milestone Threshold Rule (RUL-020) archived.
 - Rehearsed on a fresh copy of production first: the PWP loader kept all 17 rules unchanged, all three contests validate, no contest pins a template version, each contest's script has no gaps, and the PWP script ran on the 16 test agents (all right). The builder shows no placeholders for Derivation or Milestone rules.
 
-- Then, on request: MDRT_01's two COT routes moved from MDRT_FYP_RULE and MDRT_FYC_RULE to COT_FYP_RULE (DERIVED_FYP ≥ 1,195,200) and COT_FYC_RULE (DERIVED_FYC ≥ 398,400). Its route values (434,333 and 343,434) are the user's own and were left as they are. MDRT_01 still has 0 issues.
+- Then, on request: MDRT_01's two COT routes moved from MDRT_FYP_RULE and MDRT_FYC_RULE to COT_FYP_RULE (DERIVED_FYP ≥ 1,195,200) and COT_FYC_RULE (DERIVED_FYC ≥ 398,400). MDRT_01 still has 0 issues. The user then asked for the COT route values to match: they're now 1,195,200 (FYP) and 398,400 (FYC), up from 434,333 and 343,434.
 
 **Next:** open question 24 (what the Base Metric, Derived Metric Name and Milestone Value fields are for now) and 23 (contest dates in rule SQL).
 
