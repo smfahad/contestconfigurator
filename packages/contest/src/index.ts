@@ -39,13 +39,15 @@ export interface Reward {
   recurrence: string | null;
   rule: RuleRef | null;
 }
-export interface Milestone { id: string; priority: number | null; name: string; routes: Route[]; rewards: Reward[] }
+export interface Milestone { id: string; priority: number | null; name: string; routes: Route[] }
 export interface RewardDefinition { id: string; milestones: Milestone[] }
 export interface ContestConfig {
   segments: Segment[];
   metrics: Metric[];
   gates: Gate[];
   reward_definitions: RewardDefinition[];
+  /** One list for the whole contest, shared by every reward definition (D-062) */
+  rewards: Reward[];
   total_rewards: string | null;
   content: { logo: FileRef | null; brochure: FileRef | null; notes: string };
 }
@@ -97,12 +99,12 @@ export const emptyMetric = (): Metric => ({ id: newId(), base_metric: null, deri
 export const emptyGate = (): Gate => ({ id: newId(), segment_ids: [], criteria_name: '', rule: null });
 export const emptyRoute = (): Route => ({ id: newId(), segment_ids: [], derived_names: [], value: null, rule: null });
 export const emptyReward = (): Reward => ({ id: newId(), type: null, object_value: '', resolution: null, cap_value: null, cap_instance: null, recurrence: null, rule: null });
-export const emptyMilestone = (priority: number | null = null): Milestone => ({ id: newId(), priority, name: '', routes: [emptyRoute()], rewards: [emptyReward()] });
+export const emptyMilestone = (priority: number | null = null): Milestone => ({ id: newId(), priority, name: '', routes: [emptyRoute()] });
 export const emptyDefinition = (): RewardDefinition => ({ id: newId(), milestones: [emptyMilestone(1)] });
 export function emptyConfig(): ContestConfig {
   return {
     segments: [emptySegment()], metrics: [emptyMetric()], gates: [], reward_definitions: [emptyDefinition()],
-    total_rewards: null, content: { logo: null, brochure: null, notes: '' },
+    rewards: [emptyReward()], total_rewards: null, content: { logo: null, brochure: null, notes: '' },
   };
 }
 export function emptyDoc(): ContestDoc {
@@ -114,11 +116,22 @@ export function emptyDoc(): ContestDoc {
 /** Fills anything missing, so older or partial drafts load safely */
 export function normaliseConfig(c: Partial<ContestConfig> | null | undefined): ContestConfig {
   const e = emptyConfig();
+  // Rewards used to sit on each milestone. They move, ids and all, to the contest's one list (D-062)
+  const moved: Reward[] = [];
+  const reward_definitions = (c?.reward_definitions ?? e.reward_definitions).map(d => ({
+    ...d,
+    milestones: d.milestones.map(m => {
+      const { rewards, ...rest } = m as Milestone & { rewards?: Reward[] };
+      if (rewards) moved.push(...rewards);
+      return rest;
+    }),
+  }));
   return {
     segments: c?.segments ?? e.segments,
     metrics: c?.metrics ?? e.metrics,
     gates: c?.gates ?? [],
-    reward_definitions: c?.reward_definitions ?? e.reward_definitions,
+    reward_definitions,
+    rewards: c ? [...(c.rewards ?? []), ...moved] : e.rewards,
     total_rewards: c?.total_rewards ?? null,
     content: { ...e.content, ...(c?.content || {}) },
   };
@@ -137,10 +150,8 @@ export function ruleRefs(c: ContestConfig): { usage: string; ref: RuleRef }[] {
   c.segments.forEach(s => add(`segment:${s.id}`, s.agent_rule));
   c.metrics.forEach(m => add(`metric:${m.id}`, m.rule));
   c.gates.forEach(g => add(`gate:${g.id}`, g.rule));
-  c.reward_definitions.forEach(d => d.milestones.forEach(m => {
-    m.routes.forEach(r => add(`route:${r.id}`, r.rule));
-    m.rewards.forEach(w => add(`reward:${w.id}`, w.rule));
-  }));
+  c.reward_definitions.forEach(d => d.milestones.forEach(m => m.routes.forEach(r => add(`route:${r.id}`, r.rule))));
+  c.rewards.forEach(w => add(`reward:${w.id}`, w.rule));
   return out;
 }
 
@@ -294,18 +305,18 @@ export function validateStep(step: StepKey, d: ContestDoc, ctx: ValidationContex
           else if (r.value < 0) add(`${rp}.value`, 'Must be 0 or more');
           rule(r.rule, 'MILESTONE', `${rp}.rule`, true);
         });
-        if (!m.rewards.length) add(p, 'Add at least one reward');
-        m.rewards.forEach(w => {
-          const wp = `rewards.${w.id}`;
-          lov('REWARD_TYPE', w.type, `${wp}.type`, 'a reward type');
-          if (!w.object_value.trim()) add(`${wp}.object_value`, 'Enter the reward');
-          lov('REWARD_RESOLUTION', w.resolution, `${wp}.resolution`, 'a resolution');
-          if (w.cap_value == null || !Number.isInteger(w.cap_value) || w.cap_value < 1) add(`${wp}.cap_value`, 'Enter a whole number from 1');
-          lov('REWARD_CAP_INSTANCE', w.cap_instance, `${wp}.cap_instance`, 'a cap instance');
-          lov('RECURRENCE', w.recurrence, `${wp}.recurrence`, 'a recurrence');
-          rule(w.rule, 'REWARD', `${wp}.rule`, true);
-        });
       });
+    });
+    if (!c.rewards.length) add('rewards', 'Add at least one reward');
+    c.rewards.forEach(w => {
+      const wp = `rewards.${w.id}`;
+      lov('REWARD_TYPE', w.type, `${wp}.type`, 'a reward type');
+      if (!w.object_value.trim()) add(`${wp}.object_value`, 'Enter the reward');
+      lov('REWARD_RESOLUTION', w.resolution, `${wp}.resolution`, 'a resolution');
+      if (w.cap_value == null || !Number.isInteger(w.cap_value) || w.cap_value < 1) add(`${wp}.cap_value`, 'Enter a whole number from 1');
+      lov('REWARD_CAP_INSTANCE', w.cap_instance, `${wp}.cap_instance`, 'a cap instance');
+      lov('RECURRENCE', w.recurrence, `${wp}.recurrence`, 'a recurrence');
+      rule(w.rule, 'REWARD', `${wp}.rule`, true);
     });
     lov('TOTAL_REWARDS', c.total_rewards, 'total_rewards', 'how rewards add up');
   }

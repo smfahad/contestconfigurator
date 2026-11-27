@@ -96,8 +96,6 @@ await tx(async c => {
     id: newId(), priority, name,
     routes: ([['Derived FYP', fyp], ['Derived FYC', fyc], ['Derived Total Income', income]] as const).map(([m, value]) =>
       ({ ...emptyRoute(), segment_ids: both, derived_names: [m], value, rule: ref('MILESTONE_REACHED') })),
-    rewards: [{ ...emptyReward(), type: 'DIGITAL_RECOGNITION', object_value: `${name} Status Level`, resolution: 'HIGHEST_TIER_WINS',
-      cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: ref('HIGHEST_MDRT_MILESTONE') }],
   });
   const config: ContestConfig = {
     segments: [
@@ -117,6 +115,9 @@ await tx(async c => {
       milestone(2, 'COT', 1195200, 398400, 690300),
       milestone(3, 'MDRT', 398400, 132800, 230100),
     ] }],
+    // One list for the whole contest (D-062): the reward rule decides who earns it
+    rewards: [{ ...emptyReward(), type: 'DIGITAL_RECOGNITION', object_value: 'MDRT Status Level', resolution: 'HIGHEST_TIER_WINS',
+      cap_value: 1, cap_instance: 'PER_PARTICIPANT', recurrence: 'ONCE', rule: ref('HIGHEST_MDRT_MILESTONE') }],
     total_rewards: 'HIGHEST',
     content: { logo: null, brochure: null, notes: 'Example contest built from Contest Column.xlsx.' },
   };

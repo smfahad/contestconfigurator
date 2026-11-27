@@ -102,15 +102,15 @@ These are rows. **+ New Qualifications** adds a row and the bin icon deletes one
 
 Before an agent can reach **any** milestone, every common qualification that covers one of their segments must be Y.
 
-### 4.2 Reward Definition: milestones, routes and rewards (D-033)
+### 4.2 Reward Definition: milestones and routes (D-033)
 
-A contest can have **several Reward Definition blocks** (D-038), for example one for MDRT tiers and one for a separate incentive. Each block holds the following.
+A contest can have **several Reward Definition blocks** (D-038), for example one for MDRT tiers and one for a separate incentive. Each block holds milestones and their routes. Rewards are one list for the whole contest, after every block (D-062).
 
 ```
-Reward Definition
+Reward Definition                          "+ New Reward Definition"
 └── Milestone (MDRT, COT, TOT…)            "+ New Milestone"
-    ├── Route 1, Route 2…                  "+ New Alternate Route": other ways to reach the same milestone
-    └── Reward 1, Reward 2…                "+ Add Reward": what reaching the milestone earns (D-036)
+    └── Route 1, Route 2…                  "+ New Alternate Route": other ways to reach the same milestone
+Reward 1, Reward 2…                        "+ New Reward": one list, shared by every Reward Definition (D-062)
 ```
 
 **Milestone and route fields**
@@ -126,7 +126,11 @@ Reward Definition
 
 An agent reaches a milestone when they pass the common gates **and** at least one route applies to their segment and its rule is Y.
 
-**Reward fields** (each milestone has its own reward cards)
+### 4.3 Reward (D-062)
+
+Rewards are one list for the whole contest, shared by every Reward Definition block. They aren't tied to a milestone: each reward's rule decides who earns it, and the rule can read the milestone rules (for example "the agent's highest milestone is TOT").
+
+**Reward fields**
 
 | Field | Type | Rules |
 |---|---|---|
@@ -136,9 +140,9 @@ An agent reaches a milestone when they pass the common gates **and** at least on
 | Reward Cap Value * | Whole number ≥ 1 | |
 | Reward Cap Instance * | `REWARD_CAP_INSTANCE` list | |
 | Recurrence * | `RECURRENCE` list | |
-| Reward Rule * | Rule picker with **+ Add Rule** | An extra Yes / No condition with purpose Reward. Once the milestone is reached, the agent gets this reward only if the rule is Y. For example, "Highest MDRT Milestone" gives the status only for the agent's highest milestone (D-037). |
+| Reward Rule * | Rule picker with **+ Add Rule** | A Yes / No rule with purpose Reward. The agent earns the reward when it is Y. For example, "Highest MDRT Milestone" is Y when MDRT is the agent's highest milestone (D-062, which replaces D-036 and D-037). |
 
-### 4.3 Reward Qualifications (Consolidated)
+### 4.4 Reward Qualifications (Consolidated)
 
 | Field | Type | Rules |
 |---|---|---|

@@ -194,26 +194,6 @@ function MilestoneBlock({ m, def, index }: { m: Milestone; def: RewardDefinition
         );
       })}
       <AddLink dark onClick={() => { m.routes.push(emptyRoute()); changed(); }}>New Alternate Route</AddLink>
-      {m.rewards.map((w, wi) => {
-        const wp = `rewards.${w.id}`;
-        return (
-          <WCard key={w.id} title={`${m.name || 'Milestone'} · Reward ${wi + 1}`} deleteLabel="Delete reward"
-            onDelete={m.rewards.length > 1 ? () => { m.rewards.splice(wi, 1); changed(); } : undefined}>
-            <div className="grid3">
-              <F label="Reward Type" required path={`${wp}.type`}><LovSelect list="REWARD_TYPE" label="Reward Type" value={w.type} onChange={v => { w.type = v; changed(); }} /></F>
-              <F label="Reward Object/Value" required path={`${wp}.object_value`}>
-                <TextInput label="Reward Object/Value" placeholder="Enter Reward Name" value={w.object_value} maxLength={120} onChange={v => { w.object_value = v; changed(); }} />
-              </F>
-              <F label="Reward Resolution" required path={`${wp}.resolution`}><LovSelect list="REWARD_RESOLUTION" label="Reward Resolution" value={w.resolution} onChange={v => { w.resolution = v; changed(); }} /></F>
-              <F label="Reward Cap Value" required path={`${wp}.cap_value`}><NumInput aria-label="Reward Cap Value" value={w.cap_value} onChange={v => { w.cap_value = v; changed(); }} /></F>
-              <F label="Reward Cap Instance" required path={`${wp}.cap_instance`}><LovSelect list="REWARD_CAP_INSTANCE" label="Reward Cap Instance" value={w.cap_instance} onChange={v => { w.cap_instance = v; changed(); }} /></F>
-              <F label="Recurrence" required path={`${wp}.recurrence`}><LovSelect list="RECURRENCE" label="Recurrence" placeholder="Choose Option" value={w.recurrence} onChange={v => { w.recurrence = v; changed(); }} /></F>
-              <F label="Reward Rule" required path={`${wp}.rule`}><RuleSelect label="Reward Rule" purpose="REWARD" value={w.rule} onChange={v => { w.rule = v; changed(); }} /></F>
-            </div>
-          </WCard>
-        );
-      })}
-      <AddLink onClick={() => { m.rewards.push(emptyReward()); changed(); }}>Add Reward</AddLink>
     </div>
   );
 }
@@ -256,6 +236,31 @@ export function RewardsStep() {
       </WCard>
     ))}
     <AddLink dark onClick={() => { c.reward_definitions.push(emptyDefinition()); changed(); }}>New Reward Definition</AddLink>
+
+    {/* One list for the whole contest, shared by every reward definition; the reward rule decides who earns it (D-062) */}
+    {err('rewards') && <div className="banner error">{err('rewards')}</div>}
+    {c.rewards.map((w, wi) => {
+      const wp = `rewards.${w.id}`;
+      return (
+        <WCard key={w.id} title={c.rewards.length > 1 ? `Reward ${wi + 1}` : 'Reward'} deleteLabel="Delete reward" canCollapse
+          onDelete={c.rewards.length > 1 ? () => { c.rewards.splice(wi, 1); changed(); } : undefined}>
+          <div className="grid3">
+            <F label="Reward Type" required path={`${wp}.type`}><LovSelect list="REWARD_TYPE" label="Reward Type" value={w.type} onChange={v => { w.type = v; changed(); }} /></F>
+            <F label="Reward Object/Value" required path={`${wp}.object_value`}>
+              <TextInput label="Reward Object/Value" placeholder="Enter Reward Name" value={w.object_value} maxLength={120} onChange={v => { w.object_value = v; changed(); }} />
+            </F>
+            <F label="Reward Resolution" required path={`${wp}.resolution`}><LovSelect list="REWARD_RESOLUTION" label="Reward Resolution" value={w.resolution} onChange={v => { w.resolution = v; changed(); }} /></F>
+            <F label="Reward Cap Value" required path={`${wp}.cap_value`}><NumInput aria-label="Reward Cap Value" value={w.cap_value} onChange={v => { w.cap_value = v; changed(); }} /></F>
+            <F label="Reward Cap Instance" required path={`${wp}.cap_instance`}><LovSelect list="REWARD_CAP_INSTANCE" label="Reward Cap Instance" value={w.cap_instance} onChange={v => { w.cap_instance = v; changed(); }} /></F>
+            <F label="Recurrence" required path={`${wp}.recurrence`}><LovSelect list="RECURRENCE" label="Recurrence" placeholder="Choose Option" value={w.recurrence} onChange={v => { w.recurrence = v; changed(); }} /></F>
+            <F label="Reward Rule" required path={`${wp}.rule`} help="Who earns this reward. It can read the milestone rules.">
+              <RuleSelect label="Reward Rule" purpose="REWARD" value={w.rule} onChange={v => { w.rule = v; changed(); }} />
+            </F>
+          </div>
+        </WCard>
+      );
+    })}
+    <AddLink dark onClick={() => { c.rewards.push(emptyReward()); changed(); }}>New Reward</AddLink>
 
     <WCard title="Reward Qualifications (Consolidated)" canCollapse>
       <div className="grid3">

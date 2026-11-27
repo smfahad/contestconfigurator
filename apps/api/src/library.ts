@@ -2,7 +2,7 @@ import {
   combinedPy, combinedSql, compileRule, computeStages,
   type Catalogue, type CompiledRule, type DependsOn, type PublishedRule, type RuleDefinition, type RuleKind, type RulePart,
 } from '@cc/rule-engine';
-import { ruleRefs, withLatestRules, type ContestConfig } from '@cc/contest';
+import { normaliseConfig, ruleRefs, withLatestRules, type ContestConfig } from '@cc/contest';
 import { HttpError, one, q, type Db } from './db.ts';
 
 /* Loading what the rule engine needs, and publishing rules. Shared by the routes and the seed. */
@@ -155,7 +155,7 @@ export async function moveDraftContests(db: Db, ruleIds: string[]) {
     WHERE c.status = 'DRAFT' AND cr.rule_id = ANY($1::uuid[])`, [ruleIds]);
   const moved: { id: string; name: string; uses: number }[] = [];
   for (const k of contests) {
-    const { config, moved: n } = withLatestRules(k.config as ContestConfig, latest);
+    const { config, moved: n } = withLatestRules(normaliseConfig(k.config as ContestConfig), latest);
     if (!n) continue;
     await q(db, 'UPDATE contest SET config = $2, updated_at = now() WHERE id = $1', [k.id, JSON.stringify(config)]);
     await q(db, 'DELETE FROM contest_rule WHERE contest_id = $1', [k.id]);

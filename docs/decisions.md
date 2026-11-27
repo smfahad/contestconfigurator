@@ -150,11 +150,11 @@ A milestone rule uses **Derived metric** and **Milestone value** placeholders, w
 *29 Oct 2026 · user*
 If a route picks several derived metrics, their total is checked against the milestone value. Separate ways to qualify use alternate routes instead.
 
-### D-036 · Each milestone has its own rewards
+### D-036 · Each milestone has its own rewards (superseded by D-062)
 *29 Oct 2026 · user*
 Reaching a milestone by any route earns that milestone's reward cards.
 
-### D-037 · Reward Rule is an extra Yes / No condition
+### D-037 · Reward Rule is an extra Yes / No condition (superseded by D-062)
 *29 Oct 2026 · user*
 After the milestone is reached, an agent gets the reward only if the reward rule (purpose Reward) is Y.
 
@@ -290,3 +290,13 @@ The user's DERIVED_MDRT_FYP formula reads "IF 100% of ytd_fyp_combined + 10% of 
 
 A calculated rule can't read fact-table columns, so DERIVED_MDRT_FYP reads four General aggregates that just add up each column per agent over the contest period. All the weights and the threshold sit in the one formula. The earlier helpers (RUL-30, RUL-31), which had the weights inside them, were archived. The health check now reports the running commit (`RENDER_GIT_COMMIT`), so a deploy can be confirmed without the demo password.
 
+
+### D-062 · Rewards are one list for the contest, earned by their reward rule
+*27 Nov 2026 · user*
+The user's updated Rewards Qualification screen has Reward Definition blocks for milestones and routes only, with a Reward section and "+ New Reward" after them. Rewards aren't specific to a milestone or a Reward Definition block: they are one list for the whole contest (`config.rewards`). Asked whether rewards should belong to each block or to the contest, the user chose the contest.
+
+An agent earns a reward when its reward rule (purpose Reward, Yes / No) is Y. There's no longer a "milestone reached" condition in front of it, so the rule says who qualifies, for example "the highest milestone is TOT". Supersedes D-036 and D-037.
+
+Older contests are moved when they're read: `normaliseConfig` lifts every milestone's rewards into the list, in order, keeping their ids, so the `reward:<id>` rows in `contest_rule` still match. Checked read-only on all 22 production contests: every reward moved, and none was lost or duplicated. A contest is saved in the new shape the next time it's saved. **This changes what existing contests mean:** a reward that used to need its milestone reached now only needs its rule. In MDRT 2026 the three status rewards all use "Highest MDRT Milestone", so an agent whose highest milestone is MDRT now earns all three until they're edited.
+
+The PySpark export lists rewards once (`REWARD1`, `REWARD2`…) and works out `REWARDn_EARNED` from each reward rule. A reward with no rule is never earned and is listed under "To check before running".

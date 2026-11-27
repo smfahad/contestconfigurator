@@ -27,6 +27,8 @@ export interface PipelineDoc {
   metrics: (Metric & { derived_column: string; base: { code: string; label: string; parent: string; attribute: string } | null })[];
   gates: Gate[];
   reward_definitions: { id: string; milestones: ExportMilestone[] }[];
+  /** One list for the whole contest (D-062) */
+  rewards: Reward[];
   total_rewards: string | null;
   /** Keyed by rule_version_id: the pinned versions and every version they read */
   rules: Record<string, PipelineRule>;
@@ -113,10 +115,11 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
 
   /* ---------- Reward settings, for the pipeline to apply ---------- */
   const rewardRows: string[] = [];
-  doc.reward_definitions.forEach((d, di) => d.milestones.forEach((m, mi) => m.rewards.forEach((w: Reward, wi) => {
-    rewardRows.push(`    ${py(`RD${di + 1}_M${mi + 1}_REWARD${wi + 1}`)}: {"milestone": ${py(m.name)}, "type": ${py(w.type)}, "object_value": ${py(w.object_value)}, `
+  const rewards = doc.rewards ?? [];
+  rewards.forEach((w: Reward, wi) => {
+    rewardRows.push(`    ${py(`REWARD${wi + 1}`)}: {"type": ${py(w.type)}, "object_value": ${py(w.object_value)}, `
       + `"resolution": ${py(w.resolution)}, "cap_value": ${w.cap_value ?? 'None'}, "cap_instance": ${py(w.cap_instance)}, "recurrence": ${py(w.recurrence)}},`);
-  })));
+  });
   out('', '# Reward options, as set in the contest. The pipeline applies these; this script only lists them.',
     'REWARD_SETTINGS = {', ...rewardRows, '}', `TOTAL_REWARDS = ${py(doc.total_rewards)}`);
 
@@ -133,7 +136,8 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
   doc.segments.forEach(s => use(s.agent_rule?.rule_version_id));
   doc.metrics.forEach(m => use(m.rule?.rule_version_id));
   doc.gates.forEach(g => use(g.rule?.rule_version_id));
-  doc.reward_definitions.forEach(d => d.milestones.forEach(m => { m.routes.forEach(r => use(r.rule?.rule_version_id)); m.rewards.forEach(w => use(w.rule?.rule_version_id)); }));
+  doc.reward_definitions.forEach(d => d.milestones.forEach(m => m.routes.forEach(r => use(r.rule?.rule_version_id))));
+  rewards.forEach(w => use(w.rule?.rule_version_id));
 
   out('', '# ---- Rules: one function per rule version the contest uses ----',
     '# Each returns AGENT_CODE and VALUE. Everything the rule reads is built in, from the exact',
@@ -224,7 +228,7 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
   });
   out(`results = results.withColumn("QUALIFIED", ${gateCols.length ? gateCols.map(x => `F.col(${py(x)})`).join(' & ') : 'F.lit(True)'})`);
 
-  /* ---------- 4 and 5. Milestones and rewards ---------- */
+  /* ---------- 4. Milestones ---------- */
   const keep = ['AGENT_CODE', ...segCols, ...derived, ...gateCols, 'QUALIFIED'];
   doc.reward_definitions.forEach((d, di) => {
     out('', '', `# ---- 4. Milestones${doc.reward_definitions.length > 1 ? `, reward definition ${di + 1}` : ''} ----`,
@@ -259,18 +263,19 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
     out('', `# ${highest}: the reached milestone with the lowest priority number (priority 1 is the top tier, D-033; see open question 12)`,
       `results = results.withColumn(${py(highest)}, F${ranked.length ? ranked.map(x => `.when(F.col(${py(x.col)}), F.lit(${py(x.m.name)}))`).join('') : '.lit(None)'}${ranked.length ? '.otherwise(F.lit(None))' : ''})`);
     keep.push(highest);
+  });
 
-    out('', `# ---- 5. Rewards${doc.reward_definitions.length > 1 ? `, reward definition ${di + 1}` : ''} ----`,
-      '# A reward is earned when its milestone is reached and its reward rule, if any, is Y (D-036, D-037).');
-    d.milestones.forEach((m, mi) => m.rewards.forEach((w, wi) => {
-      const r = byVersionId(w.rule?.rule_version_id), col = `RD${di + 1}_M${mi + 1}_REWARD${wi + 1}_EARNED`, tmp = `__${col.toLowerCase()}`;
-      const reachedCol = `RD${di + 1}_M${mi + 1}_${slug(m.name)}_REACHED`;
-      out(`# ${col}: ${oneLine(w.type) || 'Reward'} "${oneLine(w.object_value)}" for ${oneLine(m.name)}, reward rule ${r ? ref(r) : 'none'}`);
-      if (r) out(`results = results.join(${call(r, 'agents')}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`,
-        `results = results.withColumn(${py(col)}, F.col(${py(reachedCol)}) & ${isY(tmp)})`);
-      else out(`results = results.withColumn(${py(col)}, F.col(${py(reachedCol)}))`);
-      keep.push(col);
-    }));
+  /* ---------- 5. Rewards ---------- */
+  out('', '', '# ---- 5. Rewards ----',
+    '# Rewards are one list for the whole contest, shared by every reward definition. A reward is',
+    '# earned when its reward rule is Y; the rule can read the milestone rules it depends on (D-062).');
+  rewards.forEach((w, wi) => {
+    const r = byVersionId(w.rule?.rule_version_id), col = `REWARD${wi + 1}_EARNED`, tmp = `__${col.toLowerCase()}`;
+    out(`# ${col}: ${oneLine(w.type) || 'Reward'} "${oneLine(w.object_value)}", reward rule ${r ? ref(r) : '«none»'}`);
+    if (r) out(`results = results.join(${call(r, 'agents')}.withColumnRenamed("VALUE", ${py(tmp)}), "AGENT_CODE", "left")`,
+      `results = results.withColumn(${py(col)}, ${isY(tmp)})`);
+    else { todo.push(`Reward ${wi + 1} has no reward rule, so nobody earns it.`); out(`results = results.withColumn(${py(col)}, F.lit(False))`); }
+    keep.push(col);
   });
 
   out('', '', '# ---- Result: one row per agent ----', 'result = results.select(', ...keep.map(k => `    ${py(k)},`), ')');

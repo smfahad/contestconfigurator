@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  derivedColumn, emptyDoc, emptyMilestone, emptyRoute, parseParticipants, routeLabel, tabFor, validateStep,
+  derivedColumn, emptyDoc, emptyMilestone, emptyRoute, normaliseConfig, parseParticipants, ruleRefs, routeLabel, tabFor, validateStep,
   type ContestDoc, type ValidationContext,
 } from '../src/index.ts';
 
@@ -60,4 +60,24 @@ test('participant CSV parsing', () => {
   assert.equal(p.duplicates, 1);
   assert.deepEqual(p.errors, ['Line 6: "bad id!" isn\'t a valid agent ID']);
   assert.match(parseParticipants('NAME\nA1').errors[0], /header AGENT_ID or AGENT_CODE/);
+});
+
+test('rewards are one list for the contest; older drafts with rewards on milestones move them across (D-062)', () => {
+  const w = (id: string) => ({ id, type: 'DIGITAL_RECOGNITION', object_value: id, resolution: null, cap_value: 1, cap_instance: null, recurrence: null,
+    rule: { rule_id: `r-${id}`, rule_version_id: `v-${id}` } });
+  const old: any = { segments: [], metrics: [], gates: [], total_rewards: null, reward_definitions: [
+    { id: 'd1', milestones: [{ ...emptyMilestone(1), rewards: [w('a'), w('b')] }, { ...emptyMilestone(2), rewards: [w('c')] }] },
+    { id: 'd2', milestones: [{ ...emptyMilestone(1), rewards: [] }] },
+  ] };
+  const c = normaliseConfig(old);
+  assert.deepEqual(c.rewards.map(x => x.id), ['a', 'b', 'c']);
+  assert.ok(c.reward_definitions.every(d => d.milestones.every(m => !('rewards' in m))));
+  // Ids are kept, so the contest_rule rows keyed reward:<id> still match
+  assert.deepEqual(ruleRefs(c).filter(r => r.usage.startsWith('reward:')).map(r => r.usage), ['reward:a', 'reward:b', 'reward:c']);
+  assert.deepEqual(normaliseConfig(c), c, 'a second pass changes nothing');
+  assert.equal(normaliseConfig(null).rewards.length, 1, 'a new contest starts with one empty reward');
+
+  const d = emptyDoc();
+  d.config.rewards = [];
+  assert.ok(msgs(d, 'rewards').includes('rewards: Add at least one reward'));
 });

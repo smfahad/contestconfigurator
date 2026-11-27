@@ -337,7 +337,7 @@ A rule that reads other rules has a `depends_on` like this:
 | `submission_different` | boolean | no | Whether the submission period differs from the contest period. |
 | `submission_start_date`, `submission_end_date` | date | no | The submission period, inside the contest period. Only used when `submission_different` is true. |
 | `status` | text | yes | `DRAFT` (being built), `PENDING_APPROVAL` (submitted) or `APPROVED` (locked). Scheduled, Ongoing and Ended aren't stored: they come from today's date compared with the contest dates. |
-| `config` | jsonb | yes | Wizard steps 2 to 6: segments, metrics, gates, reward definitions, total rewards and content. |
+| `config` | jsonb | yes | Wizard steps 2 to 6: segments, metrics, gates, reward definitions, rewards, total rewards and content. |
 | `submitted_at` | timestamptz | no | When it was submitted for approval. |
 | `approved_at` | timestamptz | no | When it was approved. |
 | `rejection_comment` | text | yes | Why it was last rejected. Blank otherwise. |
@@ -483,9 +483,9 @@ erDiagram
     config ||--o{ gate : gates
     config ||--o{ reward_definition : reward_definitions
     config ||--|| content : content
+    config ||--o{ reward : rewards
     reward_definition ||--o{ milestone : milestones
     milestone ||--o{ route : routes
-    milestone ||--o{ reward : rewards
     metric }o..o{ segment : "segment_ids"
     gate }o..o{ segment : "segment_ids"
     route }o..o{ segment : "segment_ids"
@@ -562,7 +562,8 @@ erDiagram
 | **config** | `segments` | segment[] | Agent Eligibility step. At least one. |
 | | `metrics` | metric[] | Metrics Derivation step. |
 | | `gates` | gate[] | Common qualifications on the Rewards Qualification step. |
-| | `reward_definitions` | reward_definition[] | Rewards Qualification step. |
+| | `reward_definitions` | reward_definition[] | Rewards Qualification step: milestones and routes. |
+| | `rewards` | reward[] | One list for the whole contest, shared by every reward definition (D-062). |
 | | `total_rewards` | string | How several reward definitions combine for an agent (`TOTAL_REWARDS` code). |
 | | `content` | content | Content step. |
 | **segment** | `id` | string | |
@@ -586,7 +587,6 @@ erDiagram
 | | `priority` | int | The milestone's order, for example 1, 2, 3. |
 | | `name` | string | For example MDRT, COT or TOT. |
 | | `routes` | route[] | The ways to reach the milestone. |
-| | `rewards` | reward[] | What reaching it earns. |
 | **route** | `id` | string | |
 | | `segment_ids` | string[] | The segments the route applies to. |
 | | `derived_names` | string[] | The metrics checked, by `derived_name`. Several are added together. |
@@ -643,18 +643,18 @@ From MDRT 2026, cut down to one item of each list:
         "derived_names": ["Derived FYP"],
         "value": 2390400,
         "rule": { "rule_id": "48645edf-8f34-4aee-8b40-7762d1c84ff5", "rule_version_id": "90bf65e8-d8eb-451f-a732-bae5cdc78078" }
-      }],
-      "rewards": [{
-        "id": "y281oo4o",
-        "type": "DIGITAL_RECOGNITION",
-        "object_value": "TOT Status Level",
-        "resolution": "HIGHEST_TIER_WINS",
-        "cap_value": 1,
-        "cap_instance": "PER_PARTICIPANT",
-        "recurrence": "ONCE",
-        "rule": { "rule_id": "cf963f44-174b-4ea2-9fb6-d34b2239e4ca", "rule_version_id": "9992776e-c658-4ded-9d74-c6e834c6e3d6" }
       }]
     }]
+  }],
+  "rewards": [{
+    "id": "y281oo4o",
+    "type": "DIGITAL_RECOGNITION",
+    "object_value": "MDRT Status Level",
+    "resolution": "HIGHEST_TIER_WINS",
+    "cap_value": 1,
+    "cap_instance": "PER_PARTICIPANT",
+    "recurrence": "ONCE",
+    "rule": { "rule_id": "cf963f44-174b-4ea2-9fb6-d34b2239e4ca", "rule_version_id": "9992776e-c658-4ded-9d74-c6e834c6e3d6" }
   }],
   "total_rewards": "HIGHEST",
   "content": { "logo": null, "brochure": null, "notes": "Example contest built from Contest Column.xlsx." }

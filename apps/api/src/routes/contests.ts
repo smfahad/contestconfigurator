@@ -143,6 +143,7 @@ async function exportDoc(id: string) {
     reward_definitions: c.reward_definitions.map(d => ({ ...d, milestones: d.milestones.map(m => ({
       ...m, routes: m.routes.map(r => ({ ...r, label: routeLabel(m, r, segName), derived_columns: r.derived_names.map(derivedColumn) })),
     })) })),
+    rewards: c.rewards,
     total_rewards: c.total_rewards,
     content: c.content,
     rules,

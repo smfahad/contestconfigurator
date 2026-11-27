@@ -54,13 +54,15 @@ export function testContest() {
     ],
     gates: [{ id: 'g1', segment_ids: [S2], criteria_name: 'Min TPC', rule: gate }],
     reward_definitions: [{ id: 'rd1', milestones: [
-      { id: 'tot', priority: 1, name: 'TOT', routes: [{ id: 'r1', segment_ids: [S1, S2], derived_names: ['FYP', 'FYC'], derived_columns: ['FYP', 'FYC'], value: 300000, rule: ms, label: 'TOT FYP + FYC Route' }],
-        rewards: [{ id: 'w1', type: 'DIGITAL_RECOGNITION', object_value: 'TOT badge', resolution: null, cap_value: null, cap_instance: null, recurrence: null, rule: null }] },
+      { id: 'tot', priority: 1, name: 'TOT', routes: [{ id: 'r1', segment_ids: [S1, S2], derived_names: ['FYP', 'FYC'], derived_columns: ['FYP', 'FYC'], value: 300000, rule: ms, label: 'TOT FYP + FYC Route' }] },
       { id: 'mdrt', priority: 2, name: 'MDRT', routes: [
         { id: 'r2', segment_ids: [S1], derived_names: ['FYP'], derived_columns: ['FYP'], value: 100000, rule: ms, label: 'MDRT FYP Route' },
-        { id: 'r3', segment_ids: [S3], derived_names: ['FYC'], derived_columns: ['FYC'], value: 20000, rule: ms, label: 'MDRT FYC Route' }],
-        rewards: [{ id: 'w2', type: 'DIGITAL_RECOGNITION', object_value: 'MDRT badge', resolution: 'HIGHEST_REWARD_WINS', cap_value: 1, cap_instance: 'PER_CONTEST', recurrence: null, rule: reward }] },
+        { id: 'r3', segment_ids: [S3], derived_names: ['FYC'], derived_columns: ['FYC'], value: 20000, rule: ms, label: 'MDRT FYC Route' }] },
     ] }],
+    rewards: [
+      { id: 'w1', type: 'DIGITAL_RECOGNITION', object_value: 'TOT badge', resolution: null, cap_value: null, cap_instance: null, recurrence: null, rule: null },
+      { id: 'w2', type: 'DIGITAL_RECOGNITION', object_value: 'MDRT badge', resolution: 'HIGHEST_REWARD_WINS', cap_value: 1, cap_instance: 'PER_CONTEST', recurrence: null, rule: reward },
+    ],
     total_rewards: 'HIGHEST',
     rules,
   };
