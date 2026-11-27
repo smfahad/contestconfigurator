@@ -123,3 +123,14 @@ Check whether your branch already has each of these. If it doesn't, ask the user
 - Renumber your own migrations after 004, and never edit one that's already applied.
 
 **When you're done,** report what you added, what you skipped and why, and the test results.
+
+## Part 3 · Added on 27 Nov 2026: rewards moved, and a new contest
+
+Two more changes landed on `main` after this prompt was written. Port them too.
+
+| Commits | Decision | What it does |
+|---|---|---|
+| `1345762` | D-062 | **Rewards are one list for the contest.** `Milestone.rewards` is gone; `ContestConfig.rewards` holds every reward, after all the Reward Definition blocks, with a "+ New Reward" button. A reward is earned when its reward rule is Y (no "milestone reached" condition any more). `normaliseConfig` lifts old milestone rewards into the list, keeping ids so `reward:<id>` usage rows still match. The export JSON gains `rewards`, and the PySpark script writes `REWARDn_EARNED`. |
+| `1c6d33f` | D-063 | **PWP 2027 contest from user story ARVIJ-225.** `apps/api/src/scripts/contests/pwp-2027.ts` and `npm run db:load-contest -- pwp`: catalogue additions (PERSISTENCY_FACT and new columns and values), 21 rules named `PWP_…`, and the contest. The seed runs it too. |
+
+**Urgent if you share the production Neon database:** contest PWP_2027 is saved in the new shape, with no `rewards` on its milestones. Code that reads `milestone.rewards` without a fallback will crash or show nothing for it. Port D-062 first, or at least read `config.rewards` when `milestone.rewards` is missing.
