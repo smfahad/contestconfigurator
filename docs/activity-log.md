@@ -16,6 +16,9 @@ One entry per session, newest first.
 - The loader now republishes only rules whose SQL or text changed. The first rehearsal caught it republishing everything (the comparison left out the rule number); fixed.
 - Rehearsed on a fresh copy of production: dry run, apply, rerun with no change, submit validation, wizard, and the PySpark script run end to end in sqlframe on 16 test agents (all right).
 
+- Applied to production after a snapshot (`backup-before-d064-2026-11-27`, expires 27 Dec 2026), once Render ran `ed48c05`.
+- At the user's request, cleared the "Highest MDRT Milestone" reward rule on the rewards of 765 (three) and MDRT_01 (two): with their milestones back, it stopped the TOT and COT rewards ever being earned. Each reward is now earned by its milestone. 765 stays Pending Approval; the change was made directly, as if it had been sent back, fixed and resubmitted. MDRT_01's MDRT reward keeps Highest Reward Wins, which the pipeline applies.
+
 **Next:** the data team on open questions 16 and 20; then 2027 MDRT Series, which needs no new code.
 
 ---
