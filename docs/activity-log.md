@@ -4,6 +4,20 @@ One entry per session, newest first.
 
 ---
 
+## 28 Nov 2026 (later): PRUMDA 2027 loaded from its user story
+
+**Asked:** evaluate the rest of the user stories and add those contests (the user confirmed "contests"). For 2027 MDRT Series, the user chose "Use 765 as it is".
+
+**Done:**
+- Read the five remaining stories. ARVIJ-221 matches 765's 18 rules apart from the rookie window (open question 25). PRUMDA fits with metric store columns. Presidents' Club, Top Achievers and RAAP need rankings and recruit counts.
+- D-067: PRUMDA_2027 (Draft) with 17 `PRUMDA_` rules, two segments, four metric cards, four milestones with direct unit and group routes, and one reward (the final recognition). Four columns added to METRIC_STORE.
+- The PWP loader's shared parts moved to `apps/api/src/scripts/contests/loader.ts`; PWP and PRUMDA are definitions on it. The seed loads both and rebuilds the combined code.
+- Rehearsed on a copy of production (PWP kept all 17 rules, PRUMDA passed the submit checks), ran the PRUMDA script on 15 test leaders and the Reward rule's stored SQL on its own (all right both ways), then loaded it into production after a Neon snapshot.
+
+**Next:** how to handle rankings and recruit counts for the last three stories (open question 21), PRUMDA's metric store columns (20), dates (18) and the 2027 rookie window (25).
+
+---
+
 ## 28 Nov 2026: templates removed from the rule builder
 
 **Asked:** "Yes, remove them": take the Base metric, Derived metric and Milestone value placeholders out of the rule builder, archive the template rules, and move MDRT_01's metric cards to complete rules.

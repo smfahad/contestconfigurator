@@ -1,7 +1,7 @@
-import { C, G, call, compileRule, fld, kase, lit, nlit, tlit, type CatalogueType, type Purpose, type RuleDefinition } from '@cc/rule-engine';
-import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
-import { one, q, type Db } from '../../db.ts';
-import { engineContext, publishRule, takenOutputs } from '../../library.ts';
+import { C, G, call, fld, kase, lit, nlit, tlit } from '@cc/rule-engine';
+import { emptyReward, emptyRoute, newId, type ContestConfig } from '@cc/contest';
+import type { Db } from '../../db.ts';
+import { def, eq, gte, isIn, loadStoryContest, money, ruleMaker, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
 
 /*
  * Prudential Wealth Planner (PWP) 2027, from user story ARVIJ-225 (signed off 20 Nov 2026).
@@ -23,11 +23,8 @@ import { engineContext, publishRule, takenOutputs } from '../../library.ts';
 export const PWP_BULLETIN = 'PWP_2027';
 const STORY = 'PWP 2027 (ARVIJ-225)';
 
-type Field = { name: string; label: string; type: CatalogueType; values?: string[]; description?: string };
-const YN = [{ value: 'Y', label: 'Yes' }, { value: 'N', label: 'No' }];
-
 /** Catalogue the PWP rules read that the example catalogue didn't have */
-export const PWP_CATALOGUE = {
+export const PWP_CATALOGUE: StoryCatalogue = {
   tables: [{
     code: 'PERSISTENCY_FACT', label: 'Persistency', physical_name: 'gold.contest.persistency_fact', grain: 'One row per policy', role: 'FACT',
     description: 'Premium and contribution amounts for IPR. The metric store is the source of truth.',
@@ -39,37 +36,29 @@ export const PWP_CATALOGUE = {
       { name: 'CURRENT_YEAR_AMP_AMC', label: 'Current year annual modal premium / contribution', type: 'NUMBER', description: 'Current-year IPR: due' },
       { name: 'TAX_AMOUNT', label: 'Tax amount', type: 'NUMBER', description: 'Taken off both sides of the IPR' },
       { name: 'PSA_FLAG', label: 'PSA flag', type: 'ENUM', values: ['Y', 'N'] },
-    ] as Field[],
+    ],
   }],
   fields: {
     AGENT_FACT: [
       { name: 'STATUS', label: 'Agent status', type: 'ENUM', values: ['ACTIVE', 'INACTIVE', 'TERMINATED'] },
       { name: 'BUSINESSUNITNAME', label: 'Business unit', type: 'ENUM', values: ['PAMB', 'PBTB'] },
-    ] as Field[],
+    ],
     PRODUCTION_FACT: [
       { name: 'BUSINESS_TYPE', label: 'Business type', type: 'ENUM', values: ['NEW BUSINESS', 'RENEWAL'], description: 'Group business counts only new business' },
-    ] as Field[],
-  } as Record<string, Field[]>,
+    ],
+  },
   /** Values the PWP rules pick that existing columns didn't list */
   values: {
     'PRODUCTION_FACT.PRODUCT_NAME': ['PruBSN Anugerah MedicAllocator'],
     'PRODUCTION_FACT.PRODUCT_TYPE': ['Conventional Life', 'Family Takaful', 'Group Business'],
     'PRODUCTION_FACT.PREMIUM_TYPE': ['Single Premium'],
-  } as Record<string, string[]>,
+  },
   baseMetrics: [
     ['PERSISTENCY_FACT.PERSISTENCY_PREMIUM_CONTRIBUTION', 'IPR (Persistency)', { parent: 'PERSISTENCY_FACT', attribute: 'PERSISTENCY_PREMIUM_CONTRIBUTION' }],
-  ] as [string, string, Record<string, string>][],
+  ],
 };
 
-type PwpRule = { purpose: Purpose; name: string; output_column: string; description: string; definition: RuleDefinition };
-const def = (kind: RuleDefinition['kind'], parts: Partial<RuleDefinition>): RuleDefinition => ({
-  schema_version: 1, kind, source: null, condition: null, aggregate: null, expression: null, ...parts,
-});
-const r = (purpose: Purpose, name: string, output_column: string, description: string, definition: RuleDefinition): PwpRule =>
-  ({ purpose, name, output_column, description: `${STORY}. ${description}`, definition });
-const eq = (f: string, v: string) => C(f, 'EQ', lit(v));
-const isIn = (f: string, v: string[]) => C(f, 'IN', lit(v));
-const gte = (f: string, n: number) => C(f, 'GTE', lit(n));
+const r = ruleMaker(STORY);
 const api = () => fld('API');
 const tenPct = () => call('MULTIPLY', [api(), nlit(0.1)]);
 const minus = (a: string, b: string) => call('SUBTRACT', [fld(a), fld(b)]);
@@ -86,7 +75,7 @@ export const PWP_TIERS = [
 export const PWP_RETIRED = ['PWP_PREMIER_WP_REWARD', 'PWP_SENIOR_WP_REWARD', 'PWP_EXECUTIVE_WP_REWARD', 'PWP_PRUDENTIAL_WP_REWARD'];
 
 /** In dependency order, so each can be published after the ones it reads */
-export function pwpRules(): PwpRule[] {
+export function pwpRules(): StoryRule[] {
   return [
     // AC1: eligibility
     r('ELIGIBILITY', 'PWP_ROOKIE_AGENT_RULE', 'PWP_ROOKIE_AGENT_FLAG', 'Rule 2: agents appointed from 1 Oct 2025 to 31 Dec 2026 are rookies.',
@@ -136,7 +125,7 @@ export function pwpRules(): PwpRule[] {
 
     // AC3: Rules 7 to 10, one per tier, complete with the story's thresholds
     ...PWP_TIERS.slice().reverse().map((t, i) => r('MILESTONE', t.rule, t.flag,
-      `Rule ${7 + i}: ${t.name} needs eligibility, TPC of at least RM${t.tpc.toLocaleString('en-NZ')} and the IPR qualification.`,
+      `Rule ${7 + i}: ${t.name} needs eligibility, TPC of at least ${money(t.tpc)} and the IPR qualification.`,
       def('FLAG', { condition: G('ALL', [eq('PWP_ELIGIBLE_FLAG', 'Y'), gte('PWP_ELIGIBLE_TPC', t.tpc), eq('PWP_IPR_QUALIFIED_FLAG', 'Y')]) }))),
 
     // AC4: Rule 11, the contest's Reward Rule: the highest level reached
@@ -145,7 +134,6 @@ export function pwpRules(): PwpRule[] {
   ];
 }
 
-type Ref = { rule_id: string; rule_version_id: string };
 /** The contest, built the way docs/screens.md describes */
 export function pwpConfig(ref: (output: string) => Ref): ContestConfig {
   const seg = newId();
@@ -172,140 +160,14 @@ export function pwpConfig(ref: (output: string) => Ref): ContestConfig {
   };
 }
 
-export interface LoadReport { catalogue: string[]; rules: string[]; contest: string }
-
-/**
- * Brings any database up to this definition, and can run again without harm: adds missing catalogue
- * tables, columns, values and the base metric; publishes each rule (by output column) only when it is
- * new or has changed; archives retired rules; and adds the contest or updates it while it is a Draft.
- */
-export async function loadPwp(db: Db): Promise<LoadReport> {
-  const report: LoadReport = { catalogue: [], rules: [], contest: '' };
-
-  for (const t of PWP_CATALOGUE.tables) {
-    let row = await one(db, 'SELECT id FROM catalogue_table WHERE code = $1', [t.code]);
-    if (!row) {
-      row = await one(db, `INSERT INTO catalogue_table (code, label, physical_name, grain, role, description, sort_order)
-        VALUES ($1, $2, $3, $4, $5, $6, (SELECT coalesce(max(sort_order) + 1, 0) FROM catalogue_table)) RETURNING id`,
-      [t.code, t.label, t.physical_name, t.grain, t.role, t.description]);
-      report.catalogue.push(`Added table ${t.code}`);
-    }
-    await addFields(db, row.id, t.code, t.fields, report);
-  }
-  for (const [code, fields] of Object.entries(PWP_CATALOGUE.fields)) {
-    const row = await one(db, 'SELECT id FROM catalogue_table WHERE code = $1', [code]);
-    if (!row) throw new Error(`The catalogue has no ${code} table`);
-    await addFields(db, row.id, code, fields, report);
-  }
-  for (const [path, values] of Object.entries(PWP_CATALOGUE.values)) {
-    const [table, name] = path.split('.');
-    const f = await one(db, `SELECT f.id, f.allowed_values FROM catalogue_field f JOIN catalogue_table t ON t.id = f.table_id WHERE t.code = $1 AND f.name = $2`, [table, name]);
-    if (!f) throw new Error(`The catalogue has no ${path} column`);
-    const have = new Set((f.allowed_values as { value: string }[]).map(v => v.value));
-    const add = values.filter(v => !have.has(v));
-    if (!add.length) continue;
-    await q(db, 'UPDATE catalogue_field SET allowed_values = $2, updated_at = now() WHERE id = $1',
-      [f.id, JSON.stringify([...f.allowed_values, ...add.map(v => ({ value: v, label: v }))])]);
-    report.catalogue.push(`Added ${add.map(v => `"${v}"`).join(', ')} to ${path}`);
-  }
-  for (const [code, label, attrs] of PWP_CATALOGUE.baseMetrics) {
-    if (await one(db, "SELECT 1 FROM lov WHERE list_code = 'BASE_METRIC' AND code = $1", [code])) continue;
-    await q(db, `INSERT INTO lov (list_code, code, label, sort_order, attrs)
-      VALUES ('BASE_METRIC', $1, $2, (SELECT coalesce(max(sort_order) + 1, 1) FROM lov WHERE list_code = 'BASE_METRIC'), $3)`, [code, label, JSON.stringify(attrs)]);
-    report.catalogue.push(`Added base metric ${label}`);
-  }
-
-  const existing = await one(db, 'SELECT id, status, config FROM contest WHERE bulletin_number = $1', [PWP_BULLETIN]);
-  if (existing && existing.status !== 'DRAFT') {
-    report.contest = `Kept contest ${PWP_BULLETIN}: it is ${existing.status}, so it can't change`;
-    return report;
-  }
-  // Rules no longer needed (D-065). Archived first, so republishing a rule they read doesn't give
-  // them new versions (D-060).
-  const retired = await q<{ name: string }>(db, `UPDATE rule SET archived_at = now(), updated_at = now()
-    WHERE output_column = ANY($1) AND archived_at IS NULL RETURNING name`, [PWP_RETIRED]);
-  retired.forEach(r => report.rules.push(`Archived ${r.name}`));
-
-  for (const s of pwpRules()) {
-    // Read each time: rules published earlier in this loop have new versions
-    const ctx = await engineContext(db);
-    const have = await one(db, `SELECT r.id, r.rule_no, r.name, r.description, r.purpose, r.archived_at, v.version, v.compiled_sql, v.readable_text,
-        v.definition, v.depends_on FROM rule r LEFT JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version WHERE r.output_column = $1`, [s.output_column]);
-    if (have?.archived_at) {
-      // A rule this contest uses again (D-065 brought back the tier rules that D-064 archived)
-      await q(db, 'UPDATE rule SET archived_at = NULL, updated_at = now() WHERE id = $1', [have.id]);
-      report.rules.push(`Unarchived ${have.name}`);
-    }
-    if (have?.version) {
-      // Node ids are new on every load, so compare what the rule does and says, not its JSON
-      const c = compileRule({ rule_no: have.rule_no, name: s.name, output_column: s.output_column, description: s.description }, s.definition,
-        { ...ctx, ruleId: have.id, purpose: s.purpose }, { takenOutputs: await takenOutputs(db, have.id) });
-      if (c.compiled_sql === have.compiled_sql && c.readable_text === have.readable_text
-        && have.name === s.name && have.description === s.description && have.purpose === s.purpose) {
-        // Same rule. If it reads older versions of rules republished meanwhile, publish it again as stored.
-        const stale = (have.depends_on as { rule_id: string; version: number }[]).some(d => {
-          const now = ctx.rules.find(p => p.rule_id === d.rule_id);
-          return now && now.version !== d.version;
-        });
-        if (!stale) { report.rules.push(`Kept ${s.name} v${have.version}`); continue; }
-        await q(db, 'UPDATE rule SET draft = $2, draft_updated_at = now() WHERE id = $1', [have.id, JSON.stringify(have.definition)]);
-        const v = await publishRule(db, have.id, STORY);
-        report.rules.push(`Published ${s.name} v${v.version} to read the latest versions`);
-        continue;
-      }
-    }
-    const id = have?.id ?? (await one(db, `INSERT INTO rule (name, output_column, kind, description, purpose) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [s.name, s.output_column, s.definition.kind, s.description, s.purpose])).id;
-    await q(db, `UPDATE rule SET name = $2, description = $3, purpose = $4, draft = $5, draft_updated_at = now() WHERE id = $1`,
-      [id, s.name, s.description, s.purpose, JSON.stringify(s.definition)]);
-    const v = await publishRule(db, id, STORY);
-    report.rules.push(`Published ${s.name} v${v.version}${v.updated.length ? `, which updated ${v.updated.map(u => u.output_column).join(', ')}` : ''}`);
-  }
-
-  const latest = new Map((await q<Ref & { output_column: string }>(db, `SELECT r.output_column, r.id AS rule_id, v.id AS rule_version_id
-    FROM rule r JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version`)).map(x => [x.output_column, { rule_id: x.rule_id, rule_version_id: x.rule_version_id }]));
-  const config = pwpConfig(out => {
-    const ref = latest.get(out);
-    if (!ref) throw new Error(`No published rule gives ${out}`);
-    return ref;
-  });
-  if (existing && shape(existing.config) === shape(config)) report.contest = `Kept contest ${PWP_BULLETIN}`;
-  else {
-    const id = existing
-      ? (await q(db, 'UPDATE contest SET config = $2, updated_at = now() WHERE id = $1', [existing.id, JSON.stringify(config)]), existing.id)
-      : (await one(db, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different, config)
-          VALUES ($1, 'Prudential Wealth Planner (PWP) 2027', '2026-01-01', '2026-12-31', '2027-03-31', false, $2) RETURNING id`, [PWP_BULLETIN, JSON.stringify(config)])).id;
-    await q(db, 'DELETE FROM contest_rule WHERE contest_id = $1', [id]);
-    for (const { usage, ref } of ruleRefs(config))
-      await q(db, 'INSERT INTO contest_rule (contest_id, usage, rule_id, rule_version_id) VALUES ($1, $2, $3, $4)', [id, usage, ref.rule_id, ref.rule_version_id]);
-    report.contest = existing ? `Updated contest ${PWP_BULLETIN} (Draft)` : `Added contest ${PWP_BULLETIN} (Draft)`;
-  }
-  return report;
-}
-
-/** The config with keys sorted and generated ids replaced by their order, so two loads of the same contest compare equal */
-function shape(config: unknown) {
-  const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted)
-    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
-  const ids = new Map<string, string>();
-  const collect = (v: any) => {
-    if (Array.isArray(v)) v.forEach(collect);
-    else if (v && typeof v === 'object') {
-      if (typeof v.id === 'string' && !ids.has(v.id)) ids.set(v.id, `#${ids.size}`);
-      Object.values(v).forEach(collect);
-    }
-  };
-  const c = sorted(config);
-  collect(c);
-  return JSON.stringify(c, (_, v) => (typeof v === 'string' && ids.has(v) ? ids.get(v) : v));
-}
-
-async function addFields(db: Db, tableId: string, code: string, fields: Field[], report: LoadReport) {
-  for (const f of fields) {
-    if (await one(db, 'SELECT 1 FROM catalogue_field WHERE table_id = $1 AND name = $2', [tableId, f.name])) continue;
-    await q(db, `INSERT INTO catalogue_field (table_id, name, label, data_type, allowed_values, description, sort_order)
-      VALUES ($1, $2, $3, $4, $5, $6, (SELECT coalesce(max(sort_order) + 1, 0) FROM catalogue_field WHERE table_id = $1))`,
-    [tableId, f.name, f.label, f.type, JSON.stringify(f.values?.map(v => (v === 'Y' || v === 'N' ? YN.find(x => x.value === v)! : { value: v, label: v })) ?? []), f.description ?? '']);
-    report.catalogue.push(`Added column ${code}.${f.name}`);
-  }
-}
+export const PWP: StoryContest = {
+  bulletin: PWP_BULLETIN,
+  name: 'Prudential Wealth Planner (PWP) 2027',
+  story: STORY,
+  dates: { start: '2026-01-01', end: '2026-12-31', visible_until: '2027-03-31' },
+  catalogue: PWP_CATALOGUE,
+  rules: pwpRules,
+  retired: PWP_RETIRED,
+  config: pwpConfig,
+};
+export const loadPwp = (db: Db) => loadStoryContest(db, PWP);

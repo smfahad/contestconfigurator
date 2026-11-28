@@ -1,7 +1,8 @@
 import { sampleCatalogue, sampleRules } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
 import { migrate, one, pool, q, tx } from '../db.ts';
-import { publishRule } from '../library.ts';
+import { publishRule, refreshCombined } from '../library.ts';
+import { loadPrumda } from './contests/prumda-2027.ts';
 import { loadPwp } from './contests/pwp-2027.ts';
 
 /*
@@ -132,7 +133,10 @@ await tx(async c => {
 
   // Contests built from the user stories in docs/contests-user-stories
   await loadPwp(c);
+  await loadPrumda(c);
+  // Their catalogue additions change how earlier rules' combined code reads the agent tables
+  await refreshCombined(c);
 });
 
-console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027`);
+console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027 and PRUMDA 2027`);
 await pool.end();

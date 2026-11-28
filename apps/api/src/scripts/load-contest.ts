@@ -1,5 +1,6 @@
 import { migrate, pool } from '../db.ts';
 import { refreshCombined } from '../library.ts';
+import { loadPrumda } from './contests/prumda-2027.ts';
 import { loadPwp } from './contests/pwp-2027.ts';
 
 /*
@@ -7,9 +8,10 @@ import { loadPwp } from './contests/pwp-2027.ts';
  * catalogue additions and rules, into an existing database:
  *   npm run db:load-contest -- pwp            dry run: does the work in a transaction and rolls it back
  *   npm run db:load-contest -- pwp --apply    saves it
+ * Contests: pwp (ARVIJ-225), prumda (ARVIJ-223).
  * Anything already there (matched by code, output column or bulletin number) is kept as it is.
  */
-const CONTESTS = { pwp: loadPwp };
+const CONTESTS = { pwp: loadPwp, prumda: loadPrumda };
 const name = process.argv.slice(2).find(a => !a.startsWith('--')) as keyof typeof CONTESTS | undefined;
 if (!name || !CONTESTS[name]) {
   console.error(`Say which contest to load: ${Object.keys(CONTESTS).join(', ')}`);

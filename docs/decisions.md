@@ -351,3 +351,14 @@ Following D-065, the user agreed to remove templates altogether. A rule's SQL no
 
 Supersedes D-029, D-035, the placeholder part of D-047 and what was left of D-034's templates. Answers open question 22.
 
+### D-067 · PRUMDA 2027 loaded; MDRT 2026 (765) stands for the 2027 MDRT Series
+*28 Nov 2026 · user asked for the remaining stories as contests; chose "Use 765 as it is" for ARVIJ-221*
+The user asked for the other five user stories to be built as contests.
+
+- **2027 MDRT Series (ARVIJ-221):** its 18 rules are the ones 765 MDRT 2026 already uses. The only real difference is the rookie window (the story's rookies were appointed 1 Oct to 31 Dec 2026; 765's rules use 1 Oct 2025). The user chose to keep 765 as it is, with no new contest or rules.
+- **2027 PRUMDA Series (ARVIJ-223), loaded as `PRUMDA_2027` (Draft):** 17 `PRUMDA_` rules, the story's Rules 1 to 17. Leaders qualify on their direct unit (UM1 to GM, IPR ≥ 85) or their group (AM, SAM, GM, IPR ≥ 80), and the Reward rule gives the higher of the two levels: HONORARY, MASTER, PRESTIGE or EXECUTIVE MDA, or NOT QUALIFIED. The contest has two segments, four metric cards, and four milestones with a direct unit route and a group route each.
+- **Unit and group figures come from the metric store.** The story marks them "Metric Store Value to be used directly", and the engine can't add up a unit or a group. So four agent-level columns were added to METRIC_STORE: DIRECT_UNIT_TPC, GROUP_TPC, DIRECT_UNIT_IPR and GROUP_IPR (first-year IPR, as the sign-off says). Rules 3 to 6 read them as they are. Their real names and grain need the data team (open question 20).
+- **Shared loader:** `apps/api/src/scripts/contests/loader.ts` holds what PWP's module did (catalogue additions, publish only what changed, archive retired rules, add or update the Draft contest). Each contest is a `StoryContest` definition in its own module. `npm run db:load-contest -- prumda` loads PRUMDA; the seed loads both and then rebuilds the combined code, because PRUMDA's new columns change how earlier rules read the agent tables.
+- **Checked:** on a copy of production the PWP loader kept all 17 rules, PRUMDA passed the submit checks, its script ran on 15 test leaders (thresholds hit exactly and just missed, an empty IPR, a UM with large group figures, leaders on both tracks, three ineligible), all right, and the Reward rule's stored SQL run on its own gave the same 15 answers.
+- **Not built yet:** Presidents' Club (ARVIJ-222), Top Achievers (ARVIJ-2424) and RAAP (ARVIJ-2425) rank candidates and count recruits, which the engine can't do (open question 21).
+
