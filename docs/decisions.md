@@ -383,3 +383,11 @@ In Top Achievers, RAAP and Presidents' Club one agent can win several award cate
 - **Checked:** two generated agencies (148 and 160 agents, with exact ties, empty values, rookie and emerging leaders, and multi-category winners) ran through the contest script in sqlframe, against an independent Python reading of the story: every agent's reward text, every category's winner and every rank matched (7,700 checks).
 - **Read from the story:** "Rank 1 shall be the Winner" for the single-winner categories; Rule 38's undefined tie-break is the qualified recruits' TPC added up; emerging entrepreneurs are 35 or under at the contest end (age at last birthday); an empty TPC part B counts as 0, because "Smaller of" skips empty values and would otherwise give 125% of part A. **Left out:** Top 5 MDRT Builder (Rules 16, 34 and 39), not signed off and reading another contest's results.
 
+### D-070 · RAAP 2026 loaded, ranked within regions
+*28 Nov 2026 · Claude, following D-068 and D-069*
+**2026 RAAP (ARVIJ-2425), loaded as `RAAP_2026` (Draft):** 44 `RAAP26_` rules for the seven signed-off categories: Group and Direct Unit Top 3 Agency Manager, Top 3 Unit Manager, Group and Direct Unit Top 3 Recruiter, Top 3 Rookie Agent and Top 10 Wealth Planner. Every category is ranked within each of four regions (Rule 35 maps REGION_CODE, a new AGENT_FACT column; codes it doesn't list are ranked together as "Not mapped"). Same pattern as Top Achievers: five segments, one Reward Definition per category, ranks on metric cards and a Reward rule listing the categories won.
+
+- **Read from the story:** only candidates are ranked, as in the other two ranking stories, although RAAP's wording ranks everyone in the region first (open question 21). GROUP_ELIGIBLE_FLAG is the agency manager flag. Rules 21b and 22 test the group and direct unit IPR. Top 3 Rookie Agent and Top 10 Wealth Planner use the personal IPR qualification only, as the story's note and the 25 Nov 2026 comment say. Personal TPC follows the story's alternate rule (part A alone when part A or B is 0 or less, or B is empty).
+- **Left out:** the three Health categories and their rules, not signed off.
+- **Checked:** a generated agency of 160 agents across the regions, with negative and empty part B, ran through the contest script against an independent reading of the story: 2,400 checks, none wrong.
+

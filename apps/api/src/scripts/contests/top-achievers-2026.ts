@@ -1,7 +1,7 @@
-import { C, G, call, fld, kase, lit, nlit, rankOrder, tlit, type CondNode, type Expr } from '@cc/rule-engine';
+import { C, G, call, fld, kase, lit, nlit, tlit, type CondNode, type Expr } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, type ContestConfig } from '@cc/contest';
 import type { Db } from '../../db.ts';
-import { def, eq, gte, isIn, loadStoryContest, ruleMaker, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
+import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMaker, withinTop, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
 
 /*
  * 2026 Top Achievers (PAMB), from user story ARVIJ-2424 (signed off 25 Nov 2026, except Top 5 MDRT
@@ -93,7 +93,6 @@ const fromStore = (no: string, out: string, col: string, what: string) =>
   r('DERIVATION', P(`${out}_RULE`), P(out), `Rule ${no}: ${what} from the metric store.`, def('CALC', { expression: fld(col) }));
 const teamTotal = (purpose: 'DERIVATION' | 'GENERAL', no: string, out: string, fn: 'SUM' | 'COUNT', expr: Expr, by: string, what: string, filter: CondNode[] | null = null) =>
   r(purpose, P(`${out}_RULE`), P(out), `Rule ${no}: ${what}.`, def('ROLLUP', { rollup: { fn, by, expr, filter: filter && G('ALL', filter) } }));
-const ifYes = (flag: string, text: string) => call('IF_YES', [fld(flag), tlit(text)]);
 
 export function taRules(): StoryRule[] {
   return [
@@ -145,15 +144,13 @@ export function taRules(): StoryRule[] {
 
     // AC4: rankings among the candidates, then the winners (place within the top N)
     ...CATEGORIES.map(c => r('DERIVATION', P(`${c.key}_RANKING_RULE`), rankCol(c), `Rule ${c.rankRule}: place among the ${c.name} candidates.`,
-      def('RANK', { rank: { among: G('ALL', [eq(P(`${c.candidate[1]}_FLAG`), 'Y')]), partition: null, order: [rankOrder(fld(c.by)), rankOrder(fld(c.tie))] } }))),
+      rankAmong(P(`${c.candidate[1]}_FLAG`), c.by, c.tie))),
     ...CATEGORIES.map(c => r('MILESTONE', P(`${c.key}_WINNER_RULE`), winCol(c), `Rule ${c.rankRule}: ${c.top === 1 ? 'the winner is place 1' : `winners are places 1 to ${c.top}`}.`,
-      def('FLAG', { condition: G('ALL', [C(rankCol(c), 'LTE', lit(c.top))]) }))),
+      withinTop(rankCol(c), c.top))),
 
     // The contest's Reward rule: every category won (D-069)
     r('REWARD', P('CATEGORIES_WON_RULE'), P('CATEGORIES_WON'), 'The categories the agent won, joined with commas, otherwise NOT A WINNER.',
-      def('CALC', { expression: kase([[G('ANY', CATEGORIES.map(c => eq(winCol(c), 'Y'))),
-        CATEGORIES.slice(1).reduce<Expr>((acc, c) => call('JOIN_LIST', [acc, ifYes(winCol(c), c.name.toUpperCase())]), ifYes(winCol(CATEGORIES[0]), CATEGORIES[0].name.toUpperCase()))]],
-      tlit('NOT A WINNER')) })),
+      categoriesWon(CATEGORIES.map(c => ({ flag: winCol(c), name: c.name })))),
   ];
 }
 

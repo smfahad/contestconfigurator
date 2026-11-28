@@ -14,7 +14,9 @@ One entry per session, newest first.
 
 - The user chose "List of categories won" for the ranking contests' Reward rule. D-069: two functions, Text if Yes and Join non-empty, and 2026 Top Achievers loaded (60 `TA26_` rules, 12 categories, Draft). Checked on two generated agencies against an independent reading of the story: 7,700 checks, none wrong. Found that "Smaller of" skips an empty TPC part B (open question 26).
 
-**Next:** RAAP and Presidents' Club.
+- D-070: 2026 RAAP loaded (44 `RAAP26_` rules, seven categories ranked within regions, Draft). Checked on a generated agency: 2,400 checks, none wrong.
+
+**Next:** Presidents' Club.
 
 ---
 

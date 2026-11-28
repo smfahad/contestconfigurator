@@ -1,4 +1,4 @@
-import { C, compileRule, lit, type CatalogueType, type Purpose, type RuleDefinition } from '@cc/rule-engine';
+import { C, G, call, compileRule, fld, kase, lit, rankOrder, tlit, type CatalogueType, type Expr, type Purpose, type RuleDefinition } from '@cc/rule-engine';
 import { ruleRefs, type ContestConfig } from '@cc/contest';
 import { one, q, type Db } from '../../db.ts';
 import { engineContext, publishRule, takenOutputs } from '../../library.ts';
@@ -45,6 +45,19 @@ export const eq = (f: string, v: string) => C(f, 'EQ', lit(v));
 export const isIn = (f: string, v: string[]) => C(f, 'IN', lit(v));
 export const gte = (f: string, n: number) => C(f, 'GTE', lit(n));
 export const money = (n: number) => `RM${n.toLocaleString('en-NZ')}`;
+
+/* ---------- Ranking contests (D-068, D-069) ---------- */
+/** Place among the candidates, by a metric then a tie-break, optionally within each value of a column such as region */
+export const rankAmong = (candidateFlag: string, by: string, tie: string, partition: string | null = null): RuleDefinition =>
+  def('RANK', { rank: { among: G('ALL', [eq(candidateFlag, 'Y')]), partition, order: [rankOrder(fld(by)), rankOrder(fld(tie))] } });
+/** Y when the place is within the top N */
+export const withinTop = (rankColumn: string, top: number): RuleDefinition => def('FLAG', { condition: G('ALL', [C(rankColumn, 'LTE', lit(top))]) });
+/** The Reward rule of a ranking contest: every category won, joined with commas, otherwise NOT A WINNER */
+export function categoriesWon(cats: { flag: string; name: string }[]): RuleDefinition {
+  const ifYes = (c: { flag: string; name: string }) => call('IF_YES', [fld(c.flag), tlit(c.name.toUpperCase())]);
+  const list = cats.slice(1).reduce<Expr>((acc, c) => call('JOIN_LIST', [acc, ifYes(c)]), ifYes(cats[0]));
+  return def('CALC', { expression: kase([[G('ANY', cats.map(c => eq(c.flag, 'Y'))), list]], tlit('NOT A WINNER')) });
+}
 
 const YN = [{ value: 'Y', label: 'Yes' }, { value: 'N', label: 'No' }];
 
