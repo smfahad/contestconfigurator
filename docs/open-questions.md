@@ -26,6 +26,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 23. **Contest dates in rule SQL.** Rules use `:contest_start_date` and `:contest_end_date` so one rule works for any contest (D-004). Should the rule library's SQL show a contest's dates filled in, so it runs as it is?
 24. **What the Base Metric and Milestone Value are for.** Since D-066 the rules do every calculation, so a card's Base Metric and a route's Derived Metric Name and Milestone Value only describe the metric and the target shown to agents. Should they stay required as the screens have them, be filled in from the chosen rule, or be checked against it?
 25. **2027 MDRT Series rookie window.** The user chose to use 765 for ARVIJ-221 (D-067). The story's rookies were appointed 1 Oct to 31 Dec 2026 and non-rookies before 1 Oct 2026, but 765's ROOKIE_AGENT_RULE and NON_ROOKIE_RULE use 1 Oct 2025. Should those two rules be updated for the 2027 series?
+26. **Empty TPC part B.** "Smaller of" skips empty values, so A + Smaller of(B, 25% of A) gives 125% of A when part B is empty. Top Achievers treats an empty part B as 0 (D-069). 765's TPC_WITH_REPRICING_RULE and TPC_WITHOUT_REPRICING_RULE (metric store columns) don't. Should they? Can the metric store's part B be empty?
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered

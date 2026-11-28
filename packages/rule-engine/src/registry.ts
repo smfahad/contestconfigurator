@@ -86,6 +86,12 @@ export const FUNCS: Record<string, FuncSpec> = {
   MONTHS_BETWEEN: { label: 'Whole months between', cat: 'Functions', args: ['DATE', 'DATE'], argNames: ['later date', 'earlier date'], returns: 'NUMBER', sql: 'floor(months_between({0}, {1}))', py: 'F.floor(F.months_between({0}, {1}))' },
   DAYS_BETWEEN: { label: 'Days between', cat: 'Functions', args: ['DATE', 'DATE'], argNames: ['later date', 'earlier date'], returns: 'NUMBER', sql: 'datediff({0}, {1})', py: 'F.datediff({0}, {1})' },
   CONCAT: { label: 'Join text', cat: 'Functions', args: ['TEXT', 'TEXT'], argNames: ['first text', 'second text'], returns: 'TEXT', sql: 'concat({0}, {1})', py: 'F.concat({0}, {1})' },
+  // For a list of categories won (D-069): each name only when its flag is Y, joined without the blanks
+  IF_YES: { label: 'Text if Yes', cat: 'Functions', args: ['TEXT', 'TEXT'], argNames: ['Yes / No flag', 'text'], returns: 'TEXT',
+    sql: "CASE WHEN {0} = 'Y' THEN {1} END", py: 'F.when({0} == "Y", {1})', text: '{1} if {0} is Yes', note: 'The text when the flag is Y, otherwise nothing' },
+  JOIN_LIST: { label: 'Join non-empty', cat: 'Functions', args: ['TEXT', 'TEXT'], argNames: ['first', 'second'], returns: 'TEXT',
+    sql: "concat_ws(', ', nullif({0}, ''), nullif({1}, ''))", py: 'F.concat_ws(", ", F.nullif({0}, F.lit("")), F.nullif({1}, F.lit("")))', text: '{0}, {1}',
+    note: 'Joins two texts with a comma, leaving out empty ones. Nest it to list several.' },
   UPPER: { label: 'Upper case', cat: 'Functions', args: ['TEXT'], argNames: ['text'], returns: 'TEXT', sql: 'upper({0})', py: 'F.upper({0})' },
 };
 

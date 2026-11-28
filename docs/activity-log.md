@@ -12,7 +12,9 @@ One entry per session, newest first.
 - D-068: two new rule types, Ranking (place among candidates, up to two tie-breaks, optionally per region) and Team total (sum or count over a leader's team). Engine, compilers, plain-English text, combined code, the contest script (imports `Window` only when needed), the API, migration 005 and the builder panels.
 - Checked: 7 new engine tests (50 in all pass), the generated SQL and PySpark ran in DuckDB and sqlframe with the expected places and totals, and the builder was used in the browser to build and publish a ranking on a local copy. PWP and PRUMDA load unchanged.
 
-**Next:** the three contests, one at a time, after the user decides what their one Reward rule gives when an agent wins several categories.
+- The user chose "List of categories won" for the ranking contests' Reward rule. D-069: two functions, Text if Yes and Join non-empty, and 2026 Top Achievers loaded (60 `TA26_` rules, 12 categories, Draft). Checked on two generated agencies against an independent reading of the story: 7,700 checks, none wrong. Found that "Smaller of" skips an empty TPC part B (open question 26).
+
+**Next:** RAAP and Presidents' Club.
 
 ---
 

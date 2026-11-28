@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  C, G, combinedPy, combinedSql, compileRule, fld, lit, nlit, normalise, rankOrder, sampleCatalogue, sampleRules,
+  C, G, call, combinedPy, combinedSql, compileRule, fld, kase, lit, nlit, normalise, tlit, rankOrder, sampleCatalogue, sampleRules,
   type Catalogue, type PublishedRule, type RuleDefinition, type RulePart,
 } from '../src/index.ts';
 
@@ -95,4 +95,16 @@ test('only scripts with a ranking import Window', () => {
   // A team total reads the agent table, so its combined SQL builds the agent rows first
   assert.match(combinedSql({ sql: t.compiled_sql, deps: [] }, [] as RulePart[], cat), /^agents AS \(/m);
   void nlit;
+});
+
+test('a list of categories won joins each name only when its flag is Y (D-069)', () => {
+  const won = (f: string): PublishedRule => ({ rule_id: `r-${f}`, rule_no: 950, version: 1, name: f, output_column: f, kind: 'FLAG', purpose: 'MILESTONE', output_type: 'FLAG', output_values: ['Y', 'N'], depends_on: [] });
+  const ifYes = (f: string, t: string) => call('IF_YES', [fld(f), tlit(t)]);
+  const d = def('CALC', { expression: kase([[G('ANY', [C('A_WIN', 'EQ', lit('Y')), C('B_WIN', 'EQ', lit('Y'))]), call('JOIN_LIST', [ifYes('A_WIN', 'TOP 10 AGENT'), ifYes('B_WIN', 'TOP 5 ROOKIE AGENT')])]], tlit('NOT A WINNER')) });
+  const c = compileRule(H('CATEGORIES_WON'), d, { catalogue: catalogue(), rules: [won('A_WIN'), won('B_WIN')], purpose: 'REWARD' });
+  assert.deepEqual(c.issues, []);
+  assert.equal(c.output_type, 'TEXT');
+  assert.match(c.compiled_sql, /concat_ws\(', ', nullif\(CASE WHEN A_WIN = 'Y' THEN 'TOP 10 AGENT' END, ''\), nullif\(CASE WHEN B_WIN = 'Y' THEN 'TOP 5 ROOKIE AGENT' END, ''\)\)/);
+  assert.match(c.compiled_pyspark, /F\.concat_ws\(", ", F\.nullif\(F\.when\(F\.col\("A_WIN"\) == "Y", F\.lit\("TOP 10 AGENT"\)\), F\.lit\(""\)\)/);
+  assert.match(c.readable_text, /then “TOP 10 AGENT” if A_WIN is Yes, “TOP 5 ROOKIE AGENT” if B_WIN is Yes; otherwise “NOT A WINNER”/);
 });

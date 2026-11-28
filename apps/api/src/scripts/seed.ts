@@ -4,6 +4,7 @@ import { migrate, one, pool, q, tx } from '../db.ts';
 import { publishRule, refreshCombined } from '../library.ts';
 import { loadPrumda } from './contests/prumda-2027.ts';
 import { loadPwp } from './contests/pwp-2027.ts';
+import { loadTopAchievers } from './contests/top-achievers-2026.ts';
 
 /*
  * Loads example data: the catalogue, lists of values, the rules from Contest Column.xlsx (each
@@ -134,9 +135,10 @@ await tx(async c => {
   // Contests built from the user stories in docs/contests-user-stories
   await loadPwp(c);
   await loadPrumda(c);
+  await loadTopAchievers(c);
   // Their catalogue additions change how earlier rules' combined code reads the agent tables
   await refreshCombined(c);
 });
 
-console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027 and PRUMDA 2027`);
+console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027, PRUMDA 2027 and Top Achievers 2026`);
 await pool.end();
