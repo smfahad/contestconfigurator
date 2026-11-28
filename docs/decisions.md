@@ -351,7 +351,7 @@ Following D-065, the user agreed to remove templates altogether. A rule's SQL no
 
 Supersedes D-029, D-035, the placeholder part of D-047 and what was left of D-034's templates. Answers open question 22.
 
-### D-067 · PRUMDA 2027 loaded; MDRT 2026 (765) stands for the 2027 MDRT Series
+### D-067 · PRUMDA 2027 loaded; MDRT 2026 (765) stands for the 2027 MDRT Series (the 765 part superseded by D-072)
 *28 Nov 2026 · user asked for the remaining stories as contests; chose "Use 765 as it is" for ARVIJ-221*
 The user asked for the other five user stories to be built as contests.
 
@@ -401,3 +401,24 @@ In Top Achievers, RAAP and Presidents' Club one agent can win several award cate
 - **Read from the story:** Rule 33 groups by AM upline (it says unit leader); Rule 24 counts takaful VNAs; Rule 26 (takaful VNA TPC, undefined) mirrors Rule 25; a VNA belongs to their business unit's entity and must be ACTIVE now ("status as at 31 Jan 2027" isn't available); the direct unit IPR flag Rules 40 to 43 read is direct unit IPR ≥ 85%; personal IPR qualification uses overall IPR; rejoining (Rule 6) is last contracted with PAMB or PRUBSN and reappointed within 18 whole months, with two new AGENT_FACT columns, PREVIOUS_COMPANY and PREVIOUS_TERMINATION_DATE.
 - **Checked:** three generated agencies (164 to 183 agents, with both entities, rejoiners, recruiters tied on count, and multi-category winners) ran through the contest script against an independent reading of the story: about 11,750 checks, none wrong. Top Achievers and RAAP were re-run after the IPR change: no differences.
 
+### D-072 · The 2027 MDRT Series is its own contest; its reward needs Minimum TPC
+*29 Nov 2026 · user approved fixing the story review's gaps (open question 27)*
+The story review found that 765 (MDRT 2026) doesn't match ARVIJ-221: its FYP adds up all production ever and always counts unit trust, its rookie window is a year early, an empty TPC part B gives 125% of part A, and its reward ignores Minimum TPC. 765 stays as the spreadsheet's example contest, unchanged (it is Pending Approval), and the story is loaded as `MDRT_2027` (Draft), "2027 MDRT Series".
+- **New rules (MDRT27_):** rookie and non-rookie (the 2026 window), TPC with and without repricing (metric store parts, an empty part B counted as 0), Minimum TPC, the TOT, COT and MDRT FYP milestones, and the Reward rule.
+- **Reused as they are:** FYP is RUL-029 MDRT_FYP (DERIVED_MDRT_FYP), which the user built in the app on 19 Nov 2026 from the story's metric store formula with "% of" (unit trust counts only when part A is at least 50% of 398,400), with its four YTD totals over AGENT_PRODUCTION_CONTEST (RUL-032 to RUL-035). FYC, income and their six milestone rules are 765's, which match the story. RUL-034's text picked up the catalogue's corrected label ("TYD" to "YTD"), so it and RUL-029 have a new version each.
+- **Reward:** the story's Rule 18 doesn't mention Minimum TPC, but the contest's common qualification is Minimum TPC, so the Reward rule gives NOT QUALIFIED unless Minimum TPC is Y; otherwise TOT, COT or MDRT as written. Without it, an agent who fails the gate would show a milestone they haven't reached. This is Claude's reading, for the business to confirm (open question 28).
+- **Still open:** AGENT_PRODUCTION_CONTEST is keyed by AGENT_ID while the engine groups by AGENT_CODE (open question 16), and summing YTD columns over the contest period is only right at one row per agent per period (open question 20). Contest dates are assumed (open question 18). Answers open questions 25 and 26 for this contest; 765 keeps its rules.
+- **Checked:** two generated sets of 150 agents (thresholds hit and just missed, part A at exactly 199,200, rows outside the period, rookies at 240,000, an agent who reaches TOT but fails Minimum TPC, agents appointed after both windows) ran through the contest script against an independent reading of the story: 900 checks each, none wrong.
+
+### D-073 · Story contests check Active status, PAMB new agents, and load on their own
+*29 Nov 2026 · user approved fixing the story review's gaps (open question 27)*
+- **Active:** every eligibility rule in Top Achievers, RAAP and Presidents' Club now also needs STATUS = ACTIVE, as the story comments agreed (pending the data team's check of the field). Team totals still count every agent in the unit or group.
+- **PAMB new agents:** the qualified VNA rules in RAAP (Rule 16, asked for in a 25 Nov comment) and Top Achievers (Rule 21, PAMB figures per the 25 Nov comments) need BUSINESSUNITNAME = PAMB.
+- **Presidents' Club:** Rule 4 (direct unit leaders, UM1 to GM, active) is built and is the agent rule of a new "Direct Unit Leader" segment, which the direct unit TPC and VNA cards now use. Rule 14 (PBTB first-year IPR, a new METRIC_STORE column) is built and shown on a card.
+- **Top Achievers Rule 15 is unchanged.** Its expression counts VNA_QUALIFIED_FLAG (Rule 21, with the TPC and IPR minimums) grouped by UPLINE_ID, which is what the contest does. A 25 Nov comment says Rule 15 needs no TPC rule, so the business should confirm which is meant, and the data team what UPLINE_ID holds (open question 28).
+- **Loading:** STATUS and BUSINESSUNITNAME, and the IPR base metric, are in the shared `catalogue.ts`, so Presidents' Club and PRUMDA no longer depend on PWP being loaded first.
+- **Checked:** the Top Achievers, RAAP and Presidents' Club agencies gained an inactive top agent, an inactive rookie, an inactive busy recruiter and PBTB new agents who meet the TPC and IPR. Five agencies, about 20,000 checks, none wrong; the same checks on the scripts production gave before this change found 77 and 25 wrong, and Presidents' Club had no direct unit segment.
+
+### D-074 · The contest script's result lists every rule's answer (AC5)
+*29 Nov 2026 · user approved fixing the story review's gaps (open question 27)*
+Each story's AC5 lists output columns, such as IPRs, case counts and candidate flags, that aren't on a card, gate, route or the reward. The contest script now ends with a details step: every rule the contest uses or reads, run once in order, plus the agent-table columns those rules read and the participant's name (AGENT_NAME), joined onto the result. A name already in the result (for example a card called the same as its rule) appears once. A rule that uses the As On Date gets the first segment's. When two versions of one rule are read, the details show the latest and the script says so; the per-rule functions still use the exact versions. No contest field was added.

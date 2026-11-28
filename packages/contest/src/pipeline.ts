@@ -1,4 +1,4 @@
-import { readsInOrder, ruleCode, usesWindow, type Catalogue, type RulePart } from '@cc/rule-engine';
+import { readsInOrder, refsOf, ruleCode, usesWindow, type Catalogue, type RulePart } from '@cc/rule-engine';
 import type { Gate, Metric, Milestone, Reward, Route, Segment } from './index.ts';
 
 /*
@@ -277,7 +277,35 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
     else { todo.push('The reward has no reward rule, so nobody gets it.'); out('results = results.withColumn("ELIGIBLE_REWARD", F.lit(None))'); }
     keep.push('ELIGIBLE_REWARD');
   }
-  out('', '', '# ---- Result: one row per agent ----', 'result = results.select(', ...keep.map(k => `    ${py(k)},`), ')');
+  /* ---------- 6. Details: everything the contest's rules work out ---------- */
+  // The story's output lists more than the screens use (AC5): every rule's result, the agent-table
+  // columns the rules read, and the participant's name. One pass in run order keeps it cheap.
+  const latest = new Map<string, PipelineRule>();
+  rules.forEach(r => { const x = latest.get(r.rule_id); if (!x || r.version > x.version) latest.set(r.rule_id, r); });
+  const { order: allOrder } = readsInOrder([...latest.values()].map(r => ({ rule_id: r.rule_id, version: r.version, output_column: r.output_column })), rules);
+  const detailRules = allOrder.map(o => o.part as PipelineRule).filter(p => latest.get(p.rule_id) === p);
+  const older = rules.filter(r => latest.get(r.rule_id) !== r);
+  const agentCols = new Set(agentTables.flatMap(t => t.cols));
+  const outputs = new Set(rules.map(r => r.output_column));
+  const nameCol = ['AGENT_NAME', 'PARTICIPANT_NAME'].find(n => agentCols.has(n));
+  const readCols = [...new Set(rules.filter(r => r.kind !== 'AGGREGATE').flatMap(r => [...refsOf(r.definition)]))]
+    .filter(n => agentCols.has(n) && !outputs.has(n) && n !== nameCol).sort();
+  const shown = new Set(keep);
+  const details = [...(nameCol ? [nameCol] : []), ...detailRules.map(r => r.output_column), ...readCols].filter(n => !shown.has(n));
+  const asOn = doc.segments.find(s => s.as_on_date)?.as_on_date ?? c.end_date;
+  out('', '', '# ---- 6. Details: every rule result the contest works out ----',
+    "# Each rule the contest uses or reads, run once in order, plus the agent-table columns they read",
+    `# and the participant's name. A rule that uses the As On Date gets ${py(asOn)} (the first segment's).`,
+    ...(older.length ? [`# Older versions read by some rules (${older.map(r => `${r.output_column} v${r.version}`).join(', ')}) show their latest version here.`] : []),
+    'def all_rule_outputs(base, as_on_date=None):',
+    indent(['as_on = F.to_date(F.lit(as_on_date))', 'df = base',
+      ...detailRules.map(p => `# ${ruleCode(p.rule_no)} · ${oneLine(p.name)} (v${p.version})\n${p.compiled_pyspark.replace(/^#[^\n]*\n/, '')}`),
+      `return df.select(${['AGENT_CODE', ...details].map(py).join(', ')})`].join('\n')),
+    `results = results.join(all_rule_outputs(agents, as_on_date=${py(asOn)}), "AGENT_CODE", "left")`);
+  const head = nameCol && details.includes(nameCol) ? ['AGENT_CODE', nameCol] : ['AGENT_CODE'];
+  const final = [...head, ...keep.filter(k => k !== 'AGENT_CODE'), ...details.filter(d => d !== nameCol)];
+
+  out('', '', '# ---- Result: one row per agent ----', 'result = results.select(', ...final.map(k => `    ${py(k)},`), ')');
   const text = L.join('\n') + '\n';
   return text.replace('%%TODO%%\n', todo.length ? `#\n# To check before running:\n${todo.map(t => `#   - ${t}`).join('\n')}\n\n` : '\n');
 }

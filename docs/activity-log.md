@@ -13,7 +13,9 @@ One entry per session, newest first.
 - Production check (read-only): all seven contests pass the submit checks, pin current and unarchived rule versions, have no placeholder or incomplete SQL, and their contest scripts generate with no "to check" notes. Every story rule is used by its contest. The new contests and a ranking rule open in the app.
 - Two independent reviews of the stories against the loaders. Their findings, checked against the story text, are open questions 27 (app gaps) and 28 (readings to confirm).
 
-**Next:** the user decides which of question 27 to fix before the demo, and takes question 28 to the business. The rule library still has about 13 test rules from 19 and 20 Nov (four never published), and MDRT_01 runs 5 Nov to 5 Nov.
+- **Fixed (the user said "Yes, fix them"):** D-072 to D-074. A new `MDRT_2027` contest; Active and PAMB checks in Top Achievers, RAAP and Presidents' Club; Presidents' Club Rules 4 and 14 with a Direct Unit Leader segment; the contest script's result lists every rule's answer; each story contest loads on its own. Rehearsed on a fresh local copy of production (a second run changes nothing), and checked: all eight contests pass the submit checks, pin current versions, have no placeholders and give scripts with no warnings; about 22,000 story checks across the six contests, none wrong.
+
+**Next:** the user takes question 28 to the business and questions 16 and 20 to the data team. The rule library still has about 13 test rules from 19 and 20 Nov (four never published), and MDRT_01 runs 5 Nov to 5 Nov.
 
 ---
 

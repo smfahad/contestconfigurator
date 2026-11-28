@@ -2,6 +2,7 @@ import { G, fld, kase, tlit } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, type ContestConfig } from '@cc/contest';
 import type { Db } from '../../db.ts';
 import { def, eq, gte, isIn, loadStoryContest, money, ruleMaker, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
+import { AGENT_STATUS, IPR_BASE_METRIC } from './catalogue.ts';
 
 /*
  * 2027 PRUMDA Series, from user story ARVIJ-223 (signed off 18 Nov 2026). Every rule is named
@@ -23,7 +24,9 @@ const STORY = 'PRUMDA 2027 (ARVIJ-223)';
 const r = ruleMaker(STORY);
 
 export const PRUMDA_CATALOGUE: StoryCatalogue = {
+  baseMetrics: [IPR_BASE_METRIC],
   fields: {
+    AGENT_FACT: AGENT_STATUS,
     METRIC_STORE: [
       { name: 'DIRECT_UNIT_TPC', label: 'Direct unit TPC', type: 'NUMBER', description: "The leader's direct unit TPC (with repricing), from the metric store" },
       { name: 'GROUP_TPC', label: 'Group TPC', type: 'NUMBER', description: "The leader's group TPC (with repricing), from the metric store" },

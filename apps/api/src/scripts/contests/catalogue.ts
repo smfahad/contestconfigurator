@@ -8,6 +8,11 @@ import type { Field } from './loader.ts';
 const YN = ['Y', 'N'];
 const LEVELS = ['AGENT', 'UM1', 'UM2', 'AM', 'SAM', 'GM'];
 
+/** Agent status and business unit: the story contests check both (Active was agreed in the comments) */
+export const AGENT_STATUS: Field[] = [
+  { name: 'STATUS', label: 'Agent status', type: 'ENUM', values: ['ACTIVE', 'INACTIVE', 'TERMINATED'] },
+  { name: 'BUSINESSUNITNAME', label: 'Business unit', type: 'ENUM', values: ['PAMB', 'PBTB'] },
+];
 /** Who leads whom: team totals add up by these (D-068) */
 export const HIERARCHY: Field[] = [
   { name: 'UNIT_LEADER_ID', label: 'Unit leader', type: 'STRING', description: "The agent code of the agent's direct unit leader" },
@@ -39,6 +44,7 @@ export const PAMB_TEAM_IPR: Field[] = [
 export const PBTB_STORE: Field[] = [
   { name: 'TAKAFUL_PART_A_WITH_REPRICING', label: 'Takaful TPC part A (with repricing)', type: 'NUMBER', description: 'PBTB family takaful and allocator contributions, from the metric store' },
   { name: 'TAKAFUL_PART_B_WITH_REPRICING', label: 'Takaful TPC part B (with repricing)', type: 'NUMBER', description: 'PBTB 10% of single contribution and PSA, from the metric store' },
+  { name: 'PBTB_FIRST_YEAR_IPR', label: 'PBTB first-year IPR', type: 'NUMBER', description: "The agent's first-year IPR (%), PBTB" },
   { name: 'PBTB_CURRENT_YEAR_IPR', label: 'PBTB current-year IPR', type: 'NUMBER', description: "The agent's current-year IPR (%), PBTB" },
   { name: 'OVERALL_FIRST_YEAR_IPR', label: 'Overall first-year IPR', type: 'NUMBER', description: "The agent's first-year IPR (%), PAMB and PBTB together" },
   { name: 'OVERALL_CURRENT_YEAR_IPR', label: 'Overall current-year IPR', type: 'NUMBER', description: "The agent's current-year IPR (%), PAMB and PBTB together" },
@@ -47,4 +53,5 @@ export const PBTB_STORE: Field[] = [
   { name: 'PBTB_DIRECT_UNIT_IPR', label: 'PBTB direct unit IPR', type: 'NUMBER', description: "The leader's direct unit first-year IPR (%), PBTB" },
   { name: 'PBTB_GROUP_IPR', label: 'PBTB group IPR', type: 'NUMBER', description: "The leader's group first-year IPR (%), PBTB" },
 ];
+export const IPR_BASE_METRIC: [string, string, Record<string, string>] = ['PERSISTENCY_FACT.PERSISTENCY_PREMIUM_CONTRIBUTION', 'IPR (Persistency)', { parent: 'PERSISTENCY_FACT', attribute: 'PERSISTENCY_PREMIUM_CONTRIBUTION' }];
 export const VNA_BASE_METRIC: [string, string, Record<string, string>] = ['AGENT_FACT.VALIDATED_NEW_AGENT', 'Validated new agents', { parent: 'AGENT_FACT', attribute: 'VALIDATED_NEW_AGENT' }];

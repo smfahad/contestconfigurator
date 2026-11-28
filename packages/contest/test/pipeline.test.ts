@@ -45,7 +45,7 @@ test('the result has each column once, and reward options are listed but not app
   const py = gen();
   const cols = [...py.slice(py.indexOf('result = results.select(')).matchAll(/^ {4}"([A-Z0-9_]+)",$/gm)].map(m => m[1]);
   assert.equal(new Set(cols).size, cols.length);
-  assert.deepEqual(cols.slice(0, 4), ['AGENT_CODE', 'SEG_1', 'SEG_2', 'SEG_3']);
+  assert.deepEqual(cols.slice(0, 5), ['AGENT_CODE', 'AGENT_NAME', 'SEG_1', 'SEG_2', 'SEG_3']);
   assert.ok(cols.includes('RD1_HIGHEST_MILESTONE') && cols.includes('ELIGIBLE_REWARD'));
   assert.match(py, /^REWARD = \{\n {4}"type": "DIGITAL_RECOGNITION", "object_value": "MDRT badge", "resolution": "HIGHEST_REWARD_WINS",\n {4}"cap_value": 1,/m);
   assert.match(py, /^TOTAL_REWARDS = "HIGHEST"$/m);
@@ -83,4 +83,20 @@ test('the one reward comes from its reward rule, for agents in a segment (D-065)
   doc.reward.rule = null;
   py = gen(doc);
   assert.match(py, /^#   - The reward has no reward rule, so nobody gets it\.$/m);
+});
+
+test('the result also has every rule result, the agent columns the rules read and the name (AC5), worked out in one pass', () => {
+  const py = gen();
+  const cols = [...py.slice(py.indexOf('result = results.select(')).matchAll(/^ {4}"([A-Z0-9_]+)",$/gm)].map(m => m[1]);
+  // Rules only read by other rules, and the agent-table columns rules read, are in the result too
+  for (const c of ['T_SENIOR_LEVEL', 'T_SUM_API', 'T_TPC', 'T_REWARD_OK', 'AGENT_LEVEL', 'PART_A_WITH_REPRICING']) assert.ok(cols.includes(c), c);
+  assert.equal(new Set(cols).size, cols.length);
+  assert.equal([...py.matchAll(/^def all_rule_outputs\(/gm)].length, 1);
+  assert.match(py, /^results = results\.join\(all_rule_outputs\(agents, as_on_date="2026-06-30"\), "AGENT_CODE", "left"\)$/m);
+  // A card column with the same name as a rule output is listed once
+  const { doc, catalogue } = testContest();
+  doc.metrics[0].derived_column = doc.rules[doc.metrics[0].rule!.rule_version_id].output_column;
+  const py2 = contestPy(doc, catalogue, new Date('2026-11-18'));
+  const cols2 = [...py2.slice(py2.indexOf('result = results.select(')).matchAll(/^ {4}"([A-Z0-9_]+)",$/gm)].map(m => m[1]);
+  assert.equal(new Set(cols2).size, cols2.length);
 });

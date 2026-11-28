@@ -1,7 +1,7 @@
 import { C, G, K, call, fld, lit, nlit, type CondNode, type Expr } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, type ContestConfig } from '@cc/contest';
 import type { Db } from '../../db.ts';
-import { HIERARCHY, PAMB_STORE, PAMB_TEAM_IPR, PBTB_STORE, RECRUITMENT, VNA_BASE_METRIC } from './catalogue.ts';
+import { AGENT_STATUS, HIERARCHY, IPR_BASE_METRIC, PAMB_STORE, PAMB_TEAM_IPR, PBTB_STORE, RECRUITMENT, VNA_BASE_METRIC } from './catalogue.ts';
 import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMaker, withinTop, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
 
 /*
@@ -32,9 +32,9 @@ const r = ruleMaker(STORY);
 const P = (s: string) => `PC27_${s}`;
 
 export const PC_CATALOGUE: StoryCatalogue = {
-  baseMetrics: [VNA_BASE_METRIC],
+  baseMetrics: [VNA_BASE_METRIC, IPR_BASE_METRIC],
   fields: {
-    AGENT_FACT: [...HIERARCHY, ...RECRUITMENT,
+    AGENT_FACT: [...AGENT_STATUS, ...HIERARCHY, ...RECRUITMENT,
       { name: 'PREVIOUS_COMPANY', label: 'Previous company', type: 'ENUM', values: ['PAMB', 'PRUBSN', 'OTHER'], description: 'Where the agent last held a contract, from agent history' },
       { name: 'PREVIOUS_TERMINATION_DATE', label: 'Previous termination date', type: 'DATE', description: 'When that earlier contract ended' },
     ],
@@ -55,7 +55,7 @@ const vnaFlag = (l: Line) => P(`QUALIFIED_${W(l)}_VNA_FLAG`);
 const vnaCount = (l: Line) => P(`QUALIFIED_${W(l)}_VNA_COUNT`);
 const vnaTpc = (l: Line) => P(`TOTAL_${W(l)}_TPC_FROM_QUALIFIED_VNAS`);
 const duIprQ = (l: Line) => P(`${LINE[l].entity}_DIRECT_UNIT_IPR_QUALIFIED_FLAG`);
-type Seg = 'agent' | 'um' | 'am';
+type Seg = 'agent' | 'um' | 'am' | 'du';
 
 const CATEGORIES: { key: string; name: string; no: [number, number]; when: CondNode[]; by: string; tie: string; top: number; seg: Seg; base: string }[] = [
   ...(['ins', 'tak'] as Line[]).flatMap((l, i) => [
@@ -82,18 +82,19 @@ const rankCol = (c: (typeof CATEGORIES)[number]) => P(`${c.key}_RANK`);
 const winCol = (c: (typeof CATEGORIES)[number]) => P(`${c.key}_WINNER_FLAG`);
 
 const level = (no: number, key: string, levels: string[], what: string) =>
-  r('ELIGIBILITY', P(`${key}_ELIGIBILITY_RULE`), P(`${key}_ELIGIBLE_FLAG`), `Rule ${no}: ${what}.`, def('FLAG', { condition: G('ALL', [levels.length === 1 ? eq('AGENT_LEVEL', levels[0]) : isIn('AGENT_LEVEL', levels)]) }));
+  r('ELIGIBILITY', P(`${key}_ELIGIBILITY_RULE`), P(`${key}_ELIGIBLE_FLAG`), `Rule ${no}: ${what}.`, def('FLAG', { condition: G('ALL', [levels.length === 1 ? eq('AGENT_LEVEL', levels[0]) : isIn('AGENT_LEVEL', levels), eq('STATUS', 'ACTIVE')]) }));
 const teamTotal = (purpose: 'DERIVATION' | 'GENERAL', no: string, out: string, fn: 'SUM' | 'COUNT', expr: Expr, by: string, what: string, filter: CondNode[] | null = null) =>
   r(purpose, `${out}_RULE`, out, `Rule ${no}: ${what}.`, def('ROLLUP', { rollup: { fn, by, expr, filter: filter && G('ALL', filter) } }));
 
 export function pcRules(): StoryRule[] {
   return [
     // AC1: eligibility, Rules 1 to 6
-    level(1, 'AGENT', ['AGENT'], 'agents (tier AGENT)'),
-    level(2, 'UNIT_MANAGER', ['UM1', 'UM2'], 'unit managers (UM1, UM2)'),
-    level(3, 'AGENCY_MANAGER', ['AM', 'SAM', 'GM'], 'agency managers (AM, SAM, GM)'),
-    r('ELIGIBILITY', P('ROOKIE_AGENT_ELIGIBILITY_RULE'), P('ROOKIE_AGENT_FLAG'), 'Rule 5: agents appointed 1 Oct 2025 to 31 Dec 2026.',
-      def('FLAG', { condition: G('ALL', [eq('AGENT_LEVEL', 'AGENT'), C('APPOINTMENT_DATE', 'BETWEEN', lit(['2025-10-01', '2026-12-31']))]) })),
+    level(1, 'AGENT', ['AGENT'], 'active agents (tier AGENT)'),
+    level(2, 'UNIT_MANAGER', ['UM1', 'UM2'], 'active unit managers (UM1, UM2)'),
+    level(3, 'AGENCY_MANAGER', ['AM', 'SAM', 'GM'], 'active agency managers (AM, SAM, GM)'),
+    level(4, 'DIRECT_UNIT', ['UM1', 'UM2', 'AM', 'SAM', 'GM'], 'active direct unit leaders (UM1 to GM)'),
+    r('ELIGIBILITY', P('ROOKIE_AGENT_ELIGIBILITY_RULE'), P('ROOKIE_AGENT_FLAG'), 'Rule 5: active agents appointed 1 Oct 2025 to 31 Dec 2026.',
+      def('FLAG', { condition: G('ALL', [eq('AGENT_LEVEL', 'AGENT'), C('APPOINTMENT_DATE', 'BETWEEN', lit(['2025-10-01', '2026-12-31'])), eq('STATUS', 'ACTIVE')]) })),
     r('GENERAL', P('REJOIN_AGENT_IDENTIFICATION_RULE'), P('REJOIN_AGENT_FLAG'), 'Rule 6: last contracted with PAMB or PRUBSN, and reappointed within 18 months of leaving.',
       def('FLAG', { condition: G('ALL', [isIn('PREVIOUS_COMPANY', ['PAMB', 'PRUBSN']),
         K(call('MONTHS_BETWEEN', [fld('APPOINTMENT_DATE'), fld('PREVIOUS_TERMINATION_DATE')]), 'LTE', nlit(18))]) })),
@@ -105,6 +106,7 @@ export function pcRules(): StoryRule[] {
       teamTotal('DERIVATION', String(8 + 3 * i), tpc(l, 'DIRECT_UNIT'), 'SUM', fld(tpc(l, 'PERSONAL')), 'UNIT_LEADER_ID', `personal ${LINE[l].word.toLowerCase()} TPC added up over each unit leader's direct unit`),
       teamTotal('DERIVATION', String(9 + 3 * i), tpc(l, 'GROUP'), 'SUM', fld(tpc(l, 'PERSONAL')), 'AM_UPLINE_ID', `personal ${LINE[l].word.toLowerCase()} TPC added up over each agency manager's group`),
     ]),
+    r('DERIVATION', P('PBTB_FIRST_YEAR_IPR_RULE'), P('PBTB_FIRST_YEAR_IPR'), "Rule 14: the agent's PBTB first-year IPR, from the metric store.", def('CALC', { expression: fld('PBTB_FIRST_YEAR_IPR') })),
     r('DERIVATION', P('OVERALL_TPC_RULE'), P('OVERALL_TPC'), 'Rule 13: personal insurance TPC plus personal takaful TPC.',
       def('CALC', { expression: call('ADD', [call('COALESCE', [fld(tpc('ins', 'PERSONAL')), nlit(0)]), call('COALESCE', [fld(tpc('tak', 'PERSONAL')), nlit(0)])]) })),
 
@@ -147,6 +149,8 @@ const SEGMENTS: { key: Seg; name: string; levels: string[]; rule: string }[] = [
   { key: 'agent', name: 'Agent', levels: ['AGENT'], rule: P('AGENT_ELIGIBLE_FLAG') },
   { key: 'um', name: 'Unit Manager', levels: ['UM1', 'UM2'], rule: P('UNIT_MANAGER_ELIGIBLE_FLAG') },
   { key: 'am', name: 'Agency Manager', levels: ['AM', 'SAM', 'GM'], rule: P('AGENCY_MANAGER_ELIGIBLE_FLAG') },
+  // Rule 4: the direct unit figures are shown to every direct unit leader
+  { key: 'du', name: 'Direct Unit Leader', levels: ['UM1', 'UM2', 'AM', 'SAM', 'GM'], rule: P('DIRECT_UNIT_ELIGIBLE_FLAG') },
 ];
 
 export function pcConfig(ref: (output: string) => Ref): ContestConfig {
@@ -157,10 +161,11 @@ export function pcConfig(ref: (output: string) => Ref): ContestConfig {
     segments: SEGMENTS.map(s => ({ id: seg[s.key], name: s.name, levels: s.levels, as_on_date: '2026-12-31', agent_rule: ref(s.rule), participants: null })),
     metrics: [
       card('Derived Overall TPC', 'METRIC_STORE.TPC_WITH_REPRICING', P('OVERALL_TPC'), ['agent']),
+      card('Derived PBTB First Year IPR', IPR_BASE_METRIC[0], P('PBTB_FIRST_YEAR_IPR'), ['agent', 'um', 'am']),
       ...(['ins', 'tak'] as Line[]).flatMap(l => [
-        card(`Derived Direct Unit ${LINE[l].word} TPC`, 'METRIC_STORE.TPC_WITH_REPRICING', tpc(l, 'DIRECT_UNIT'), ['um', 'am']),
+        card(`Derived Direct Unit ${LINE[l].word} TPC`, 'METRIC_STORE.TPC_WITH_REPRICING', tpc(l, 'DIRECT_UNIT'), ['du']),
         card(`Derived Group ${LINE[l].word} TPC`, 'METRIC_STORE.TPC_WITH_REPRICING', tpc(l, 'GROUP'), ['am']),
-        card(`Derived Qualified ${LINE[l].word} VNAs`, VNA_BASE_METRIC[0], vnaCount(l), ['um', 'am']),
+        card(`Derived Qualified ${LINE[l].word} VNAs`, VNA_BASE_METRIC[0], vnaCount(l), ['du']),
       ]),
       ...CATEGORIES.map(c => card(rankName(c), c.base, rankCol(c), [c.seg])),
     ],

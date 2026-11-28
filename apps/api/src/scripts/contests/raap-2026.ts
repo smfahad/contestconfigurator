@@ -1,7 +1,7 @@
 import { C, G, call, fld, kase, lit, nlit, tlit, type CondNode, type Expr } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, type ContestConfig } from '@cc/contest';
 import type { Db } from '../../db.ts';
-import { HIERARCHY, PAMB_STORE, PAMB_TEAM_IPR, RECRUITMENT, VNA_BASE_METRIC } from './catalogue.ts';
+import { AGENT_STATUS, HIERARCHY, PAMB_STORE, PAMB_TEAM_IPR, RECRUITMENT, VNA_BASE_METRIC } from './catalogue.ts';
 import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMaker, withinTop, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
 
 /*
@@ -35,7 +35,7 @@ export const RAAP_CATALOGUE: StoryCatalogue = {
   baseMetrics: [VNA_BASE_METRIC],
   fields: {
     METRIC_STORE: [...PAMB_STORE, ...PAMB_TEAM_IPR],
-    AGENT_FACT: [...HIERARCHY, ...RECRUITMENT,
+    AGENT_FACT: [...AGENT_STATUS, ...HIERARCHY, ...RECRUITMENT,
       { name: 'REGION_CODE', label: 'Region code', type: 'ENUM', values: ['S', 'N', 'SWK', 'SBH', 'EC', 'C', 'C2'], description: "The agent's region, mapped to four regions for RAAP" },
     ],
   },
@@ -68,7 +68,7 @@ const rankCol = (c: (typeof CATEGORIES)[number]) => P(`${c.key}_RANK`);
 const winCol = (c: (typeof CATEGORIES)[number]) => P(`${c.key}_WINNER_FLAG`);
 
 const level = (no: number, key: string, levels: string[], what: string) =>
-  r('ELIGIBILITY', P(`${key}_ELIGIBILITY_RULE`), P(`${key}_ELIGIBLE_FLAG`), `Rule ${no}: ${what}.`, def('FLAG', { condition: G('ALL', [levels.length === 1 ? eq('AGENT_LEVEL', levels[0]) : isIn('AGENT_LEVEL', levels)]) }));
+  r('ELIGIBILITY', P(`${key}_ELIGIBILITY_RULE`), P(`${key}_ELIGIBLE_FLAG`), `Rule ${no}: ${what}.`, def('FLAG', { condition: G('ALL', [levels.length === 1 ? eq('AGENT_LEVEL', levels[0]) : isIn('AGENT_LEVEL', levels), eq('STATUS', 'ACTIVE')]) }));
 const fromStore = (no: string, out: string, col: string, what: string) =>
   r('DERIVATION', P(`${out}_RULE`), P(out), `Rule ${no}: ${what} from the metric store.`, def('CALC', { expression: fld(col) }));
 const teamTotal = (purpose: 'DERIVATION' | 'GENERAL', no: string, out: string, fn: 'SUM' | 'COUNT', expr: Expr, by: string, what: string, filter: CondNode[] | null = null) =>
@@ -78,12 +78,12 @@ export function raapRules(): StoryRule[] {
   const A = 'PART_A_WITH_REPRICING', B = 'PART_B_WITH_REPRICING';
   return [
     // AC1: eligibility, Rules 1 to 5
-    level(1, 'AGENT', ['AGENT'], 'agents (tier AGENT)'),
-    level(2, 'AGENCY_MANAGER', ['AM', 'SAM', 'GM'], 'agency managers (AM, SAM, GM)'),
-    level(3, 'UNIT_MANAGER', ['UM1', 'UM2'], 'unit managers (UM1, UM2)'),
-    level(4, 'DIRECT_UNIT', ['AM', 'SAM', 'UM1', 'UM2', 'GM'], 'direct unit leaders (UM1 to GM)'),
-    r('ELIGIBILITY', P('ROOKIE_AGENT_RULE'), P('ROOKIE_AGENT_FLAG'), 'Rule 5: agents appointed 1 Oct 2025 to 31 Dec 2026.',
-      def('FLAG', { condition: G('ALL', [eq('AGENT_LEVEL', 'AGENT'), C('APPOINTMENT_DATE', 'BETWEEN', lit(['2025-10-01', '2026-12-31']))]) })),
+    level(1, 'AGENT', ['AGENT'], 'active agents (tier AGENT)'),
+    level(2, 'AGENCY_MANAGER', ['AM', 'SAM', 'GM'], 'active agency managers (AM, SAM, GM)'),
+    level(3, 'UNIT_MANAGER', ['UM1', 'UM2'], 'active unit managers (UM1, UM2)'),
+    level(4, 'DIRECT_UNIT', ['AM', 'SAM', 'UM1', 'UM2', 'GM'], 'active direct unit leaders (UM1 to GM)'),
+    r('ELIGIBILITY', P('ROOKIE_AGENT_RULE'), P('ROOKIE_AGENT_FLAG'), 'Rule 5: active agents appointed 1 Oct 2025 to 31 Dec 2026.',
+      def('FLAG', { condition: G('ALL', [eq('AGENT_LEVEL', 'AGENT'), C('APPOINTMENT_DATE', 'BETWEEN', lit(['2025-10-01', '2026-12-31'])), eq('STATUS', 'ACTIVE')]) })),
     // Rule 35: the four regions every category is ranked within
     r('GENERAL', P('REGION_MAPPING_RULE'), REGION, 'Rule 35: the region each agent is ranked in.',
       def('CALC', { expression: kase([
@@ -108,8 +108,8 @@ export function raapRules(): StoryRule[] {
     teamTotal('DERIVATION', '20', 'DIRECT_UNIT_TOTAL_CASE_COUNT', 'SUM', fld(CASES.personal), 'UNIT_LEADER_ID', "1,800 case counts added up over each unit leader's direct unit"),
 
     // Rules 16 and 17: qualified validated new agents, counted and added up for each recruiter
-    r('MILESTONE', P('VNA_QUALIFIED_RULE'), P('VNA_QUALIFIED_FLAG'), 'Rule 16: a validated new agent with personal TPC of at least RM25,000 and current-year IPR of at least 90%.',
-      def('FLAG', { condition: G('ALL', [eq('VALIDATED_NEW_AGENT', 'Y'), gte(TPC.personal, 25000), gte(P('CURRENT_YEAR_IPR'), 90)]) })),
+    r('MILESTONE', P('VNA_QUALIFIED_RULE'), P('VNA_QUALIFIED_FLAG'), 'Rule 16: a PAMB validated new agent with personal TPC of at least RM25,000 and current-year IPR of at least 90%.',
+      def('FLAG', { condition: G('ALL', [eq('VALIDATED_NEW_AGENT', 'Y'), eq('BUSINESSUNITNAME', 'PAMB'), gte(TPC.personal, 25000), gte(P('CURRENT_YEAR_IPR'), 90)]) })),
     teamTotal('DERIVATION', '16', 'QUALIFIED_VNA_COUNT', 'COUNT', fld('AGENT_CODE'), 'UPLINE_ID', 'qualified validated new agents counted for each recruiter', [eq(P('VNA_QUALIFIED_FLAG'), 'Y')]),
     teamTotal('GENERAL', '17', 'TOTAL_VNA_TPC', 'SUM', fld(TPC.personal), 'UPLINE_ID', "the qualified validated new agents' personal TPC added up for each recruiter", [eq(P('VNA_QUALIFIED_FLAG'), 'Y')]),
 
