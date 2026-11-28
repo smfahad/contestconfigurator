@@ -4,7 +4,7 @@ One entry per session, newest first.
 
 ---
 
-## 29 Nov 2026: Story review before the business demo
+## 28 Nov 2026 (night): Story review before the business demo
 
 **Asked:** a presentation on how segments and repeat rewards are handled (PWP 2027 on the Rewards Qualification screenshot), then one more check that all six stories are covered before the team shows the business.
 
@@ -13,7 +13,7 @@ One entry per session, newest first.
 - Production check (read-only): all seven contests pass the submit checks, pin current and unarchived rule versions, have no placeholder or incomplete SQL, and their contest scripts generate with no "to check" notes. Every story rule is used by its contest. The new contests and a ranking rule open in the app.
 - Two independent reviews of the stories against the loaders. Their findings, checked against the story text, are open questions 27 (app gaps) and 28 (readings to confirm).
 
-- **Fixed (the user said "Yes, fix them"):** D-072 to D-074. A new `MDRT_2027` contest; Active and PAMB checks in Top Achievers, RAAP and Presidents' Club; Presidents' Club Rules 4 and 14 with a Direct Unit Leader segment; the contest script's result lists every rule's answer; each story contest loads on its own. Rehearsed on a fresh local copy of production (a second run changes nothing), and checked: all eight contests pass the submit checks, pin current versions, have no placeholders and give scripts with no warnings; about 22,000 story checks across the six contests, none wrong.
+- **Fixed (the user said "Yes, fix them"):** D-072 to D-074. A new `MDRT_2027` contest; Active and PAMB checks in Top Achievers, RAAP and Presidents' Club; Presidents' Club Rules 4, 13 (PAMB first-year IPR) and 14 with a Direct Unit Leader segment; the contest script's result lists every rule's answer; each story contest loads on its own. Rehearsed on a fresh local copy of production (a second run changes nothing), and checked: all eight contests pass the submit checks, pin current versions, have no placeholders and give scripts with no warnings; about 27,000 story checks across the six contests (eight generated agencies plus PWP's and PRUMDA's hand cases), none wrong; every contest's script runs end to end. Production was backed up with pg_dump (`scratchpad/backup-before-d072-2026-11-28.sql`), because the Neon project is at its branch limit.
 
 **Next:** the user takes question 28 to the business and questions 16 and 20 to the data team. The rule library still has about 13 test rules from 19 and 20 Nov (four never published), and MDRT_01 runs 5 Nov to 5 Nov.
 

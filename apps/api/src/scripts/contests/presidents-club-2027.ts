@@ -106,6 +106,7 @@ export function pcRules(): StoryRule[] {
       teamTotal('DERIVATION', String(8 + 3 * i), tpc(l, 'DIRECT_UNIT'), 'SUM', fld(tpc(l, 'PERSONAL')), 'UNIT_LEADER_ID', `personal ${LINE[l].word.toLowerCase()} TPC added up over each unit leader's direct unit`),
       teamTotal('DERIVATION', String(9 + 3 * i), tpc(l, 'GROUP'), 'SUM', fld(tpc(l, 'PERSONAL')), 'AM_UPLINE_ID', `personal ${LINE[l].word.toLowerCase()} TPC added up over each agency manager's group`),
     ]),
+    r('DERIVATION', P('PAMB_FIRST_YEAR_IPR_RULE'), P('PAMB_FIRST_YEAR_IPR'), "Rule 13 (the second one): the agent's PAMB first-year IPR, from the metric store.", def('CALC', { expression: fld('FIRST_YEAR_IPR') })),
     r('DERIVATION', P('PBTB_FIRST_YEAR_IPR_RULE'), P('PBTB_FIRST_YEAR_IPR'), "Rule 14: the agent's PBTB first-year IPR, from the metric store.", def('CALC', { expression: fld('PBTB_FIRST_YEAR_IPR') })),
     r('DERIVATION', P('OVERALL_TPC_RULE'), P('OVERALL_TPC'), 'Rule 13: personal insurance TPC plus personal takaful TPC.',
       def('CALC', { expression: call('ADD', [call('COALESCE', [fld(tpc('ins', 'PERSONAL')), nlit(0)]), call('COALESCE', [fld(tpc('tak', 'PERSONAL')), nlit(0)])]) })),
@@ -161,6 +162,7 @@ export function pcConfig(ref: (output: string) => Ref): ContestConfig {
     segments: SEGMENTS.map(s => ({ id: seg[s.key], name: s.name, levels: s.levels, as_on_date: '2026-12-31', agent_rule: ref(s.rule), participants: null })),
     metrics: [
       card('Derived Overall TPC', 'METRIC_STORE.TPC_WITH_REPRICING', P('OVERALL_TPC'), ['agent']),
+      card('Derived PAMB First Year IPR', IPR_BASE_METRIC[0], P('PAMB_FIRST_YEAR_IPR'), ['agent', 'um', 'am']),
       card('Derived PBTB First Year IPR', IPR_BASE_METRIC[0], P('PBTB_FIRST_YEAR_IPR'), ['agent', 'um', 'am']),
       ...(['ins', 'tak'] as Line[]).flatMap(l => [
         card(`Derived Direct Unit ${LINE[l].word} TPC`, 'METRIC_STORE.TPC_WITH_REPRICING', tpc(l, 'DIRECT_UNIT'), ['du']),
