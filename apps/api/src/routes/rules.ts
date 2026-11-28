@@ -11,7 +11,7 @@ const header = z.object({
   purpose: z.enum(['ELIGIBILITY', 'DERIVATION', 'MILESTONE', 'REWARD', 'GENERAL']).default('GENERAL'),
 });
 // The definition is checked by the rule engine on publish; drafts may be incomplete
-const definition = z.object({ schema_version: z.literal(1), kind: z.enum(['FLAG', 'AGGREGATE', 'CALC']) }).passthrough();
+const definition = z.object({ schema_version: z.literal(1), kind: z.enum(['FLAG', 'AGGREGATE', 'CALC', 'RANK', 'ROLLUP']) }).passthrough();
 const saveBody = header.extend({ definition });
 
 async function checkHeader(ruleId: string | null, h: z.infer<typeof header>) {

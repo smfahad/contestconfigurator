@@ -88,5 +88,17 @@ export function readableText(h: RuleHeader, d: RuleDefinition, scope: Scope) {
     const a = d.aggregate!;
     return `${out} = ${AGGS[a.fn].label.toLowerCase()} ${exprText(a.expr, scope)} per agent from ${d.source}${a.filter ? `, only rows where ${groupSentence(a.filter, scope)}` : ''}.`;
   }
+  if (d.kind === 'RANK') {
+    const r = d.rank!;
+    const by = r.order.map((o, i) => `${i ? 'then ' : ''}${exprText(o.expr, scope)} (${o.dir === 'ASC' ? 'lowest' : 'highest'} first)`).join(', ');
+    const within = r.partition ? `, within each ${scope.fd(r.partition)?.label ?? r.partition}` : '';
+    return r.among
+      ? `${out} = place among agents where ${groupSentence(r.among, scope)}${within}, by ${by}; 1 is the top and ties share a place; empty for other agents.`
+      : `${out} = place among all agents${within}, by ${by}; 1 is the top and ties share a place.`;
+  }
+  if (d.kind === 'ROLLUP') {
+    const r = d.rollup!, by = scope.fd(r.by)?.label ?? r.by;
+    return `${out} = ${AGGS[r.fn].label.toLowerCase()} ${exprText(r.expr, scope)} over the agents whose ${by} is this agent${r.filter ? `, only agents where ${groupSentence(r.filter, scope)}` : ''}; empty when there are none.`;
+  }
   return `${out} = ${exprText(d.expression, scope)}.`;
 }

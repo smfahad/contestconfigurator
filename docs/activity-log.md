@@ -4,6 +4,18 @@ One entry per session, newest first.
 
 ---
 
+## 28 Nov 2026 (evening): Ranking and Team total rule types
+
+**Asked:** build the remaining three stories (Presidents' Club, Top Achievers, RAAP). The user chose "Add ranking, then build" after a subagent mapped every rule (34 rank, 12 add up a team or count recruits, about 78 fit already).
+
+**Done:**
+- D-068: two new rule types, Ranking (place among candidates, up to two tie-breaks, optionally per region) and Team total (sum or count over a leader's team). Engine, compilers, plain-English text, combined code, the contest script (imports `Window` only when needed), the API, migration 005 and the builder panels.
+- Checked: 7 new engine tests (50 in all pass), the generated SQL and PySpark ran in DuckDB and sqlframe with the expected places and totals, and the builder was used in the browser to build and publish a ranking on a local copy. PWP and PRUMDA load unchanged.
+
+**Next:** the three contests, one at a time, after the user decides what their one Reward rule gives when an agent wins several categories.
+
+---
+
 ## 28 Nov 2026 (later): PRUMDA 2027 loaded from its user story
 
 **Asked:** evaluate the rest of the user stories and add those contests (the user confirmed "contests"). For 2027 MDRT Series, the user chose "Use 765 as it is".

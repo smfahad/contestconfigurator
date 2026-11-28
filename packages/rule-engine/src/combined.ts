@@ -1,5 +1,5 @@
 import { AGENT_TABLE } from './compile.ts';
-import { ruleCode } from './model.ts';
+import { ruleCode, usesWindow } from './model.ts';
 import type { Catalogue, DependsOn, RuleDefinition, RuleKind } from './types.ts';
 
 /*
@@ -127,6 +127,7 @@ function clashes(order: { part: RulePart }[]) {
 export function combinedPy(rule: Pick<OwnRule, 'output_column' | 'kind' | 'py' | 'deps'>, parts: RulePart[], catalogue: Catalogue): string {
   const { order, missing } = readsInOrder(rule.deps, parts);
   const standaloneAgg = rule.kind === 'AGGREGATE' && !order.length;
+  const window = usesWindow([...order.map(o => o.part.compiled_pyspark), rule.py]);
   const tables = agentColumns(catalogue);
   const sel = (t: { table: string; cols: string[] }) => `spark.table("${t.table}").select(${['AGENT_CODE', ...t.cols].map(c => `"${c}"`).join(', ')})`;
   const base = tables.length
@@ -142,7 +143,7 @@ export function combinedPy(rule: Pick<OwnRule, 'output_column' | 'kind' | 'py' |
   const head = `${rule.py.match(/^#[^\n]*/)?.[0] ?? '#'}
 # Runs on its own: ${n === 0 ? (rule.kind === 'AGGREGATE' ? 'it reads its fact table directly.' : 'it reads the agent-level tables directly.') : n === 1 ? 'the rule it reads is built in below.' : `the ${n} rules it reads, directly or through other rules, are built in below in run order.`}
 ${missing.map(d => `# «${d.output_column} v${d.version} could not be found, so it is not built in»\n`).join('')}from pyspark.sql import functions as F
-${stop ? `\n${stop}` : ''}
+${window ? 'from pyspark.sql import Window\n' : ''}${stop ? `\n${stop}` : ''}
 # Set these before running. The submission dates are the contest dates unless the contest sets its own.
 params = {
     "contest_start_date": "",

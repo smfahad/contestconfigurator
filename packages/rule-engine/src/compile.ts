@@ -1,6 +1,6 @@
 import { AGGS, ANCHOR_PY, ANCHOR_SQL, FUNCS, PERIODS, PY_OP, SQL_OP, SQL_TYPE, fillTpl } from './registry.ts';
 import {
-  Scope, collectIssues, dependsOn, fnv1a, isNil, normalise, outputType, outputValues, ruleCode, valueComplete,
+  Scope, collectIssues, usesWindow, dependsOn, fnv1a, isNil, normalise, outputType, outputValues, ruleCode, valueComplete,
   type ScopeContext, type ValidateOptions,
 } from './model.ts';
 import { readableText } from './text.ts';
@@ -87,6 +87,22 @@ export function buildSql(h: RuleHeader, d: RuleDefinition, scope: Scope, catalog
     const val = e.type === 'case' ? `${a.sql}(\n${P(2)}${exprSql(e, 2, false, scope)}\n${P(1)})` : `${a.sql}(${exprSql(e, 1, false, scope)})`;
     return `${head}SELECT\n  AGENT_CODE,\n  ${val} AS ${out}\nFROM ${table}${d.aggregate!.filter ? `\nWHERE ${groupSql(d.aggregate!.filter, 1, scope)}` : ''}\nGROUP BY AGENT_CODE;`;
   }
+  if (d.kind === 'RANK') {
+    // Agents not ranked fall in their own (empty) partition, so they never take a place (D-068)
+    const r = d.rank!, among = r.among ? groupSql(r.among, 3, scope) : null;
+    const parts = [among && `CASE WHEN ${among} THEN 1 END`, r.partition && (scope.fd(r.partition) ? r.partition : '«not available»')].filter(Boolean);
+    const order = r.order.map(o => `${exprSql(o.expr, 4, true, scope)} ${o.dir === 'ASC' ? 'ASC' : 'DESC'} NULLS LAST`).join(', ') || '«choose what to rank by»';
+    const over = (n: number) => `RANK() OVER (\n${P(n + 1)}${parts.length ? `PARTITION BY ${parts.join(', ')}\n${P(n + 1)}` : ''}ORDER BY ${order}\n${P(n)})`;
+    const val = among ? `CASE\n${P(2)}WHEN ${among}\n${P(3)}THEN ${over(3)}\n${P(1)}END` : over(1);
+    return `${head}SELECT\n  AGENT_CODE,\n  ${val} AS ${out}\nFROM ${AGENT_TABLE};`;
+  }
+  if (d.kind === 'ROLLUP') {
+    // Grouped by the hierarchy column, so each total lands on the leader that column names (D-068)
+    const r = d.rollup!, a = AGGS[r.fn], by = scope.fd(r.by) ? r.by : '«choose the team column»', e = r.expr;
+    const val = e.type === 'case' ? `${a.sql}(\n${P(2)}${exprSql(e, 2, false, scope)}\n${P(1)})` : `${a.sql}(${exprSql(e, 1, false, scope)})`;
+    const where = [`${by} IS NOT NULL`, r.filter && `(${groupSql(r.filter, 1, scope)})`].filter(Boolean).join('\n  AND ');
+    return `${head}SELECT\n  ${by} AS AGENT_CODE,\n  ${val} AS ${out}\nFROM ${AGENT_TABLE}\nWHERE ${where}\nGROUP BY ${by};`;
+  }
   return `${head}SELECT\n  AGENT_CODE,\n  ${exprSql(d.expression, 1, false, scope)} AS ${out}\nFROM ${AGENT_TABLE};`;
 }
 
@@ -168,6 +184,19 @@ export function buildPy(h: RuleHeader, d: RuleDefinition, scope: Scope, catalogu
     const filter = d.aggregate!.filter ? `\n    .where(\n        ${groupPy(d.aggregate!.filter, 2, scope)}\n    )` : '';
     return `${tag}\n${v} = (\n    spark.table("${table}")${filter}\n    .groupBy("AGENT_CODE")\n    .agg(\n        ${a.py}(\n            ${exprPy(d.aggregate!.expr, 3, false, scope)}\n        ).alias("${out}")\n    )\n)\ndf = df.join(${v}, "AGENT_CODE", "left")`;
   }
+  if (d.kind === 'RANK') {
+    // Only the ranked agents are ranked, then the places are joined back; everyone else gets none (D-068)
+    const r = d.rank!, v = out.toLowerCase();
+    const part = r.partition ? (scope.fd(r.partition) ? pyCol(r.partition) : '«not available»') : null;
+    const order = r.order.map(o => `(${exprPy(o.expr, 3, false, scope)}).${o.dir === 'ASC' ? 'asc' : 'desc'}_nulls_last()`).join(', ') || '«choose what to rank by»';
+    const where = r.among ? `\n    .where(\n        ${groupPy(r.among, 2, scope)}\n    )` : '';
+    return `${tag}\n${v} = (\n    df${where}\n    .select(\n        "AGENT_CODE",\n        F.rank().over(Window${part ? `.partitionBy(${part})` : ''}.orderBy(${order})).alias("${out}"),\n    )\n)\ndf = df.join(${v}, "AGENT_CODE", "left")`;
+  }
+  if (d.kind === 'ROLLUP') {
+    const r = d.rollup!, a = AGGS[r.fn], v = out.toLowerCase(), by = scope.fd(r.by) ? r.by : '«choose the team column»';
+    const where = [`F.col("${by}").isNotNull()`, r.filter && `(${groupPy(r.filter, 2, scope)})`].filter(Boolean).join('\n        & ');
+    return `${tag}\n${v} = (\n    df.where(\n        ${where}\n    )\n    .groupBy("${by}")\n    .agg(\n        ${a.py}(\n            ${exprPy(r.expr, 3, false, scope)}\n        ).alias("${out}")\n    )\n    .withColumnRenamed("${by}", "AGENT_CODE")\n)\ndf = df.join(${v}, "AGENT_CODE", "left")`;
+  }
   // parentOp=true so a top-level sum is bracketed before the column is named
   return `${tag}\ndf = df.withColumn(\n    "${out}",\n    ${exprPy(d.expression, 1, true, scope)},\n)`;
 }
@@ -213,7 +242,7 @@ export function pipelinePy(steps: PipelineStep[], cat: Catalogue, params: Pipeli
     ? `df = (\n    spark.table("${first.physical_name}")${rest.map(t => `\n    .join(spark.table("${t.physical_name}"), "AGENT_CODE", "left")`).join('')}\n)`
     : 'df = spark.table("«no agent table in the catalogue»")';
   const header = `from pyspark.sql import functions as F
-
+${usesWindow(steps.map(s => s.compiled_pyspark)) ? 'from pyspark.sql import Window\n' : ''}
 params = {
     "contest_start_date": "${params.start || ''}",
     "contest_end_date": "${params.end || ''}",

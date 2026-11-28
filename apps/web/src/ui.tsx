@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { fmtDate } from '@cc/rule-engine';
+import { KINDS, fmtDate, type RuleKind } from '@cc/rule-engine';
 
 /* Shared bits: toasts, dialogs, loading, code panes, dates */
 
@@ -119,7 +119,7 @@ export function CodePane({ code, lang, caption, banner }: { code: string; lang: 
 }
 
 export function KindBadge({ kind }: { kind: string }) {
-  const label = { FLAG: 'Flag', AGGREGATE: 'Aggregate', CALC: 'Calculated' }[kind] || kind;
+  const label = KINDS[kind as RuleKind]?.short || kind;
   return <span className="badge">{label}</span>;
 }
 export function StatusBadge({ latest, hasDraft, archived }: { latest: number | null; hasDraft: boolean; archived: boolean }) {

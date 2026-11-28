@@ -87,7 +87,7 @@ export function Palette({ scope, kind }: { scope: Scope; kind: RuleKind }) {
         </div>
       </Section>
 
-      {kind === 'AGGREGATE' && <Section title="Available Aggregations" icon="functions" count={aggs.length}>
+      {(kind === 'AGGREGATE' || kind === 'ROLLUP') && <Section title="Available Aggregations" icon="functions" count={aggs.length}>
         <div className="pal-chips">
           {aggs.map(([k, s]) => <Chip key={k} item={{ kind: 'agg', fn: k as AggFn }} title="Drop on the aggregation at the top of the rule">{s.label}</Chip>)}
         </div>

@@ -562,3 +562,6 @@ a { color: var(--accent); }
 /* Pipeline export popup: the tab row mustn't shrink in the popup's column, and the download link sits at its end */
 .export-tabs { flex: none; align-items: center; }
 .export-download { margin-left: auto; padding: 4px 8px; font-size: 13px; }
+.rank-part { margin: 12px 0 4px; max-width: 420px; }
+.rank-order { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.rank-order .col-expr { flex: 1 1 260px; margin: 0; }

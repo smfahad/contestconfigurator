@@ -1,4 +1,4 @@
-import { readsInOrder, ruleCode, type Catalogue, type RulePart } from '@cc/rule-engine';
+import { readsInOrder, ruleCode, usesWindow, type Catalogue, type RulePart } from '@cc/rule-engine';
 import type { Gate, Metric, Milestone, Reward, Route, Segment } from './index.ts';
 
 /*
@@ -66,6 +66,7 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
     '# pipeline to apply. This script does not apply them.',
     '%%TODO%%',
     'from pyspark.sql import functions as F',
+    ...(usesWindow(rules.map(r => r.compiled_pyspark)) ? ['from pyspark.sql import Window'] : []),
     '',
     '# ---- Contest settings ----',
     'CONTEST = {',

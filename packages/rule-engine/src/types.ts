@@ -8,7 +8,7 @@
 export type CatalogueType = 'STRING' | 'NUMBER' | 'DATE' | 'ENUM';
 /** Types an expression can have. FLAG is a Y / N output. */
 export type ValueType = 'NUMBER' | 'TEXT' | 'DATE' | 'FLAG';
-export type RuleKind = 'FLAG' | 'AGGREGATE' | 'CALC';
+export type RuleKind = 'FLAG' | 'AGGREGATE' | 'CALC' | 'RANK' | 'ROLLUP';
 export type GroupMode = 'ALL' | 'ANY' | 'NONE';
 export type Anchor =
   | 'contest.start_date' | 'contest.end_date'
@@ -87,6 +87,18 @@ export type Expr =
 export interface When { id: string; when: Group; then: Expr }
 
 export interface Aggregate { fn: AggFn; expr: Expr; filter: Group | null }
+/** One ordering key of a ranking: the metric, then any tie-breaks (D-068) */
+export interface RankOrder { id: string; expr: Expr; dir: 'DESC' | 'ASC' }
+/** RANK: each agent's place among the ranked agents, 1 being the top. Empty for agents not ranked. */
+export interface Rank {
+  /** Who is ranked; null ranks everyone */
+  among: Group | null;
+  /** Ranked separately within each value of this agent-level column or rule output, for example a region */
+  partition: string | null;
+  order: RankOrder[];
+}
+/** ROLLUP: a team total. Agents are grouped by a hierarchy column (for example their unit leader), and the total goes to that leader. */
+export interface Rollup { fn: AggFn; by: string; expr: Expr; filter: Group | null }
 
 export interface RuleDefinition {
   schema_version: 1;
@@ -98,6 +110,10 @@ export interface RuleDefinition {
   aggregate: Aggregate | null;
   /** CALC: the formula */
   expression: Expr | null;
+  /** RANK only (D-068). Left out for the other types. */
+  rank?: Rank | null;
+  /** ROLLUP only (D-068). Left out for the other types. */
+  rollup?: Rollup | null;
 }
 
 /** Name, output and description sit beside the definition */

@@ -7,23 +7,27 @@ This is for the data team. Every published rule version stores its logic in `rul
 ```json
 {
   "schema_version": 1,
-  "kind": "FLAG | AGGREGATE | CALC",
+  "kind": "FLAG | AGGREGATE | CALC | RANK | ROLLUP",
   "source": "PRODUCTION_FACT",
   "condition": { "...group..." },
   "aggregate": { "fn": "SUM", "expr": { "...expression..." }, "filter": { "...group..." } },
-  "expression": { "...expression..." }
+  "expression": { "...expression..." },
+  "rank": { "...RANK only..." },
+  "rollup": { "...ROLLUP only..." }
 }
 ```
 
-Which fields are used depends on `kind`. The others are `null`.
+Which fields are used depends on `kind`. The others are `null`; `rank` and `rollup` only appear on their own kind.
 
 | kind | Uses | Output |
 |---|---|---|
 | `FLAG` | `condition` | `'Y'` when the condition is true, otherwise `'N'` |
 | `AGGREGATE` | `source` (a FACT table code) and `aggregate` | `fn(expr)` per `AGENT_CODE` over the rows that match `filter` (or all rows when it's null) |
 | `CALC` | `expression` | The value of the expression, per agent |
+| `RANK` | `rank` | Each agent's place among the ranked agents (D-068) |
+| `ROLLUP` | `rollup` | A team total given to the leader (D-068) |
 
-FLAG and CALC rules read the one-row-per-agent table: the AGENT catalogue tables plus earlier rules' outputs. AGGREGATE rules read their fact table and are joined back on `AGENT_CODE`.
+FLAG, CALC, RANK and ROLLUP rules read the one-row-per-agent table: the AGENT catalogue tables plus earlier rules' outputs. AGGREGATE rules read their fact table and are joined back on `AGENT_CODE`.
 
 ## Groups and conditions
 
@@ -84,6 +88,39 @@ The functions (`fn`) and their Spark SQL are in `FUNCS` in `packages/rule-engine
 - `CONCAT`, `UPPER`
 
 The aggregates (`aggregate.fn`) are `SUM`, `COUNT`, `AVG`, `MIN` and `MAX`.
+
+## Rankings and team totals (D-068)
+
+**RANK** gives each agent their place, 1 being the top. Ties share a place (`RANK()`), so a "top 3" can have more than three winners.
+
+```json
+"rank": {
+  "among": { "...group..." },
+  "partition": "REGION",
+  "order": [
+    { "id": "o1", "expr": { "type": "field", "field": "PERSONAL_TPC" }, "dir": "DESC" },
+    { "id": "o2", "expr": { "type": "field", "field": "CASE_COUNT" }, "dir": "DESC" }
+  ]
+}
+```
+
+- `among`: who is ranked. Other agents get no place and don't take one. `null` ranks everyone.
+- `partition`: an agent-level column or rule output (for example a region). Each value is ranked on its own. `null` for one ranking.
+- `order`: one to three keys, the metric then up to two tie-breaks, each `DESC` (highest first) or `ASC`. Empty values come last.
+
+Spark SQL: `CASE WHEN among THEN RANK() OVER (PARTITION BY CASE WHEN among THEN 1 END, partition ORDER BY key1 DESC NULLS LAST, …) END`. PySpark ranks the filtered rows with a `Window` and joins the places back.
+
+**ROLLUP** adds up (or counts) a value over each leader's team and gives the total to the leader.
+
+```json
+"rollup": { "fn": "SUM", "by": "UNIT_LEADER_ID", "expr": { "type": "field", "field": "PERSONAL_TPC" }, "filter": { "...group..." } }
+```
+
+- `by`: an agent-level text column naming each agent's leader (for example UNIT_LEADER_ID, AM_UPLINE_ID or a recruiter's UPLINE_ID).
+- `fn` and `expr`: as for an aggregate, over the agent-level rows. `filter` keeps only some agents (for example validated new agents).
+- A leader with no one in their team gets an empty value, not 0. Whether a leader counts towards their own team depends on the data.
+
+Spark SQL: `SELECT by AS AGENT_CODE, fn(expr) FROM … WHERE by IS NOT NULL AND (filter) GROUP BY by`.
 
 ## Complete rules (D-066)
 

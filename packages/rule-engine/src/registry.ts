@@ -101,6 +101,8 @@ export const KINDS: Record<RuleKind, { short: string; long: string }> = {
   FLAG: { short: 'Flag', long: 'Yes / No flag' },
   AGGREGATE: { short: 'Aggregate', long: 'Aggregated metric (SUM, COUNT…)' },
   CALC: { short: 'Calculated', long: 'Calculated value (formula, If / then)' },
+  RANK: { short: 'Ranking', long: 'Ranking (place among agents, with tie-breaks)' },
+  ROLLUP: { short: 'Team total', long: 'Team total (adds up a unit or group for its leader)' },
 };
 
 export const TYPE_LABEL: Record<ValueType, string> = { NUMBER: 'Number', TEXT: 'Text', DATE: 'Date', FLAG: 'Y / N' };

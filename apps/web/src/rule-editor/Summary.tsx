@@ -45,6 +45,20 @@ export function Summary({ header, def, scope }: { header: RuleHeader; def: RuleD
       <p>Rows come from <b>{def.source || '…'}</b>{a.filter ? ', counting only rows where:' : '. Every row counts.'}</p>
       {a.filter && <GroupList g={a.filter} scope={scope} />}
     </>;
+  } else if (def.kind === 'RANK') {
+    const r = def.rank!;
+    body = <>
+      <p>{out} is each agent's <b>place</b>{r.partition ? <> within each <b>{scope.fd(r.partition)?.label ?? r.partition}</b></> : null}, 1 being the top. Ties share a place.</p>
+      <ol>{r.order.map(o => <li key={o.id}><ExprSummary e={o.expr} scope={scope} /> ({o.dir === 'ASC' ? 'lowest' : 'highest'} first)</li>)}</ol>
+      {r.among ? <><p>Only these agents are ranked; others get no place:</p><GroupList g={r.among} scope={scope} /></> : <p>Every agent is ranked.</p>}
+    </>;
+  } else if (def.kind === 'ROLLUP') {
+    const t = def.rollup!;
+    body = <>
+      <p>{out} is the <b>{AGGS[t.fn].label.toLowerCase()}</b> this value over each leader's team, where <b>{scope.fd(t.by)?.label || t.by || '…'}</b> says whose team an agent is in:</p>
+      <ExprSummary e={t.expr} scope={scope} />
+      {t.filter ? <><p>Counting only agents where:</p><GroupList g={t.filter} scope={scope} /></> : <p>Every agent in the team counts.</p>}
+    </>;
   } else {
     body = <><p>{out} =</p><ExprSummary e={def.expression} scope={scope} /></>;
   }

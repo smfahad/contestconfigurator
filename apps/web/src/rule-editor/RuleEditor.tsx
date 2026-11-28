@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, combinedJson, combinedPy, combinedSql, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
+  AGGS, KINDS, PURPOSES, Scope, TYPE_LABEL, mapT, rankOrder, combinedJson, combinedPy, combinedSql, compileRule, dependsOn, emptyDefinition, exprText, inferType, ruleCode, sqlType, withAllParts,
   C, G, type Catalogue, type DependsOn, type OwnRule, type Purpose, type RulePart, type RuleDefinition, type RuleHeader, type RuleKind,
 } from '@cc/rule-engine';
 import { api, ApiError, type RuleDetail } from '../api.ts';
@@ -191,6 +191,60 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
         : <div><button className="add-btn" onClick={() => { a.filter = G('ALL', [C()]); changed(); }}>+ Only count some rows (for example, within the contest period)</button></div>}
       </div>
     </>;
+  } else if (def.kind === 'RANK') {
+    const r = def.rank!;
+    const textFields = scope.fields.filter(f => mapT(f.type) === 'TEXT');
+    builder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span>
+        <span className="type-pill">Place</span><span className="muted">1 is the top; ties share a place</span></div>
+      <div className="filter-block">{r.among
+        ? <><div className="filter-head"><span>Only rank agents where</span><button className="btn-ghost" onClick={() => { r.among = null; changed(); }}>Rank everyone</button></div>
+          <GroupView g={r.among} depth={0} /></>
+        : <div><button className="add-btn" onClick={() => { r.among = G('ALL', [C()]); changed(); }}>+ Only rank some agents (for example, the candidates)</button></div>}
+      </div>
+      <div className="fl rank-part">
+        <label htmlFor="rank-partition">Ranked separately within each</label>
+        <select id="rank-partition" value={r.partition || ''} onChange={e => { r.partition = e.target.value || null; changed(); }}>
+          <option value="">Nothing: one ranking for everyone</option>
+          {r.partition && !scope.fd(r.partition) && <option value={r.partition}>{r.partition} (not available)</option>}
+          {textFields.map(f => <option key={f.name} value={f.name}>{f.label}</option>)}
+        </select>
+      </div>
+      {r.order.map((o, i) => (
+        <div key={o.id} className="rank-order">
+          <span className="pill">{i ? `Then by (tie-break ${i})` : 'Rank by'}</span>
+          <div className="col-expr"><ExprView e={o.expr} expected="NUMBER" label={i ? `tie-break ${i}` : 'rank by'} /></div>
+          <select aria-label={`${i ? `Tie-break ${i}` : 'Rank by'} order`} value={o.dir} onChange={e => { o.dir = e.target.value as 'DESC' | 'ASC'; changed(); }}>
+            <option value="DESC">Highest first</option><option value="ASC">Lowest first</option>
+          </select>
+          {i > 0 && <button className="btn-ghost" onClick={() => { r.order.splice(i, 1); changed(); }}>Remove</button>}
+        </div>
+      ))}
+      {r.order.length < 3 && <button className="add-btn" onClick={() => { r.order.push(rankOrder()); changed(); }}>+ Add a tie-break</button>}
+    </>;
+  } else if (def.kind === 'ROLLUP') {
+    const t = def.rollup!;
+    const textFields = scope.fields.filter(f => mapT(f.type) === 'TEXT');
+    builder = <>
+      <div className="out-line"><code className="out-name">{h.output_column || 'OUTPUT'}</code><span>=</span>
+        <AggPicker a={t} /><span className="muted">over each leader's team</span></div>
+      <div className="fl rank-part">
+        <label htmlFor="rollup-by">Team is set by</label>
+        <select id="rollup-by" value={t.by} onChange={e => { t.by = e.target.value; changed(); }}>
+          <option value="" disabled>Choose the column naming each agent's leader</option>
+          {t.by && !scope.fd(t.by) && <option value={t.by}>{t.by} (not available)</option>}
+          {textFields.map(f => <option key={f.name} value={f.name}>{f.label}</option>)}
+        </select>
+        <span className="help">Each agent counts towards the agent this column names, for example their unit leader. Leaders with no one in their team get no value.</span>
+      </div>
+      <div className="col-expr"><ExprView e={t.expr} expected={AGGS[t.fn].arg} label="value" /></div>
+      <p className="formula">{exprText(t.expr, scope)}</p>
+      <div className="filter-block">{t.filter
+        ? <><div className="filter-head"><span>Only count agents where</span><button className="btn-ghost" onClick={() => { t.filter = null; changed(); }}>Count every agent</button></div>
+          <GroupView g={t.filter} depth={0} /></>
+        : <div><button className="add-btn" onClick={() => { t.filter = G('ALL', [C()]); changed(); }}>+ Only count some agents (for example, validated new agents)</button></div>}
+      </div>
+    </>;
   } else {
     const t = inferType(def.expression, scope);
     builder = <>
@@ -204,6 +258,8 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
     FLAG: 'Sets the output to Y when the conditions are true, otherwise N. Other rules can then check it.',
     AGGREGATE: 'Adds up (or counts) rows from a fact table for each agent. The value can be a field or a formula, including If / then.',
     CALC: "A formula built from fields, other rules' outputs, maths, functions and If / then.",
+    RANK: 'Gives each agent their place among the ranked agents, by a metric with up to two tie-breaks, optionally within each region or other group.',
+    ROLLUP: "Adds up (or counts) a value over each leader's team, for example a unit's TPC or a recruiter's new agents, and gives the total to the leader.",
   }[def.kind];
 
   /* ---------- Output tabs ---------- */

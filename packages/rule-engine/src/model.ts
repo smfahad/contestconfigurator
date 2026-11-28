@@ -1,7 +1,7 @@
 import { AGGS, COMPARE_OPS, FUNCS, PURPOSES, TYPE_LABEL, mapT } from './registry.ts';
 import type {
   Anchor, Catalogue, Compare, CondNode, CondValue, Condition, DependsOn, Expr, Field, Group, GroupMode, Issue,
-  PublishedRule, Purpose, RuleDefinition, RuleHeader, RuleKind, ValueType,
+  PublishedRule, Purpose, Rank, RankOrder, RuleDefinition, RuleHeader, RuleKind, Rollup, ValueType,
 } from './types.ts';
 
 /* ---------- Small helpers ---------- */
@@ -10,6 +10,8 @@ export const isNil = (v: unknown): v is null | undefined | '' =>
 export const ruleCode = (no?: number | null) => (no ? `RUL-${String(no).padStart(3, '0')}` : 'New rule');
 export const YN = [{ value: 'Y', label: 'Yes' }, { value: 'N', label: 'No' }];
 export const OUTPUT_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+/** Rankings use a window (D-068); only scripts that have one import it, so other scripts stay as they were */
+export const usesWindow = (code: string[]) => code.some(c => /\bWindow\./.test(c));
 
 // Node ids only need to be unique inside one rule; random ones survive save and reload.
 export const nid = () => Math.random().toString(36).slice(2, 10);
@@ -28,28 +30,38 @@ export const call = (fn: string, args: Expr[], extra: { dp?: number } = {}): Exp
 export const kase = (whens: [Group, Expr][], els: Expr): Expr =>
   ({ id: nid(), type: 'case', whens: whens.map(([when, then]) => ({ id: nid(), when, then })), else: els });
 
+export const rankOrder = (expr: Expr = X(), dir: RankOrder['dir'] = 'DESC'): RankOrder => ({ id: nid(), expr, dir });
+export const emptyRank = (): Rank => ({ among: null, partition: null, order: [rankOrder()] });
+export const emptyRollup = (): Rollup => ({ fn: 'SUM', by: '', expr: X(), filter: null });
+
 export function emptyDefinition(kind: RuleKind = 'FLAG', source: string | null = null): RuleDefinition {
   return {
     schema_version: 1, kind, source,
     condition: G('ALL', [C()]),
     aggregate: { fn: 'SUM', expr: X(), filter: null },
     expression: X(),
+    rank: emptyRank(),
+    rollup: emptyRollup(),
   };
 }
 /** The editor keeps every part so switching type and back loses nothing */
 export function withAllParts(def: RuleDefinition): RuleDefinition {
   const e = emptyDefinition(def.kind, def.source);
-  return { ...e, ...def, condition: def.condition || e.condition, aggregate: def.aggregate || e.aggregate, expression: def.expression || e.expression };
+  return { ...e, ...def, condition: def.condition || e.condition, aggregate: def.aggregate || e.aggregate, expression: def.expression || e.expression,
+    rank: def.rank || e.rank, rollup: def.rollup || e.rollup };
 }
-/** What gets published: only the part the rule type uses */
+/** What gets published: only the part the rule type uses. The older types keep exactly their old keys, so their hashes don't change. */
 export function normalise(def: RuleDefinition): RuleDefinition {
-  return {
+  const out: RuleDefinition = {
     schema_version: 1, kind: def.kind,
     source: def.kind === 'AGGREGATE' ? def.source : null,
     condition: def.kind === 'FLAG' ? def.condition : null,
     aggregate: def.kind === 'AGGREGATE' ? def.aggregate : null,
     expression: def.kind === 'CALC' ? def.expression : null,
   };
+  if (def.kind === 'RANK') out.rank = def.rank ?? null;
+  if (def.kind === 'ROLLUP') out.rollup = def.rollup ?? null;
+  return out;
 }
 
 /* ---------- Tree walking ---------- */
@@ -64,7 +76,8 @@ export function walkExpr(e: Expr | null | undefined, fn: (e: Expr) => void) {
   if (e.type === 'case') { e.whens.forEach(w => walkExpr(w.then, fn)); walkExpr(e.else, fn); }
 }
 export const exprRoots = (d: RuleDefinition): Expr[] =>
-  d.kind === 'AGGREGATE' ? [d.aggregate!.expr] : d.kind === 'CALC' ? [d.expression!] : [];
+  d.kind === 'AGGREGATE' ? [d.aggregate!.expr] : d.kind === 'CALC' ? [d.expression!]
+    : d.kind === 'RANK' ? (d.rank?.order ?? []).map(o => o.expr) : d.kind === 'ROLLUP' ? (d.rollup ? [d.rollup.expr] : []) : [];
 function caseGroupsOf(e: Expr) {
   const out: Group[] = [];
   walkExpr(e, x => { if (x.type === 'case') x.whens.forEach(w => out.push(w.when)); });
@@ -75,6 +88,8 @@ export function roots(d: RuleDefinition): Group[] {
   if (d.kind === 'FLAG') return [d.condition!];
   const gs = exprRoots(d).flatMap(caseGroupsOf);
   if (d.kind === 'AGGREGATE' && d.aggregate!.filter) gs.unshift(d.aggregate!.filter);
+  if (d.kind === 'RANK' && d.rank?.among) gs.unshift(d.rank.among);
+  if (d.kind === 'ROLLUP' && d.rollup?.filter) gs.unshift(d.rollup.filter);
   return gs;
 }
 export function findNode(d: RuleDefinition, id: string) {
@@ -103,6 +118,9 @@ export function refsOf(d: RuleDefinition) {
   }));
   // Formula conditions read columns too, so the rules they read are pinned and built in
   [...exprRoots(d), ...compareExprs(d)].forEach(e => walkExpr(e, x => { if (x.type === 'field') out.add(x.field); }));
+  // The ranking's partition (a region, which may be another rule's output) and the team total's grouping column
+  if (d.kind === 'RANK' && d.rank?.partition) out.add(d.rank.partition);
+  if (d.kind === 'ROLLUP' && d.rollup?.by) out.add(d.rollup.by);
   return out;
 }
 
@@ -185,10 +203,11 @@ export function inferType(e: Expr | null | undefined, scope: Scope): ValueType |
 }
 export function outputType(d: RuleDefinition, scope: Scope): ValueType | null {
   if (d.kind === 'FLAG') return 'FLAG';
-  if (d.kind === 'AGGREGATE') {
-    const fn = d.aggregate!.fn;
-    return fn === 'MIN' || fn === 'MAX' ? (inferType(d.aggregate!.expr, scope) || 'NUMBER') : 'NUMBER';
+  if (d.kind === 'AGGREGATE' || d.kind === 'ROLLUP') {
+    const a = d.kind === 'AGGREGATE' ? d.aggregate! : d.rollup!;
+    return a.fn === 'MIN' || a.fn === 'MAX' ? (inferType(a.expr, scope) || 'NUMBER') : 'NUMBER';
   }
+  if (d.kind === 'RANK') return 'NUMBER';
   return inferType(d.expression, scope);
 }
 /** An If / then that only returns fixed text becomes a pick list of those values in later rules */
@@ -302,6 +321,31 @@ export function collectIssues(h: RuleHeader, d: RuleDefinition, scope: Scope, op
     checkExpr(a.expr);
     const t = inferType(a.expr, scope);
     if (AGGS[a.fn].arg === 'NUMBER' && t && t !== 'NUMBER') out.push({ builder: true, msg: `${AGGS[a.fn].label} needs a number` });
+    roots(d).forEach(checkGroup);
+  } else if (d.kind === 'RANK') {
+    const r = d.rank;
+    if (!r || !r.order.length) out.push({ builder: true, msg: 'Choose what to rank by' });
+    else if (r.order.length > 3) out.push({ builder: true, msg: 'Rank by at most three things: the metric and two tie-breaks' });
+    r?.order.forEach((o, i) => {
+      checkExpr(o.expr);
+      const t = inferType(o.expr, scope);
+      if (t && t !== 'NUMBER' && t !== 'DATE') out.push({ builder: true, msg: `${i ? `Tie-break ${i}` : 'Rank by'}: needs a number or a date` });
+      if (o.dir !== 'DESC' && o.dir !== 'ASC') out.push({ builder: true, msg: 'Choose highest first or lowest first' });
+    });
+    if (r?.partition && !scope.fd(r.partition)) out.push({ builder: true, msg: `${r.partition} isn't available in this rule` });
+    roots(d).forEach(checkGroup);
+  } else if (d.kind === 'ROLLUP') {
+    const r = d.rollup;
+    if (!r) out.push({ builder: true, msg: 'Choose what to add up' });
+    else {
+      const by = scope.fd(r.by);
+      if (!r.by) out.push({ builder: true, msg: 'Choose the column that says whose team each agent is in' });
+      else if (!by) out.push({ builder: true, msg: `${r.by} isn't available in this rule` });
+      else if (mapT(by.type) !== 'TEXT') out.push({ builder: true, msg: `${by.label}: the team is set by an agent code, so choose a text column` });
+      checkExpr(r.expr);
+      const t = inferType(r.expr, scope);
+      if (AGGS[r.fn].arg === 'NUMBER' && t && t !== 'NUMBER') out.push({ builder: true, msg: `${AGGS[r.fn].label} needs a number` });
+    }
     roots(d).forEach(checkGroup);
   } else {
     checkExpr(d.expression!);
