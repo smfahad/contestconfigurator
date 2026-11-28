@@ -4,6 +4,19 @@ One entry per session, newest first.
 
 ---
 
+## 29 Nov 2026: Story review before the business demo
+
+**Asked:** a presentation on how segments and repeat rewards are handled (PWP 2027 on the Rewards Qualification screenshot), then one more check that all six stories are covered before the team shows the business.
+
+**Done:**
+- A 9-slide deck, saved in the main checkout as `docs/presentations/Rewards Qualification - segments and rewards.pptx` (not committed).
+- Production check (read-only): all seven contests pass the submit checks, pin current and unarchived rule versions, have no placeholder or incomplete SQL, and their contest scripts generate with no "to check" notes. Every story rule is used by its contest. The new contests and a ranking rule open in the app.
+- Two independent reviews of the stories against the loaders. Their findings, checked against the story text, are open questions 27 (app gaps) and 28 (readings to confirm).
+
+**Next:** the user decides which of question 27 to fix before the demo, and takes question 28 to the business. The rule library still has about 13 test rules from 19 and 20 Nov (four never published), and MDRT_01 runs 5 Nov to 5 Nov.
+
+---
+
 ## 28 Nov 2026 (evening): Ranking and Team total rule types
 
 **Asked:** build the remaining three stories (Presidents' Club, Top Achievers, RAAP). The user chose "Add ranking, then build" after a subagent mapped every rule (34 rank, 12 add up a team or count recruits, about 78 fit already).

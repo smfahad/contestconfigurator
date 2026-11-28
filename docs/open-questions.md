@@ -27,6 +27,21 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 24. **What the Base Metric and Milestone Value are for.** Since D-066 the rules do every calculation, so a card's Base Metric and a route's Derived Metric Name and Milestone Value only describe the metric and the target shown to agents. Should they stay required as the screens have them, be filled in from the chosen rule, or be checked against it?
 25. **2027 MDRT Series rookie window.** The user chose to use 765 for ARVIJ-221 (D-067). The story's rookies were appointed 1 Oct to 31 Dec 2026 and non-rookies before 1 Oct 2026, but 765's ROOKIE_AGENT_RULE and NON_ROOKIE_RULE use 1 Oct 2025. Should those two rules be updated for the 2027 series?
 26. **Empty TPC part B.** "Smaller of" skips empty values, so A + Smaller of(B, 25% of A) gives 125% of A when part B is empty. Top Achievers treats an empty part B as 0 (D-069). 765's TPC_WITH_REPRICING_RULE and TPC_WITHOUT_REPRICING_RULE (metric store columns) don't. Should they? Can the metric store's part B be empty?
+27. **Story review gaps to fix in the app (29 Nov 2026 audit).** An independent read of all six stories found these, each checked against the story text:
+    - **765 is not a faithful 2027 MDRT Series:** its reward (FINAL_MILESTONE) ignores Minimum TPC, so an agent who fails the gate still shows TOT, COT or MDRT; DERIVED_FYP has no date filter (all production ever); unit trust always counts at 6%, while the story counts it only when part A is at least 50% of the MDRT value and part B > 0; ROP isn't zeroed. Plus questions 25 and 26.
+    - **"Active" status** was agreed in the comments for Top Achievers, RAAP and Presidents' Club eligibility (pending data), but none of the three checks STATUS.
+    - **Presidents' Club** Rule 4 (DIRECT_UNIT_ELIGIBLE_FLAG) and Rule 14 (PBTB_FIRST_YEAR_IPR) aren't built.
+    - **Top Achievers Rule 15** counts Rule 21's stricter VNAs (TPC and IPR) and groups by recruiter; the story's Rule 15 has no TPC or IPR and says "UPLINE_ID (direct unit leader id)".
+    - **RAAP Rule 16** has no ENTITY = 'PAMB' check on the new agent, which a 25 Nov comment asked for.
+    - **AC5 output columns:** the contest script's result keeps only segments, metric cards, gates, routes and the reward, so most AC5 columns (IPRs, case counts, candidate flags, PRUMDA's two track levels, PWP's rookie flag, participant name) aren't in it.
+    - Loading Presidents' Club or PRUMDA on its own needs PWP's catalogue additions first (STATUS, BUSINESSUNITNAME, the IPR base metric).
+28. **Story readings for the business to confirm (29 Nov 2026 audit).**
+    - VNA: the comments say "25k TPC **or** 90% Current IPR"; the rules (Top Achievers 21, RAAP 16, Presidents' Club 23 and 24) say AND, and the contests use AND.
+    - Top Achievers: Top 5 Rookie Agent uses current-year IPR ≥ 90 only (comments allow first-year 85); Top Emerging Group is AM only but Top Emerging DU AM is AM, SAM and GM; Rules 40 to 47 give no top N, so the contests take top 3 for "Top 3 Unit Manager" and "Top 3 DU AM" and 1 for the rest; whether case count is also Top 5 Recruiter's tie-break; a separate PBTB Top Achievers requirement (attached 3 Nov) isn't in this story or built.
+    - RAAP: Group and DU Top 3 Recruiter both count direct recruits, so AMs are ranked twice on the same number; unmapped region codes form a fifth "Not mapped" region that can win.
+    - PRUMDA: "reward highest tier not required" is still in the offline list, against Rule 17; AC6 shows the direct unit and group levels separately.
+    - PWP: AC6 calls the page 2026; Master Wealth Planner and consecutive years are offline and not built.
+    - Contest dates for all the story contests (extends question 18).
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered
