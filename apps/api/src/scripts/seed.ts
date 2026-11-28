@@ -2,6 +2,7 @@ import { sampleCatalogue, sampleRules } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
 import { migrate, one, pool, q, tx } from '../db.ts';
 import { publishRule, refreshCombined } from '../library.ts';
+import { loadPresidentsClub } from './contests/presidents-club-2027.ts';
 import { loadPrumda } from './contests/prumda-2027.ts';
 import { loadPwp } from './contests/pwp-2027.ts';
 import { loadRaap } from './contests/raap-2026.ts';
@@ -138,9 +139,10 @@ await tx(async c => {
   await loadPrumda(c);
   await loadTopAchievers(c);
   await loadRaap(c);
+  await loadPresidentsClub(c);
   // Their catalogue additions change how earlier rules' combined code reads the agent tables
   await refreshCombined(c);
 });
 
-console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027, PRUMDA 2027, Top Achievers 2026 and RAAP 2026`);
+console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027, PRUMDA 2027, Top Achievers 2026, RAAP 2026 and Presidents' Club 2027`);
 await pool.end();

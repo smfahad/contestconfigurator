@@ -48,7 +48,7 @@ npm install
 npm run db:up        # local PostgreSQL 16 from Homebrew (port 5433), only if .env points at it; it normally points at Neon
 npm run db:reset     # wipe the database, migrate, and load the example data
 npm run db:refresh   # update dependent rules, draft contests and stored combined code (dry run; add -- --apply)
-npm run db:load-contest -- pwp   # add a contest built from a user story (pwp, prumda, top-achievers, raap), with its catalogue and rules (dry run; add --apply)
+npm run db:load-contest -- pwp   # add a contest built from a user story (pwp, prumda, top-achievers, raap, presidents-club), with its catalogue and rules (dry run; add --apply)
 npm run dev          # API on :3001 and web on :5173
 npm test             # rule engine tests
 npm run typecheck

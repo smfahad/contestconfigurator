@@ -1,6 +1,7 @@
 import { C, G, call, fld, kase, lit, nlit, tlit, type CondNode, type Expr } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, type ContestConfig } from '@cc/contest';
 import type { Db } from '../../db.ts';
+import { HIERARCHY, PAMB_STORE, PAMB_TEAM_IPR, RECRUITMENT, VNA_BASE_METRIC } from './catalogue.ts';
 import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMaker, withinTop, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
 
 /*
@@ -31,8 +32,10 @@ const r = ruleMaker(STORY);
 const P = (s: string) => `RAAP26_${s}`;
 
 export const RAAP_CATALOGUE: StoryCatalogue = {
+  baseMetrics: [VNA_BASE_METRIC],
   fields: {
-    AGENT_FACT: [
+    METRIC_STORE: [...PAMB_STORE, ...PAMB_TEAM_IPR],
+    AGENT_FACT: [...HIERARCHY, ...RECRUITMENT,
       { name: 'REGION_CODE', label: 'Region code', type: 'ENUM', values: ['S', 'N', 'SWK', 'SBH', 'EC', 'C', 'C2'], description: "The agent's region, mapped to four regions for RAAP" },
     ],
   },
@@ -98,8 +101,8 @@ export function raapRules(): StoryRule[] {
     teamTotal('DERIVATION', '8', 'DIRECT_UNIT_INSURANCE_TPC', 'SUM', fld(TPC.personal), 'UNIT_LEADER_ID', "personal insurance TPC added up over each unit leader's direct unit"),
     fromStore('9', 'CURRENT_YEAR_IPR', 'CURRENT_YEAR_IPR', "the agent's PAMB current-year IPR"),
     fromStore('10', 'FIRST_YEAR_IPR', 'FIRST_YEAR_IPR', "the agent's PAMB first-year IPR"),
-    fromStore('11', 'GROUP_IPR', 'GROUP_IPR', "the leader's group first-year IPR"),
-    fromStore('12', 'DIRECT_UNIT_IPR', 'DIRECT_UNIT_IPR', "the leader's direct unit first-year IPR"),
+    fromStore('11', 'GROUP_IPR', 'PAMB_GROUP_IPR', "the leader's PAMB group first-year IPR"),
+    fromStore('12', 'DIRECT_UNIT_IPR', 'PAMB_DIRECT_UNIT_IPR', "the leader's PAMB direct unit first-year IPR"),
     fromStore('18', 'PERSONAL_TOTAL_CASE_COUNT', 'CASE_COUNT_1800', "the agent's PAMB 1,800 case count"),
     teamTotal('DERIVATION', '19', 'GROUP_TOTAL_CASE_COUNT', 'SUM', fld(CASES.personal), 'AM_UPLINE_ID', "1,800 case counts added up over each agency manager's group"),
     teamTotal('DERIVATION', '20', 'DIRECT_UNIT_TOTAL_CASE_COUNT', 'SUM', fld(CASES.personal), 'UNIT_LEADER_ID', "1,800 case counts added up over each unit leader's direct unit"),

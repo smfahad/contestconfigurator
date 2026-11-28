@@ -391,3 +391,13 @@ In Top Achievers, RAAP and Presidents' Club one agent can win several award cate
 - **Left out:** the three Health categories and their rules, not signed off.
 - **Checked:** a generated agency of 160 agents across the regions, with negative and empty part B, ran through the contest script against an independent reading of the story: 2,400 checks, none wrong.
 
+### D-071 · Presidents' Club 2027 loaded; PAMB and PBTB figures kept apart
+*28 Nov 2026 · Claude, following D-068 and D-069*
+**2027 Presidents' Club (ARVIJ-222), loaded as `PC_2027` (Draft):** 59 `PC27_` rules for its 11 categories: Group and Direct Unit Top 2 Agency Manager and Top 2 Unit Manager, each in Insurance and Takaful; Top Recruiter Agency Manager and Unit Manager, each in Insurance and Takaful (one winner each); and Top 8 Agent. Three segments, one Reward Definition per category, ranks on metric cards and a Reward rule listing the categories won.
+
+- **Insurance reads PAMB figures, takaful PBTB, and Top 8 Agent overall figures,** as the sign-off comments say. New metric store columns: takaful TPC parts A and B, PBTB current-year IPR, overall first-year and current-year IPR, PBTB and overall case counts, and PAMB and PBTB direct unit and group IPR. Persistency and case counts come from the metric store as they are, so rules read those columns directly instead of through one-line copy rules, which keeps the rule count down.
+- **Top Achievers and RAAP now read the PAMB unit and group IPR columns** (their stories say PAMB IPR), instead of PRUMDA's combined DIRECT_UNIT_IPR and GROUP_IPR. Their two IPR rules were republished, and the rules reading them moved to the new versions automatically (D-060).
+- **Shared catalogue columns** live in `apps/api/src/scripts/contests/catalogue.ts`, and each ranking contest lists the ones it reads, so each loads on its own.
+- **Read from the story:** Rule 33 groups by AM upline (it says unit leader); Rule 24 counts takaful VNAs; Rule 26 (takaful VNA TPC, undefined) mirrors Rule 25; a VNA belongs to their business unit's entity and must be ACTIVE now ("status as at 31 Jan 2027" isn't available); the direct unit IPR flag Rules 40 to 43 read is direct unit IPR ≥ 85%; personal IPR qualification uses overall IPR; rejoining (Rule 6) is last contracted with PAMB or PRUBSN and reappointed within 18 whole months, with two new AGENT_FACT columns, PREVIOUS_COMPANY and PREVIOUS_TERMINATION_DATE.
+- **Checked:** three generated agencies (164 to 183 agents, with both entities, rejoiners, recruiters tied on count, and multi-category winners) ran through the contest script against an independent reading of the story: about 11,750 checks, none wrong. Top Achievers and RAAP were re-run after the IPR change: no differences.
+

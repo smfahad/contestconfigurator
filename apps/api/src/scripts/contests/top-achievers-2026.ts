@@ -1,6 +1,7 @@
 import { C, G, call, fld, kase, lit, nlit, tlit, type CondNode, type Expr } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, type ContestConfig } from '@cc/contest';
 import type { Db } from '../../db.ts';
+import { HIERARCHY, PAMB_STORE, PAMB_TEAM_IPR, PROMOTION, RECRUITMENT, VNA_BASE_METRIC } from './catalogue.ts';
 import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMaker, withinTop, type Ref, type StoryCatalogue, type StoryContest, type StoryRule } from './loader.ts';
 
 /*
@@ -13,7 +14,7 @@ import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMak
  *   - Personal TPC, IPR and case count are PAMB figures from the metric store, as the comments say:
  *     TPC part A and B with repricing, and new agent-level columns for first-year and current-year
  *     IPR and the 1,800 case count. Unit and group TPC and case counts are team totals by UNIT_LEADER_ID
- *     and AM_UPLINE_ID, as the rules write them; unit and group IPR are the metric store's (D-067).
+ *     and AM_UPLINE_ID, as the rules write them; unit and group IPR are the metric store's PAMB figures (D-071).
  *   - Validated new agents are counted by UPLINE_ID (the recruiter). Whether an agent is a validated new
  *     agent (contract month + 1 case window, 1,800 case) is an agent-level column from the data team.
  *   - Rule 38's tie-break, VNA aggregated TPC, isn't defined; it is the qualified recruits' TPC added up.
@@ -26,29 +27,10 @@ export const TA_BULLETIN = 'TA_2026';
 const STORY = 'Top Achievers 2026 (ARVIJ-2424)';
 const r = ruleMaker(STORY);
 const P = (s: string) => `TA26_${s}`;
-const YN = ['Y', 'N'];
-const LEVELS = ['AGENT', 'UM1', 'UM2', 'AM', 'SAM', 'GM'];
 
 export const TA_CATALOGUE: StoryCatalogue = {
-  fields: {
-    AGENT_FACT: [
-      { name: 'UNIT_LEADER_ID', label: 'Unit leader', type: 'STRING', description: "The agent code of the agent's direct unit leader" },
-      { name: 'AM_UPLINE_ID', label: 'AM upline', type: 'STRING', description: "The agent code of the agency manager whose group the agent is in" },
-      { name: 'UPLINE_ID', label: 'Recruiter', type: 'STRING', description: 'The agent code of the leader who recruited the agent' },
-      { name: 'DATE_OF_BIRTH', label: 'Date of birth', type: 'DATE' },
-      { name: 'PREVIOUS_AGENT_TIER', label: 'Previous agent tier', type: 'ENUM', values: LEVELS, description: 'Tier before the latest promotion, from hierarchy history' },
-      { name: 'POSITION_EFFECTIVE_DATE', label: 'Position effective date', type: 'DATE', description: 'When the current tier took effect' },
-      { name: 'REJOIN_AGENT', label: 'Rejoined agent', type: 'ENUM', values: YN },
-      { name: 'TOP_5_Y1Y2_WINNER_2025_FLAG', label: '2025 Top 5 Y1/Y2 winner', type: 'ENUM', values: YN },
-      { name: 'VALIDATED_NEW_AGENT', label: 'Validated new agent', type: 'ENUM', values: YN, description: 'Contracted, with a 1,800 case submitted within the contract month + 1, and not rejoined' },
-    ],
-    METRIC_STORE: [
-      { name: 'FIRST_YEAR_IPR', label: 'First-year IPR', type: 'NUMBER', description: "The agent's first-year IPR (%), PAMB, from the metric store" },
-      { name: 'CURRENT_YEAR_IPR', label: 'Current-year IPR', type: 'NUMBER', description: "The agent's current-year IPR (%), PAMB, from the metric store" },
-      { name: 'CASE_COUNT_1800', label: 'Case count (1,800)', type: 'NUMBER', description: "The agent's total case count at 1,800, PAMB, from the metric store" },
-    ],
-  },
-  baseMetrics: [['AGENT_FACT.VALIDATED_NEW_AGENT', 'Validated new agents', { parent: 'AGENT_FACT', attribute: 'VALIDATED_NEW_AGENT' }]],
+  fields: { AGENT_FACT: [...HIERARCHY, ...PROMOTION, ...RECRUITMENT], METRIC_STORE: [...PAMB_STORE, ...PAMB_TEAM_IPR] },
+  baseMetrics: [VNA_BASE_METRIC],
 };
 
 /* The output columns the categories read */
@@ -119,8 +101,8 @@ export function taRules(): StoryRule[] {
     teamTotal('DERIVATION', '10', 'GROUP_INSURANCE_TPC', 'SUM', fld(TPC.personal), 'AM_UPLINE_ID', "personal insurance TPC added up over each agency manager's group"),
     fromStore('11', 'FIRST_YEAR_IPR', 'FIRST_YEAR_IPR', "the agent's PAMB first-year IPR"),
     fromStore('12', 'CURRENT_YEAR_IPR', 'CURRENT_YEAR_IPR', "the agent's PAMB current-year IPR"),
-    fromStore('13', 'DIRECT_UNIT_IPR', 'DIRECT_UNIT_IPR', "the leader's direct unit first-year IPR"),
-    fromStore('14', 'GROUP_IPR', 'GROUP_IPR', "the leader's group first-year IPR"),
+    fromStore('13', 'DIRECT_UNIT_IPR', 'PAMB_DIRECT_UNIT_IPR', "the leader's PAMB direct unit first-year IPR"),
+    fromStore('14', 'GROUP_IPR', 'PAMB_GROUP_IPR', "the leader's PAMB group first-year IPR"),
     fromStore('17', 'PERSONAL_CASE_COUNT_1800', 'CASE_COUNT_1800', "the agent's PAMB 1,800 case count"),
     teamTotal('DERIVATION', '17A', 'GROUP_CASE_COUNT_1800', 'SUM', fld(CASES.personal), 'AM_UPLINE_ID', "1,800 case counts added up over each agency manager's group"),
     teamTotal('DERIVATION', '17B', 'DIRECT_UNIT_CASE_COUNT_1800', 'SUM', fld(CASES.personal), 'UNIT_LEADER_ID', "1,800 case counts added up over each unit leader's direct unit"),

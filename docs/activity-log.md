@@ -16,7 +16,9 @@ One entry per session, newest first.
 
 - D-070: 2026 RAAP loaded (44 `RAAP26_` rules, seven categories ranked within regions, Draft). Checked on a generated agency: 2,400 checks, none wrong.
 
-**Next:** Presidents' Club.
+- D-071: 2027 Presidents' Club loaded (59 `PC27_` rules, 11 categories, PAMB and PBTB figures apart, Draft). Top Achievers and RAAP switched to PAMB unit and group IPR. Checked on three generated agencies: about 11,750 checks, none wrong; Top Achievers and RAAP re-checked.
+
+**Next:** the open questions on data and dates (18, 20, 21, 25, 26). All six stories are built.
 
 ---
 
