@@ -14,6 +14,7 @@ import { loadTopAchievers } from './contests/top-achievers-2026.ts';
  *   npm run db:load-contest -- pwp --apply    saves it
  * Contests: mdrt-series (ARVIJ-221), pwp (ARVIJ-225), prumda (ARVIJ-223), top-achievers (ARVIJ-2424), raap (ARVIJ-2425), presidents-club (ARVIJ-222).
  * Anything already there (matched by code, output column or bulletin number) is kept as it is.
+ * top-achievers reads rules from mdrt-series, so load mdrt-series first on a database that doesn't have it.
  */
 const CONTESTS = { 'mdrt-series': loadMdrtSeries2027, pwp: loadPwp, prumda: loadPrumda, 'top-achievers': loadTopAchievers, raap: loadRaap, 'presidents-club': loadPresidentsClub };
 const name = process.argv.slice(2).find(a => !a.startsWith('--')) as keyof typeof CONTESTS | undefined;

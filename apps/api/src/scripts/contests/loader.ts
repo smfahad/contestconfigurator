@@ -47,9 +47,9 @@ export const gte = (f: string, n: number) => C(f, 'GTE', lit(n));
 export const money = (n: number) => `RM${n.toLocaleString('en-NZ')}`;
 
 /* ---------- Ranking contests (D-068, D-069) ---------- */
-/** Place among the candidates, by a metric then a tie-break, optionally within each value of a column such as region */
-export const rankAmong = (candidateFlag: string, by: string, tie: string, partition: string | null = null): RuleDefinition =>
-  def('RANK', { rank: { among: G('ALL', [eq(candidateFlag, 'Y')]), partition, order: [rankOrder(fld(by)), rankOrder(fld(tie))] } });
+/** Place among the candidates, by a metric then a tie-break (if the story gives one), optionally within each value of a column such as region */
+export const rankAmong = (candidateFlag: string, by: string, tie: string | null, partition: string | null = null): RuleDefinition =>
+  def('RANK', { rank: { among: G('ALL', [eq(candidateFlag, 'Y')]), partition, order: [rankOrder(fld(by)), ...(tie ? [rankOrder(fld(tie))] : [])] } });
 /** Y when the place is within the top N */
 export const withinTop = (rankColumn: string, top: number): RuleDefinition => def('FLAG', { condition: G('ALL', [C(rankColumn, 'LTE', lit(top))]) });
 /** The Reward rule of a ranking contest: every category won, joined with commas, otherwise NOT A WINNER */

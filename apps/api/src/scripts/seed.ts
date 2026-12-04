@@ -138,10 +138,11 @@ await tx(async c => {
   // Contests built from the user stories in docs/contests-user-stories
   await loadPwp(c);
   await loadPrumda(c);
+  // Top Achievers' Top 5 MDRT Builder reads the MDRT Series' final milestone, so that loads first (D-075)
+  await loadMdrtSeries2027(c);
   await loadTopAchievers(c);
   await loadRaap(c);
   await loadPresidentsClub(c);
-  await loadMdrtSeries2027(c);
   // Their catalogue additions change how earlier rules' combined code reads the agent tables
   await refreshCombined(c);
 });

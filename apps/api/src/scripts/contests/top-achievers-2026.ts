@@ -6,7 +6,7 @@ import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMak
 
 /*
  * 2026 Top Achievers (PAMB), from user story ARVIJ-2424 (signed off 25 Nov 2026, except Top 5 MDRT
- * Builder). Every rule is named and output as TA26_… and is complete (D-066). It uses the Ranking and
+ * Builder, added 4 Dec 2026 on the user's go-ahead: D-075). Every rule is named and output as TA26_… and is complete (D-066). It uses the Ranking and
  * Team total rule types (D-068): each award category is a Reward Definition whose route uses a winner
  * rule (place ≤ N among the candidates), and the one Reward rule lists the categories won (D-069).
  *
@@ -20,7 +20,12 @@ import { categoriesWon, def, eq, gte, isIn, loadStoryContest, rankAmong, ruleMak
  *   - Rule 38's tie-break, VNA aggregated TPC, isn't defined; it is the qualified recruits' TPC added up.
  *   - Emerging entrepreneurs are aged 35 or under at the contest end (age at last birthday).
  *   - "Rank 1 shall be the Winner" for the single-winner categories; top N for the others. Ties share a place.
- *   - Left out: Top 5 MDRT Builder (Rules 16, 34 and 39), not signed off and reading another contest's results.
+ *   - Top 5 MDRT Builder (Rules 16, 34 and 39) reads the 2027 MDRT Series result, so the MDRT Series must be
+ *     loaded first. A "registered MDRT member" is an agent whose MDRT27_FINAL_MILESTONE (that contest's
+ *     Rule 18) is MDRT, COT or TOT, counted for each unit leader as Rule 16 writes it. Reading the rule, not
+ *     the contest's stored results, means this contest works the status out itself and needn't wait for
+ *     the MDRT run. Both contests must keep the same period for the two to agree. Comment 8's minimum
+ *     production is the leader's own MDRT27_MINIMUM_TPC (MDRT Series Rule 8). Rule 39 gives no tie-break.
  */
 
 export const TA_BULLETIN = 'TA_2026';
@@ -37,10 +42,12 @@ export const TA_CATALOGUE: StoryCatalogue = {
 const TPC = { personal: P('PERSONAL_INSURANCE_TPC'), du: P('DIRECT_UNIT_INSURANCE_TPC'), group: P('GROUP_INSURANCE_TPC') };
 const CASES = { personal: P('PERSONAL_CASE_COUNT_1800'), du: P('DIRECT_UNIT_CASE_COUNT_1800'), group: P('GROUP_CASE_COUNT_1800') };
 const VNA = { count: P('VALIDATED_NEW_AGENT_COUNT'), tpc: P('VNA_AGGREGATED_TPC') };
+/* Read from the 2027 MDRT Series (mdrt-series-2027.ts): its final milestone and minimum TPC rules */
+const MDRT = { status: 'MDRT27_FINAL_MILESTONE', minTpc: 'MDRT27_MINIMUM_TPC', members: P('REGISTERED_MDRT_MEMBER_COUNT') };
 type Seg = 'agent' | 'rookie' | 'um' | 'am' | 'leader';
 
 /** The award categories: candidate rule (from the story), what they're ranked by, and how many win */
-const CATEGORIES: { key: string; name: string; candidate: [number, string]; when: CondNode[]; by: string; tie: string; top: number; seg: Seg; base: string; rankRule: number }[] = [
+const CATEGORIES: { key: string; name: string; candidate: [number, string]; when: CondNode[]; by: string; tie: string | null; top: number; seg: Seg; base: string; rankRule: number }[] = [
   { key: 'TOP_10_AGENT', name: 'Top 10 Agent', candidate: [22, 'TOP_10_AGENT_CANDIDATE'], seg: 'agent', top: 10, by: TPC.personal, tie: CASES.personal, rankRule: 35,
     when: [eq(P('AGENT_ELIGIBLE_FLAG'), 'Y'), gte(TPC.personal, 500000), eq(P('AGENT_IPR_QUALIFIED_FLAG'), 'Y')], base: 'METRIC_STORE.TPC_WITH_REPRICING' },
   { key: 'TOP_5_ROOKIE_AGENT', name: 'Top 5 Rookie Agent', candidate: [23, 'TOP_5_ROOKIE_AGENT_CANDIDATE'], seg: 'rookie', top: 5, by: TPC.personal, tie: CASES.personal, rankRule: 36,
@@ -65,6 +72,8 @@ const CATEGORIES: { key: string; name: string; candidate: [number, string]; when
     when: [eq(P('ROOKIE_LEADER_TYPE'), 'ROOKIE_AM'), gte(TPC.du, 1000000), eq(P('DIRECT_UNIT_IPR_QUALIFIED_FLAG'), 'Y')], base: 'METRIC_STORE.TPC_WITH_REPRICING' },
   { key: 'TOP_5_RECRUITER', name: 'Top 5 Recruiter', candidate: [33, 'TOP_5_RECRUITER_CANDIDATE'], seg: 'leader', top: 5, by: VNA.count, tie: VNA.tpc, rankRule: 38,
     when: [eq(P('AGENCY_LEADER_ELIGIBLE_FLAG'), 'Y'), gte(VNA.count, 3)], base: 'AGENT_FACT.VALIDATED_NEW_AGENT' },
+  { key: 'TOP_5_MDRT_BUILDER', name: 'Top 5 MDRT Builder', candidate: [34, 'TOP_5_MDRT_BUILDER_CANDIDATE'], seg: 'leader', top: 5, by: MDRT.members, tie: null, rankRule: 39,
+    when: [eq(P('AGENCY_LEADER_ELIGIBLE_FLAG'), 'Y'), gte(MDRT.members, 5), eq(MDRT.minTpc, 'Y')], base: 'METRIC_STORE.TPC_WITH_REPRICING' },
 ];
 const rankCol = (c: (typeof CATEGORIES)[number]) => P(`${c.key}_RANK`);
 const winCol = (c: (typeof CATEGORIES)[number]) => P(`${c.key}_WINNER_FLAG`);
@@ -119,6 +128,8 @@ export function taRules(): StoryRule[] {
       def('FLAG', { condition: G('ALL', [eq('VALIDATED_NEW_AGENT', 'Y'), eq('BUSINESSUNITNAME', 'PAMB'), gte(TPC.personal, 25000), gte(P('CURRENT_YEAR_IPR'), 90)]) })),
     teamTotal('DERIVATION', '15', 'VALIDATED_NEW_AGENT_COUNT', 'COUNT', fld('AGENT_CODE'), 'UPLINE_ID', "qualified validated new agents counted for each recruiter", [eq(P('VNA_QUALIFIED_FLAG'), 'Y')]),
     teamTotal('GENERAL', '38 (tie-break)', 'VNA_AGGREGATED_TPC', 'SUM', fld(TPC.personal), 'UPLINE_ID', "the qualified validated new agents' personal TPC added up for each recruiter", [eq(P('VNA_QUALIFIED_FLAG'), 'Y')]),
+    teamTotal('DERIVATION', '16', 'REGISTERED_MDRT_MEMBER_COUNT', 'COUNT', fld('AGENT_CODE'), 'UNIT_LEADER_ID',
+      "agents who reached MDRT, COT or TOT in the 2027 MDRT Series (its Rule 18), counted for each unit leader", [isIn(MDRT.status, ['MDRT', 'COT', 'TOT'])]),
 
     // AC3: candidates, Rules 22 to 33
     ...CATEGORIES.map(c => r('MILESTONE', P(`${c.candidate[1]}_RULE`), P(`${c.candidate[1]}_FLAG`), `Rule ${c.candidate[0]}: a candidate for ${c.name}.`,
@@ -156,6 +167,7 @@ export function taConfig(ref: (output: string) => Ref): ContestConfig {
       card('Derived Direct Unit Insurance TPC', 'METRIC_STORE.TPC_WITH_REPRICING', TPC.du, ['um', 'am']),
       card('Derived Group Insurance TPC', 'METRIC_STORE.TPC_WITH_REPRICING', TPC.group, ['am']),
       card('Derived Validated New Agents', 'AGENT_FACT.VALIDATED_NEW_AGENT', VNA.count, ['leader']),
+      card('Derived Registered MDRT Members', 'METRIC_STORE.TPC_WITH_REPRICING', MDRT.members, ['leader']),
       ...CATEGORIES.map(c => card(rankName(c), c.base, rankCol(c), [c.seg])),
     ],
     gates: [],

@@ -4,6 +4,20 @@ One entry per session, newest first.
 
 ---
 
+## 4 Dec 2026: Top 5 MDRT Builder
+
+**Asked:** the team asked whether Top Achievers' Top 5 MDRT Builder can use the MDRT contest's result when both run at the same time, and if so, the effort and the effect on other contests. Then the user asked for a diagram, and to build it.
+
+**Done:**
+- Answered: it needs configuration only, no code change. Top Achievers reads the 2027 MDRT Series' Rule 18 directly, so it doesn't wait for the MDRT run. This was proved first by compiling Rule 16 against main.
+- Showed two inline diagrams: the flow, and what the change touches.
+- Built Rules 16, 34 and 39, plus a winner rule, a Reward Definition and two cards, in `top-achievers-2026.ts` (D-075). `rankAmong` takes an optional tie-break. The seed loads the MDRT Series before Top Achievers.
+- Reset a throwaway local database: all contests loaded, the tests pass (16 and 36), Top Achievers submits, and its script builds in the MDRT rules. Dry-ran then applied to production: four new rules, v11 of the Reward rule, and the contest updated as a Draft. Checked the live export.
+
+**Next:** the business confirms the readings in open question 29 (registered member, unit or group, the leader's minimum TPC, the tie-break) and the dates (question 18).
+
+---
+
 ## 28 Nov 2026 (night): Story review before the business demo
 
 **Asked:** a presentation on how segments and repeat rewards are handled (PWP 2027 on the Rewards Qualification screenshot), then one more check that all six stories are covered before the team shows the business.

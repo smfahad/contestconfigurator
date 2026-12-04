@@ -37,6 +37,12 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
     - Top Achievers Rule 15: the expression counts Rule 21's qualified VNAs (with the TPC and IPR minimums), which the contest does, but a 25 Nov comment says Rule 15 needs no TPC rule. Which is meant? And is UPLINE_ID the recruiter or the direct unit leader, as the story's note says (D-073)?
     - 2027 MDRT Series: the Reward rule also needs Minimum TPC, which Rule 18 doesn't say (D-072).
     - RAAP: Rules 23, 24 and 33's WEALTH_PLANNER_IPR_QUALIFIED_FLAG aren't built, because the 25 Nov comment uses the personal IPR qualification; AC5 still lists them.
+29. **Top 5 MDRT Builder readings (D-075).** Built on 4 Dec 2026, pending the business:
+    - Is a "registered 2027 MDRT member" an agent who reached MDRT, COT or TOT in the 2027 MDRT Series (as built), or one who actually registered with MDRT? Rule 16 lists an MDRT_REGISTRATION_DATE column. If registration is meant, the data team needs to supply that column, but it's still only configuration.
+    - Should the count cover the leader's direct unit (UNIT_LEADER_ID, as Rule 16 says and as built) or the whole group (AM_UPLINE_ID)?
+    - Which minimum TPC applies to the leader (comment 8)? It's built as MDRT Series Rule 8, which needs 340,000 with repricing or 280,000 without for non-rookies.
+    - What's the tie-break? Rule 39 gives none, so tied leaders share a place.
+    - Both contests must keep the same period for the counts to match the MDRT result (question 18).
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered
