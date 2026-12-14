@@ -4,6 +4,20 @@ One entry per session, newest first.
 
 ---
 
+## 9 to 14 Dec 2026: How the solution works, SITTest and the architecture guide
+
+**Asked:** how the compiler picks each table's key column; to add a rule "SITTest" from pasted SQL; how the Rule Designer gets its columns and segments; how a rule reading another rule's output works and how its JSON is produced; how a custom field endpoint should include rule outputs. Then an architecture Word document for developers, with draw.io diagrams, committed under `docs/`.
+
+**Done:**
+- Explained that every table is keyed on `AGENT_CODE` in the compiler, with no per-table key setting (open question 16).
+- Published **SITTest** on the live site as RUL-445 v1 (output `DERIVEDFYP`, purpose Derivation), an aggregated metric on `AGENT_PRODUCTION_CONTEST`, through the app's own save and publish routes. The user chose that table over adding `agent_production_contest_personal`. It groups by `AGENT_CODE`, but that table's key is `AGENT_ID`, so it won't run in Databricks until question 16 is settled.
+- Explained the Rule Designer's fields (`/api/engine-context` and `Scope`), why segments never reach it, and how `depends_on` pins another rule's version (example: RUL-276 reading RUL-271).
+- Wrote `docs/architecture.docx`: the pieces, data model, rule kinds and lifecycle, where compiling happens, the Rule Designer's fields, rules reading rules, the contest wizard and approval, the Databricks hand-off, keys, the API, running and hosting, and how to make common changes. Seven draw.io diagrams in `docs/diagrams/architecture/`, each with an embedded PNG. Checked every page rendered in Word.
+
+**Next:** the user shares the guide with the developers. Question 16 (key column per table) decides whether SITTest and other `AGENT_ID` tables need a code change.
+
+---
+
 ## 4 Dec 2026: Top 5 MDRT Builder
 
 **Asked:** the team asked whether Top Achievers' Top 5 MDRT Builder can use the MDRT contest's result when both run at the same time, and if so, the effort and the effect on other contests. Then the user asked for a diagram, and to build it.

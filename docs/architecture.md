@@ -1,5 +1,7 @@
 # Architecture
 
+A fuller guide for developers, with diagrams, is in [architecture.docx](architecture.docx). Its seven diagrams are draw.io files in [diagrams/architecture/](diagrams/architecture/): edit the `.drawio` file, then export it again to `.drawio.png` (with the diagram embedded) so the Word document can use it.
+
 ## Pieces
 
 ```
