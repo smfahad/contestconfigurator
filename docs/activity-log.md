@@ -29,7 +29,13 @@ Before that was merged, the user suggested putting the business in the query str
 - **Checked:** type-check and 60 tests pass, and one build ran as three markets again. Each business's lists load; calls with a missing, unknown or repeated business are refused and save nothing; 400 mixed requests at once didn't cross over; contests, files and catalogue tables stay in their own business. In the browser, every link on the main pages kept the business, and addresses without one went to the home page.
 - **Documents:** diagrams 09, 10 and 11 and the developers' brief were updated.
 
-**Next:** the user decides when to merge this, and finds out PLAI's and PLUK's details (open question 31). Someone answers "Who is this contest for?" on the 8 live contests. The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
+The user then approved the merge, and `main` went to `6e96f4d` (D-085 and D-086 together).
+
+- **Before:** a new backup, `live-before-query-string-2026-12-16.sql`, was restored to a local database, and the new code opened and exported all 8 contests there. "Who is this contest for?" has now been answered on all 8 live contests, and 765 is back in Draft.
+- **After:** the live site ran the new version within a minute of the push, with a few seconds of errors. Migration 007 is in both schemas, and every row count and checksum matches the one taken before.
+- **Not checked:** the live pages themselves, because the site asks for its password.
+
+**Next:** the user finds out PLAI's and PLUK's details (open question 31). The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---
 
