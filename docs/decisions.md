@@ -516,3 +516,13 @@ The user wanted to know who a contest is for without opening it, and without ano
 `docs/handover/PAMB and PBTB design direction.docx` and its diagram now match D-078 to D-082: no landing page, a PAMB / PBTB / Both switch beside the Contest Setup heading, and "PAMB and PBTB" instead of "Common". It also says the proof of concept has a working version to read, and that a paged list should be filtered in the API, not the browser. The six steps are the same.
 
 It adds one question for the client: may someone with PBTB access only open contests for both, which are kept with PAMB's? Until it's answered, the brief assumes not.
+
+### D-084 · PAMB and PBTB are live
+*16 Dec 2026 · user asked for the merge and the split*
+`pamb-pbtb` was merged into `main` (`c23c8a2`) and the live Neon database was split. The site was down or showing errors for about a minute.
+
+- **Order:** back up, split, then push, so the old build only ran against the split database while Render built the new one. D-078's steps had the push first.
+- **Backup:** a full dump at `/Users/fahadcg/Projects/ContestConfigurator-backups/live-before-split-2026-12-16.sql`. It was restored locally and every row matched live. A Neon branch wasn't possible because the project is at its limit of 10.
+- **Two things found while rehearsing, both fixed in `db.ts`:** an old build that restarts puts example tables back in `public`, so a database counts as split once `pamb` has its tables; and if only Neon's pooled address is set, the direct one is worked out from it.
+- **Going back:** restore the dump and deploy `backup/main-2026-12-16`. Anything saved since would be lost.
+- **Left to do in the app:** all 8 live contests need an answer to "Who is this contest for?". 765 is waiting for approval, so it has to be rejected to Draft first.

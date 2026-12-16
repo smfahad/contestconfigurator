@@ -53,19 +53,16 @@ The Neon project already exists (project `rapid-dream-98511756`, branch `product
 
 The demo is then at `https://contest-configurator.onrender.com` (or whatever name Render gave it). Anyone with the link can use it, and change or delete anything in it, because there's no sign-in yet.
 
-## Before the PAMB and PBTB version goes live (D-078)
+## PAMB and PBTB (D-076, D-084)
 
-That version won't start on a database that hasn't been split, so do these together:
+The live database was split into the `pamb`, `pbtb` and `shared` schemas on 16 Dec 2026. A build from before the split (for example the `v1` branch) finds no tables on it and makes its own in `public`. It doesn't harm the real data, but it shows an empty app, so point old builds at a local database.
 
-1. Back up the live database (for example, make a Neon branch from `production`).
-2. Merge `pamb-pbtb` into `main`. Render redeploys, and the new build stops with a message saying the database hasn't been split.
-3. From the merged code, with `.env` pointing at Neon, run `npm run db:split` to see what would move, then `npm run db:split -- --apply`.
-4. Restart the service in Render. Then choose PAMB and PBTB, or PAMB only, on each existing contest.
+To split another database made before then: back it up, run `npm run db:split` to see what would move, then `npm run db:split -- --apply`, then deploy.
 
 ## After that
 
 - **Updates:** every push to `main` redeploys automatically.
-- **Start the demo data again:** run this on your Mac. Your `.env` points at Neon, so it wipes the Neon database and reloads the examples.
+- **Start the demo data again:** run this on your Mac. Your `.env` points at Neon, so it wipes the live Neon database, both PAMB and PBTB, and reloads the examples.
 
   ```bash
   npm run db:reset
