@@ -35,12 +35,12 @@ The user then approved the merge, and `main` went to `6e96f4d` (D-085 and D-086 
 - **After:** the live site ran the new version within a minute of the push, with a few seconds of errors. Migration 007 is in both schemas, and every row count and checksum matches the one taken before.
 - **Not checked:** the live pages themselves, because the site asks for its password.
 
-The user then asked for the business to be a variable in the path, as the contest id is, read as `request.business` (D-087). Built on the branch; the live site still has the query string.
+The user then asked for the business to be a variable in the path, as the contest id is, read as `request.business` (D-087). Built on the branch, then merged into `main` with the user's approval. There is no migration. A backup was taken first: `live-before-business-in-path-2026-12-16.sql`.
 
 - **Checked:** type-check and 60 tests pass, and one build ran as three markets. Every list loads for each business; a missing or unknown business is refused and saves nothing; 400 mixed requests at once didn't cross over; contests, files and catalogue tables stay in their own business. In the browser, every link on the main pages kept the business, reload and back worked, and an unknown business went to the home page.
 - **Documents:** diagrams 09, 10 and 11 and the developers' brief were updated.
 
-**Next:** the user decides when to merge D-087, and finds out PLAI's and PLUK's details (open question 31). The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
+**Next:** the user finds out PLAI's and PLUK's details (open question 31). The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---
 
