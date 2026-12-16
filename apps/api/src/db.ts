@@ -16,7 +16,8 @@ pg.types.setTypeParser(1082, v => v);
  * The schema is a connection option, which Neon's pooled connection (PgBouncer) refuses, so these
  * pools use the direct one when it's set. That suits one long-running server with small pools.
  */
-const DIRECT_URL = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+// Without it, a Neon pooled address becomes the direct one by dropping "-pooler" from the host.
+const DIRECT_URL = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL?.replace(/(@[^/.]+)-pooler\./, '$1.');
 const inSchema = (schema: string) => ({ connectionString: DIRECT_URL, options: `-c search_path=${schema}` });
 
 export interface BusinessDb {
@@ -57,9 +58,14 @@ async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise
   }
 }
 
-/** True while a database from before D-076 still has its tables in `public` */
+/**
+ * True while a database from before D-076 still has its tables in `public`. Once `pamb` has them
+ * it's split, whatever is in `public`: a build from before the split puts example tables back
+ * there if it starts again, and that mustn't stop this one.
+ */
 export async function needsSplit(c: Db) {
-  return !!(await one(c, "SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'contest'"));
+  return !!(await one(c, `SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'contest'
+    AND NOT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'pamb' AND tablename = 'contest')`));
 }
 
 /**
