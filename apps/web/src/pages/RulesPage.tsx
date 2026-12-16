@@ -43,7 +43,7 @@ export function RulesPage() {
         <div>
           <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <span>Rule Library</span></span>
           <div className="row" style={{ gap: 12 }}><h1 className="page-title">Rule Library</h1><BusinessTag /></div>
-          <p className="lead">Rules are built once and reused by contests. Each publish makes a new version; contests keep the version they picked.</p>
+          <p className="lead">Rules are built once and reused by contests. Each publish makes a new version; contests keep the version they picked.{business.scopes.includes('COMMON') && ' Contests for both PAMB and PBTB use these rules too.'}</p>
         </div>
         <button className="btn primary" onClick={() => nav('/rules/new')}>+ New rule</button>
       </div>

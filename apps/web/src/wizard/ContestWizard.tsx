@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { SCOPES, STEPS, TABS, emptyDoc, normaliseConfig, scopeFor, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
 import { api, ApiIssues, type ContestDetail, type RuleInfo } from '../api.ts';
-import { apiUrl, business } from '../business.tsx';
+import { apiUrl, business, listUrl, viewOf } from '../business.tsx';
 import { CodePane, Loading, Modal, useConfirm, useLoad, useToast } from '../ui.tsx';
 import { WizardProvider } from './parts.tsx';
 import { ContentStep, EligibilityStep, MetricsStep, OverviewStep, PreviewStep, RewardsStep } from './steps.tsx';
@@ -24,7 +24,7 @@ export function ContestWizard() {
   const confirm = useConfirm();
   const [id, setId] = useState<string | null>(params.id || null);
   const [detail, setDetail] = useState<Omit<ContestDetail, 'doc' | 'rule_info'> | null>(null);
-  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : { ...emptyDoc(), scope: scopeFor(business, null) });
+  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : { ...emptyDoc(), scope: scopeFor(business, search.get('for') === 'both' ? 'COMMON' : null) });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [info, setInfo] = useState<Record<string, RuleInfo>>({});
   const [, setTick] = useState(0);
@@ -92,9 +92,10 @@ export function ContestWizard() {
       return cid;
     } catch (e: any) { toast(e.message); return null; } finally { setBusy(false); }
   }
+  const list = (tab?: string) => listUrl(viewOf(doc!.scope), tab);
   async function saveExit() {
-    if (readOnly) return nav(`/contests?tab=${detail?.tab || 'DRAFT'}`);
-    if (await save()) { toast('Saved as a draft'); nav('/contests?tab=DRAFT'); }
+    if (readOnly) return nav(list(detail?.tab || 'DRAFT'));
+    if (await save()) { toast('Saved as a draft'); nav(list('DRAFT')); }
   }
   async function next() {
     if (readOnly) return go(step + 1);
@@ -117,7 +118,7 @@ export function ContestWizard() {
     try {
       await api.submitContest(cid);
       toast('Submitted for approval');
-      nav('/contests?tab=PENDING_APPROVAL');
+      nav(list('PENDING_APPROVAL'));
     } catch (e) {
       const ai = e as ApiIssues;
       if (ai.stepIssues?.length) { setServerIssues(ai.stepIssues); go(STEPS.findIndex(s => s.key === ai.stepIssues[0].step)); }
@@ -129,15 +130,15 @@ export function ContestWizard() {
     try {
       await api.approveContest(id!);
       toast('Approved');
-      nav(`/contests?tab=${tabFor('APPROVED', doc!.start_date, doc!.end_date, new Date().toLocaleDateString('en-CA'))}`);
+      nav(list(tabFor('APPROVED', doc!.start_date, doc!.end_date, new Date().toLocaleDateString('en-CA'))));
     } catch (e: any) { toast(e.message); }
   }
   async function reject() {
-    try { await api.rejectContest(id!, rejecting || ''); toast('Sent back to Draft'); nav('/contests?tab=DRAFT'); } catch (e: any) { toast(e.message); }
+    try { await api.rejectContest(id!, rejecting || ''); toast('Sent back to Draft'); nav(list('DRAFT')); } catch (e: any) { toast(e.message); }
   }
   async function remove() {
     if (!(await confirm({ title: `Delete ${doc!.name || 'this contest'}?`, body: 'The contest is deleted. Rules it used stay in the library.', confirm: 'Delete contest', danger: true }))) return;
-    try { await api.deleteContest(id!); toast('Contest deleted'); nav('/contests'); } catch (e: any) { toast(e.message); }
+    try { await api.deleteContest(id!); toast('Contest deleted'); nav(list()); } catch (e: any) { toast(e.message); }
   }
   async function showExport() {
     try {
@@ -156,7 +157,7 @@ export function ContestWizard() {
       doc, changed, readOnly, err: p => shown.get(p), lovs: lovs.data.lists, rules: rules.data, reloadRules: rules.reload,
       info, addInfo: i => setInfo(x => ({ ...x, [i.rule_version_id]: i })),
     }}>
-      <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <span>{title}</span></span>
+      <span className="crumbs"><Link to={list()}>Contest Setup ({viewOf(doc.scope).label})</Link> &gt; <span>{title}</span></span>
       <div className="page-head">
         <div>
           <div className="row" style={{ gap: 12 }}>

@@ -32,7 +32,7 @@ export function App() {
       <header className="shell-top">
         <span className="avatar" aria-label="Signed in user">A</span>
         <Link to="/contests" className="logo" aria-label="PRUForce home">PRU<i>Force</i></Link>
-        <form className="top-search" role="search" onSubmit={e => { e.preventDefault(); nav(`/contests?q=${encodeURIComponent(q)}`); }}>
+        <form className="top-search" role="search" onSubmit={e => { e.preventDefault(); nav(`/contests?${loc.search.includes('for=both') ? 'for=both&' : ''}q=${encodeURIComponent(q)}`); }}>
           <Icon d={ICONS.search} />
           <input type="search" placeholder="Enter keywords to search" aria-label="Search contests" value={q} onChange={e => setQ(e.target.value)} />
         </form>

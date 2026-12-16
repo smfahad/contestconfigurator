@@ -497,5 +497,16 @@ Contests for both businesses are made under PAMB (D-076), so the PAMB switch cou
 PBTB's list still doesn't show the contests for both. The user confirmed this in D-081.
 
 ### D-081 · Contests for both are only listed under PAMB
-*16 Dec 2026 · user*
+*16 Dec 2026 · user. Superseded by D-082*
 Claude suggested also showing them in PBTB's list as view only. The user chose to keep just the note under PBTB's heading. So each list only reads its own schema, and nothing in PBTB reads PAMB's data.
+
+### D-082 · The switch is PAMB, PBTB or Both, and each lists only its own contests
+*16 Dec 2026 · user asked for a switch instead of a column. Supersedes D-081 and the list parts of D-079 and D-080*
+The user wanted to know who a contest is for without opening it, and without another column in the list.
+
+- **Three options** by the Contest Setup heading: PAMB, PBTB and Both. A contest is under exactly one of them, so the **For** column was removed.
+- **Both is a view, not a third business.** Those contests are still in the `pamb` schema with PAMB's rules (D-076). The address is `/pamb/contests?for=both`, and the web page filters PAMB's list.
+- **New Contest under Both** starts as "PAMB and PBTB". Under PAMB the question is still left for the user, because the app opens in PAMB without them choosing it.
+- **Contests with no answer yet** are under PAMB with a "Choose who it's for" tag.
+- **Leaving a contest** goes back to the list it's in, and a search that finds nothing under PAMB or Both says if a match is under the other.
+- PAMB's Rule Library says contests for both use its rules too. The note under PBTB's heading is gone, because the switch now shows where those contests are.

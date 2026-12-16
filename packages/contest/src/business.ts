@@ -10,16 +10,14 @@ export type ContestScope = 'COMMON' | 'PAMB' | 'PBTB';
 export interface BusinessInfo {
   code: Business;
   name: string;
-  /** Which contests are found here, shown under the Contest Setup heading */
-  about: string;
   /** The PostgreSQL schema, and the first part of its URLs: /pamb/contests, /api/pamb/contests */
   schema: string;
   /** What its contests can be. With only one choice, it's set for the user. */
   scopes: ContestScope[];
 }
 export const BUSINESSES: BusinessInfo[] = [
-  { code: 'PAMB', name: 'Prudential Assurance Malaysia Berhad', about: 'Contests for PAMB only, and contests for both PAMB and PBTB.', schema: 'pamb', scopes: ['COMMON', 'PAMB'] },
-  { code: 'PBTB', name: 'Prudential BSN Takaful Berhad', about: 'Contests for PBTB only. Those for both are under PAMB.', schema: 'pbtb', scopes: ['PBTB'] },
+  { code: 'PAMB', name: 'Prudential Assurance Malaysia Berhad', schema: 'pamb', scopes: ['COMMON', 'PAMB'] },
+  { code: 'PBTB', name: 'Prudential BSN Takaful Berhad', schema: 'pbtb', scopes: ['PBTB'] },
 ];
 export const businessBySchema = (schema: string) => BUSINESSES.find(b => b.schema === schema.toLowerCase()) ?? null;
 
