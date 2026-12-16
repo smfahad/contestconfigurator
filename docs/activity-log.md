@@ -10,7 +10,9 @@ One entry per session, newest first.
 
 **Done:** Claude first took "schema" to mean Databricks, and the user corrected it. Claude proposed contests per schema with one shared rule library, and the user chose separate libraries. Checked that no API query names a schema, so the SQL can stay as it is. Recorded the design as D-076. Nothing is built.
 
-**Next:** the user's go-ahead to build, and the points in open question 30.
+Then the user said not to build it here: production is a separate, modular codebase, and the developers need a design direction. Wrote `docs/handover/PAMB and PBTB design direction.docx` (four pages, one draw.io diagram) and recorded D-077.
+
+**Next:** the developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---
 

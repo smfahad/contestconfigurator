@@ -451,3 +451,11 @@ Claude's proposal for building it, waiting for the user's go-ahead:
 - Migrations run once per schema. The first one moves today's tables from `public` to `pamb`.
 - Bulletin numbers stay unique across both (D-020). The API checks the other schema when saving, because PostgreSQL can't enforce it across two schemas.
 - The export names the business, and the script keeps only that business's agents. Common contests keep both.
+
+### D-077 · The PAMB and PBTB change goes to production as a design brief, not into this proof of concept
+*16 Dec 2026 · user; the design direction is Claude's proposal*
+This repo is the proof of concept. Production is a separate codebase, split into modules, that Claude hasn't seen. The user asked for a design direction for the developers instead of a build here. It's `docs/handover/PAMB and PBTB design direction.docx`, with the diagram in `docs/diagrams/architecture/08-pamb-pbtb-schemas.drawio`.
+
+- **The business is a tenant:** one codebase, worked out once per request, passed through the modules, and turned into a schema in one database layer.
+- **This changes D-076's bulletin number proposal.** A small table in a shared schema, with a unique index, replaces the API checking the other schema, because two saves at once could both pass that check.
+- The brief gives six steps, the checks before go-live, the open questions with an assumption for each where one is safe, and a prompt for step 1.
