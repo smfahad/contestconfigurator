@@ -26,12 +26,12 @@ app.get('/api/health', async () => {
 });
 // The web app builds its switch, labels and addresses from this, so one build works in every market (D-085)
 app.get('/api/market', async () => publicMarket(market));
-// The same routes in every market, with the business as a variable. chooseBusiness turns it into request.business
-// and that business's database before any of them run (D-087).
+// The same routes in every market, each with the business as a variable after the module's name. chooseBusiness
+// turns it into request.business and that business's database before any of them run (D-088).
 await app.register(async api => {
   api.addHook('onRequest', chooseBusiness);
   for (const routes of [catalogueRoutes, ruleRoutes, contestRoutes, lovRoutes, fileRoutes]) await api.register(routes);
-}, { prefix: '/api/:business' });
+}, { prefix: '/api' });
 
 const applied = await migrate();
 if (applied.length) app.log.info(`Applied migrations: ${applied.join(', ')}`);

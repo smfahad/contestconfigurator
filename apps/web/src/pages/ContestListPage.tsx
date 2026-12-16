@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from '../links.tsx';
 import { TABS, type Tab } from '@cc/contest';
 import { api, type ContestListRow } from '../api.ts';
 import { BusinessSwitch, viewFor, viewOf } from '../business.tsx';

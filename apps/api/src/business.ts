@@ -6,7 +6,7 @@ import { market } from './market.ts';
 declare module 'fastify' {
   /** Set by chooseBusiness before any handler runs */
   interface FastifyRequest {
-    /** The business in the address: for /api/pamb/contests, request.business.code is PAMB */
+    /** The business in the address: for /api/contests/pamb, request.business.code is PAMB */
     business: BusinessInfo;
     /** That business's database */
     db: BusinessDb;
@@ -14,7 +14,7 @@ declare module 'fastify' {
 }
 
 /**
- * The business is a variable in every route, /api/:business/contests/:id, just as the id is (D-087).
+ * The business is a variable in every route, /api/contests/:business/:id, just as the id is (D-088).
  * It's checked here, once, against the market's settings. An unknown one is refused, never guessed:
  * a save that quietly went to the wrong business would be hard to spot and harder to undo.
  */

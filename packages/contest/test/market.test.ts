@@ -41,7 +41,6 @@ test('settings that would break an address or a query are refused, with the reas
   bad(m => { m.businesses[0].schema = 'x; DROP SCHEMA y'; }, /NORTH: schema must be/);
   bad(m => { m.businesses[0].schema = 'shared'; }, /NORTH: schema must be/);
   bad(m => { m.businesses[0].code = 'COMMON'; }, /COMMON: code must be/);
-  bad(m => { m.businesses[0].code = 'API'; }, /API: code must be/);
   bad(m => { m.businesses[1].schema = m.businesses[0].schema; }, /same schema/);
   bad(m => { m.businesses[1].keeps_common = true; }, /only one business/);
   bad(m => { delete m.businesses[1].agents; }, /SOUTH: agents needs/);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../links.tsx';
 import { LOV_LISTS } from '@cc/contest';
 import { BusinessTag, setupLabel } from '../business.tsx';
 import { api, type LovItem } from '../api.ts';

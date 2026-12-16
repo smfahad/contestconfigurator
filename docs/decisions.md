@@ -555,7 +555,7 @@ Every page and API address says which business it's for with `?business=`: `/con
 
 This replaces the addresses in D-076, D-079 and D-085.
 
-### D-087 · The business is a variable in the route, like the contest id
+### D-087 · The business is a variable in the route, like the contest id (its place in the address superseded by D-088)
 *16 Dec 2026 · user*
 The user asked for the business to be a variable in the path, as the contest id is, without the word "business" in the address, so the backend simply reads `request.business`. So the API has one set of routes, `/api/:business/contests/:id`. `/api/pamb/contests/<id>` sets `request.business` to PAMB, and `/api/pluk/contests/<id>` sets it to PLUK in that market. Page addresses match: `/pamb/contests/<id>`.
 
@@ -567,3 +567,15 @@ The user asked for the business to be a variable in the path, as the contest id 
 - **Links saved while D-086 was live** (`/contests/<id>?business=pamb`) go to the home page.
 
 Supersedes D-086. The business's value is still its code in lower case, and the list stays in the settings file.
+
+### D-088 · The business comes after the module's name: /contests/:business/:id
+*16 Dec 2026 · user*
+The user was concerned that `/pamb/contests` would be a problem where `/contests` is the main route. Claude asked whether anything in production depends on addresses starting with `/contests`, such as a gateway, menu or permission, and the user said yes. So the business moves after the module's name, and stays a variable:
+
+- **API:** `/api/contests/:business/:id`, `/api/rules/:business/:id`, `/api/catalogue/:business`, `/api/lovs/:business`, `/api/files/:business/:id`. The same check sets `request.business`.
+- **Pages:** `/contests/pamb`, `/contests/pamb/<id>`, `/rules/pamb/new`. Both is `/contests/pamb?for=both`.
+- **Each route names the variable itself,** where D-087 added it once in front of all of them. In the web app `withBusiness` adds it, through `links.tsx` and `apiUrl`.
+- **An address with an ID but no business,** such as `/contests/<id>`, is refused by the API, and the app goes to the home page. The same goes for the addresses in D-086 and D-087.
+- `API` and `ASSETS` can be business codes again, because the business is never the first part of an address.
+
+Supersedes the order in D-087. The rest of D-087 stays.

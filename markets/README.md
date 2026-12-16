@@ -12,7 +12,7 @@ Each business has:
 
 | Setting | What it is |
 |---|---|
-| `code` | Short name on screen, what a contest's `scope` saves, and (in lower case) what addresses use: `/pamb/contests`. Capitals, numbers and `_`, and not `COMMON`, `API` or `ASSETS`. Don't change it once there are contests. |
+| `code` | Short name on screen, what a contest's `scope` saves, and (in lower case) what addresses use: `/contests/pamb`. Capitals, numbers and `_`, and not `COMMON`. Don't change it once there are contests. |
 | `name` | Full name. |
 | `schema` | Its PostgreSQL schema. Created the first time the app starts. Never sent to the browser. |
 | `keeps_common` | `true` on the one business that keeps contests for every business. Leave it out everywhere if contests are never shared. |

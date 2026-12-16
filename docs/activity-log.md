@@ -40,7 +40,12 @@ The user then asked for the business to be a variable in the path, as the contes
 - **Checked:** type-check and 60 tests pass, and one build ran as three markets. Every list loads for each business; a missing or unknown business is refused and saves nothing; 400 mixed requests at once didn't cross over; contests, files and catalogue tables stay in their own business. In the browser, every link on the main pages kept the business, reload and back worked, and an unknown business went to the home page.
 - **Documents:** diagrams 09, 10 and 11 and the developers' brief were updated.
 
-**Next:** the user finds out PLAI's and PLUK's details (open question 31). The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
+After that merge, the user asked for the business to come after `contests`, because production depends on addresses starting with `/contests` (D-088). Built on the branch; the live site still has the business first.
+
+- **Checked:** type-check and 60 tests pass, and one build ran as three markets. 24 API checks pass, including an ID with no business being refused for opening, saving, submitting and deleting. In the browser, links, a new contest, Save & Exit, reload and back kept the business in the right place, and older addresses went to the home page.
+- **Documents:** diagrams 09, 10 and 11 and the developers' brief were updated.
+
+**Next:** the user decides when to merge D-088, and finds out PLAI's and PLUK's details (open question 31). The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---
 

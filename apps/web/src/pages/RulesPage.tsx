@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../links.tsx';
 import { KINDS, PURPOSES, TYPE_LABEL, ruleCode } from '@cc/rule-engine';
 import { COMMON } from '@cc/contest';
 import { BusinessTag, business, scopeText, setupLabel } from '../business.tsx';

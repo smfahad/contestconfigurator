@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, useNavigate } from './links.tsx';
 import { CataloguePage } from './pages/CataloguePage.tsx';
 import { ContestListPage } from './pages/ContestListPage.tsx';
 import { LovPage } from './pages/LovPage.tsx';
@@ -49,14 +50,14 @@ export function App() {
         <main className="content">
           <Routes>
             <Route path="/" element={<Navigate to="/contests" replace />} />
-            <Route path="/contests" element={<ContestListPage />} />
-            <Route path="/contests/new" element={<ContestWizard />} />
-            <Route path="/contests/:id" element={<ContestWizard />} />
-            <Route path="/rules" element={<RulesPage />} />
-            <Route path="/rules/new" element={<RulePage />} />
-            <Route path="/rules/:id" element={<RulePage />} />
-            <Route path="/catalogue" element={<CataloguePage />} />
-            <Route path="/lovs" element={<LovPage />} />
+            <Route path="/contests/:business" element={<ContestListPage />} />
+            <Route path="/contests/:business/new" element={<ContestWizard />} />
+            <Route path="/contests/:business/:id" element={<ContestWizard />} />
+            <Route path="/rules/:business" element={<RulesPage />} />
+            <Route path="/rules/:business/new" element={<RulePage />} />
+            <Route path="/rules/:business/:id" element={<RulePage />} />
+            <Route path="/catalogue/:business" element={<CataloguePage />} />
+            <Route path="/lovs/:business" element={<LovPage />} />
             <Route path="*" element={<p>Page not found. <Link to="/contests">Go to Contest Setup</Link></p>} />
           </Routes>
         </main>

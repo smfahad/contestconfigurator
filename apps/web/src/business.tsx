@@ -16,19 +16,23 @@ export const market = await loadMarket();
 export const severalBusinesses = market.businesses.length > 1;
 
 /*
- * Which business the user is working in (D-076). It's the first part of every address, /:business/contests,
- * so links and two open tabs work (D-087). An address without one, or with one this market doesn't have,
- * goes to the home page in the market's home business.
+ * Which business the user is working in (D-076). Every address has it after the page's name,
+ * /contests/:business/:id, so links and two open tabs work (D-088). An address without one, or with
+ * one this market doesn't have, goes to the home page in the market's home business.
  */
-const named = businessFor(market, window.location.pathname.split('/')[1]);
+const named = businessFor(market, window.location.pathname.split('/')[2]);
 export const business: BusinessInfo = named ?? homeBusiness(market);
 
-/** The first part of a business's addresses, e.g. /pamb. start.tsx gives it to the router, which puts it on every link. */
-export const basePath = (b: BusinessInfo = business) => `/${b.code.toLowerCase()}`;
-/** The API address for the current business, e.g. /api/pamb/contests */
-export const apiUrl = (path: string) => `/api${basePath()}${path}`;
+/**
+ * Puts the business in an address, after the first part: /contests/123 becomes /contests/pamb/123.
+ * Pages get it from links.tsx and API calls from apiUrl, so nothing else needs to.
+ */
+export const withBusiness = (path: string, b: BusinessInfo = business) =>
+  path.replace(/^\/[^/?]+/, first => `${first}/${b.code.toLowerCase()}`);
+/** The API address for the current business, e.g. /api/contests/pamb */
+export const apiUrl = (path: string) => `/api${withBusiness(path)}`;
 
-if (!named) window.history.replaceState(null, '', `${basePath()}/contests`);
+if (!named) window.history.replaceState(null, '', withBusiness('/contests'));
 export const scopeText = (scope: ContestScope) => textFor(market, scope);
 
 /*
@@ -61,7 +65,7 @@ export function BusinessSwitch({ view }: { view: View }) {
     <nav className="biz-switch" aria-label="Show contests for">
       {VIEWS.map(v => v === view
         ? <span key={v.label} className="on" aria-current="true" title={v.about}>{v.label}</span>
-        : <a key={v.label} href={`${basePath(v.business)}${listUrl(v)}`} title={v.about}>{v.label}</a>)}
+        : <a key={v.label} href={withBusiness(listUrl(v), v.business)} title={v.about}>{v.label}</a>)}
     </nav>
   );
 }

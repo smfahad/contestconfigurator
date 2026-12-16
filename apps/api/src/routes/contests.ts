@@ -159,7 +159,7 @@ async function exportDoc(pool: Db, business: BusinessInfo, id: string) {
 }
 
 export default async function contestRoutes(app: FastifyInstance) {
-  app.get('/contests', async req => {
+  app.get('/contests/:business', async req => {
     const { pool } = req.db;
     const t = today();
     const rows = await q(pool, `SELECT id, scope, bulletin_number, name, start_date, end_date, status, updated_at FROM contest
@@ -167,7 +167,7 @@ export default async function contestRoutes(app: FastifyInstance) {
     return rows.map(r => ({ ...r, tab: tabFor(r.status, r.start_date, r.end_date, t) }));
   });
 
-  app.get<{ Params: { id: string } }>('/contests/:id', async req => {
+  app.get<{ Params: { id: string } }>('/contests/:business/:id', async req => {
     const { pool } = req.db;
     const row = await one(pool, `SELECT ${COLUMNS} FROM contest WHERE id = $1`, [req.params.id]);
     if (!row) throw new HttpError(404, 'Contest not found');
@@ -179,9 +179,9 @@ export default async function contestRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get<{ Params: { id: string } }>('/contests/:id/export', async req => exportDoc(req.db.pool, req.business, req.params.id));
+  app.get<{ Params: { id: string } }>('/contests/:business/:id/export', async req => exportDoc(req.db.pool, req.business, req.params.id));
   /** The same contest as one PySpark script that works out its results (D-058) */
-  app.get<{ Params: { id: string } }>('/contests/:id/export.py', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/contests/:business/:id/export.py', async (req, reply) => {
     const { pool } = req.db;
     const doc = await exportDoc(pool, req.business, req.params.id);
     const { catalogue } = await engineContext(pool);
@@ -190,18 +190,18 @@ export default async function contestRoutes(app: FastifyInstance) {
     return contestPy(doc as unknown as PipelineDoc, catalogue, market);
   });
 
-  app.post('/contests', async (req, reply) => {
+  app.post('/contests/:business', async (req, reply) => {
     const id = await req.db.tx(c => save(c, req.business, null, req.body));
     reply.code(201);
     return { id };
   });
 
-  app.put<{ Params: { id: string } }>('/contests/:id', async req => {
+  app.put<{ Params: { id: string } }>('/contests/:business/:id', async req => {
     await req.db.tx(c => save(c, req.business, req.params.id, req.body));
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/contests/:id/submit', async req => req.db.tx(async c => {
+  app.post<{ Params: { id: string } }>('/contests/:business/:id/submit', async req => req.db.tx(async c => {
     const row = await draftOrFail(c, req.params.id);
     const doc = toDoc(row);
     const issues = validateAll(doc, await validationContext(c, doc.config));
@@ -211,7 +211,7 @@ export default async function contestRoutes(app: FastifyInstance) {
   }));
 
   // For now the same user can approve their own contest (D-018)
-  app.post<{ Params: { id: string } }>('/contests/:id/approve', async req => {
+  app.post<{ Params: { id: string } }>('/contests/:business/:id/approve', async req => {
     const { pool } = req.db;
     const row = await one(pool, `UPDATE contest SET status = 'APPROVED', approved_at = now(), updated_at = now()
       WHERE id = $1 AND status = 'PENDING_APPROVAL' RETURNING id`, [req.params.id]);
@@ -219,7 +219,7 @@ export default async function contestRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string }; Body: { comment?: string } }>('/contests/:id/reject', async req => {
+  app.post<{ Params: { id: string }; Body: { comment?: string } }>('/contests/:business/:id/reject', async req => {
     const { pool } = req.db;
     const comment = z.string().trim().min(1, 'Say why the contest is being rejected').max(1000).parse(req.body?.comment ?? '');
     const row = await one(pool, `UPDATE contest SET status = 'DRAFT', rejection_comment = $2, submitted_at = NULL, updated_at = now()
@@ -228,7 +228,7 @@ export default async function contestRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/contests/:id', async req => {
+  app.delete<{ Params: { id: string } }>('/contests/:business/:id', async req => {
     const { pool } = req.db;
     const row = await one(pool, `DELETE FROM contest WHERE id = $1 AND status <> 'APPROVED' RETURNING id`, [req.params.id]);
     if (!row) throw new HttpError(409, 'Approved contests can\'t be deleted');

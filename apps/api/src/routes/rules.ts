@@ -35,16 +35,16 @@ async function usage(db: Db, id: string) {
 
 export default async function ruleRoutes(app: FastifyInstance) {
   /** What the builder needs to know which fields a rule can use */
-  app.get('/engine-context', async req => engineContext(req.db.pool));
+  app.get('/engine-context/:business', async req => engineContext(req.db.pool));
 
   /** The versions given and everything they read, all the way down: what a rule's combined SQL, PySpark and JSON need */
-  app.post('/rule-versions/closure', async req => {
+  app.post('/rule-versions/:business/closure', async req => {
     const { pool } = req.db;
     const deps = z.object({ deps: z.array(z.object({ rule_id: z.string().uuid(), version: z.number().int().positive() })).max(500) }).parse(req.body).deps;
     return closureParts(pool, deps);
   });
 
-  app.get('/rules', async req => {
+  app.get('/rules/:business', async req => {
     const { pool } = req.db;
     const rows = await q(pool, `SELECT r.id, r.rule_no, r.name, r.output_column, r.kind, r.purpose, r.description, r.latest_version,
         r.draft IS NOT NULL AS has_draft, r.archived_at, r.updated_at,
@@ -58,7 +58,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
     return rows.map(r => ({ ...r, stage: stages.get(r.id) ?? null, rule_count: usedBy.get(r.id) || 0 }));
   });
 
-  app.get<{ Params: { id: string } }>('/rules/:id', async req => {
+  app.get<{ Params: { id: string } }>('/rules/:business/:id', async req => {
     const { pool } = req.db;
     const rule = await one(pool, 'SELECT * FROM rule WHERE id = $1', [req.params.id]);
     if (!rule) throw new HttpError(404, 'Rule not found');
@@ -68,7 +68,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
     return { rule, versions, used_by: await usage(pool, rule.id) };
   });
 
-  app.post('/rules', async (req, reply) => {
+  app.post('/rules/:business', async (req, reply) => {
     const { pool } = req.db;
     const body = saveBody.parse(req.body);
     await checkHeader(pool, null, body);
@@ -80,7 +80,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
   });
 
   /** Saves the draft and the rule's name, output and description */
-  app.put<{ Params: { id: string } }>('/rules/:id', async req => {
+  app.put<{ Params: { id: string } }>('/rules/:business/:id', async req => {
     const { pool } = req.db;
     const body = saveBody.parse(req.body);
     const rule = await one(pool, 'SELECT * FROM rule WHERE id = $1', [req.params.id]);
@@ -95,7 +95,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
   });
 
   /** Drops unpublished changes. A rule that was never published has nothing to go back to. */
-  app.delete<{ Params: { id: string } }>('/rules/:id/draft', async req => {
+  app.delete<{ Params: { id: string } }>('/rules/:business/:id/draft', async req => {
     const { pool } = req.db;
     const rule = await one(pool, 'SELECT r.*, v.name AS v_name, v.description AS v_description, v.purpose AS v_purpose FROM rule r LEFT JOIN rule_version v ON v.rule_id = r.id AND v.version = r.latest_version WHERE r.id = $1', [req.params.id]);
     if (!rule) throw new HttpError(404, 'Rule not found');
@@ -106,12 +106,12 @@ export default async function ruleRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string }; Body: { note?: string } }>('/rules/:id/publish', async req => {
+  app.post<{ Params: { id: string }; Body: { note?: string } }>('/rules/:business/:id/publish', async req => {
     const note = z.string().max(500).default('').parse(req.body?.note);
     return req.db.tx(c => publishRule(c, req.params.id, note));
   });
 
-  app.post<{ Params: { id: string }; Body: { archived: boolean } }>('/rules/:id/archive', async req => {
+  app.post<{ Params: { id: string }; Body: { archived: boolean } }>('/rules/:business/:id/archive', async req => {
     const { pool } = req.db;
     const archived = z.boolean().parse(req.body?.archived);
     const row = await one(pool, `UPDATE rule SET archived_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now()
@@ -121,7 +121,7 @@ export default async function ruleRoutes(app: FastifyInstance) {
   });
 
   /** Only rules nothing uses can be deleted; the rest can be archived */
-  app.delete<{ Params: { id: string } }>('/rules/:id', async req => {
+  app.delete<{ Params: { id: string } }>('/rules/:business/:id', async req => {
     const { pool } = req.db;
     const u = await usage(pool, req.params.id);
     if (u.contests.length || u.any_version_count) {

@@ -40,7 +40,7 @@ const unique = (e: any, what: string) => {
 };
 
 export default async function catalogueRoutes(app: FastifyInstance) {
-  app.get('/catalogue', async req => loadCatalogue(req.db.pool));
+  app.get('/catalogue/:business', async req => loadCatalogue(req.db.pool));
 
   // The stored combined code lists the agent-level columns, so it is rebuilt after any change here (D-060)
   app.addHook('onResponse', async (req, reply) => {
@@ -48,7 +48,7 @@ export default async function catalogueRoutes(app: FastifyInstance) {
     await refreshCombined(req.db.pool).catch(e => req.log.error(e, 'Could not refresh the stored combined code'));
   });
 
-  app.post('/catalogue/tables', async (req, reply) => {
+  app.post('/catalogue/:business/tables', async (req, reply) => {
     const { pool } = req.db;
     const b = tableBody.parse(req.body);
     // New tables and columns go to the end of the list
@@ -60,7 +60,7 @@ export default async function catalogueRoutes(app: FastifyInstance) {
     return row;
   });
 
-  app.put<{ Params: { id: string } }>('/catalogue/tables/:id', async req => {
+  app.put<{ Params: { id: string } }>('/catalogue/:business/tables/:id', async req => {
     const { pool } = req.db;
     const b = tableBody.parse(req.body);
     const cur = await one(pool, 'SELECT * FROM catalogue_table WHERE id = $1', [req.params.id]);
@@ -75,7 +75,7 @@ export default async function catalogueRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/catalogue/tables/:id', async req => {
+  app.delete<{ Params: { id: string } }>('/catalogue/:business/tables/:id', async req => {
     const { pool } = req.db;
     const cur = await one(pool, 'SELECT * FROM catalogue_table WHERE id = $1', [req.params.id]);
     if (!cur) throw new HttpError(404, 'Table not found');
@@ -90,7 +90,7 @@ export default async function catalogueRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/catalogue/tables/:id/fields', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/catalogue/:business/tables/:id/fields', async (req, reply) => {
     const { pool } = req.db;
     const b = fieldBody.parse(req.body);
     const row = await one(pool, `INSERT INTO catalogue_field (table_id, name, label, data_type, allowed_values, description, sort_order)
@@ -101,7 +101,7 @@ export default async function catalogueRoutes(app: FastifyInstance) {
     return row;
   });
 
-  app.put<{ Params: { id: string } }>('/catalogue/fields/:id', async req => {
+  app.put<{ Params: { id: string } }>('/catalogue/:business/fields/:id', async req => {
     const { pool } = req.db;
     const b = fieldBody.parse(req.body);
     const cur = await one(pool, 'SELECT * FROM catalogue_field WHERE id = $1', [req.params.id]);
@@ -117,7 +117,7 @@ export default async function catalogueRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/catalogue/fields/:id', async req => {
+  app.delete<{ Params: { id: string } }>('/catalogue/:business/fields/:id', async req => {
     const { pool } = req.db;
     const cur = await one(pool, 'SELECT * FROM catalogue_field WHERE id = $1', [req.params.id]);
     if (!cur) throw new HttpError(404, 'Column not found');

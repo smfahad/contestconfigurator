@@ -23,7 +23,7 @@ const body = z.object({
 });
 
 export default async function fileRoutes(app: FastifyInstance) {
-  app.post('/files', { bodyLimit: 16 * MB }, async (req, reply) => {
+  app.post('/files/:business', { bodyLimit: 16 * MB }, async (req, reply) => {
     const { pool } = req.db;
     const b = body.parse(req.body);
     const k = KINDS[b.kind];
@@ -49,7 +49,7 @@ export default async function fileRoutes(app: FastifyInstance) {
     return { id: row.id, name: row.name, count: agentIds?.length ?? null, note };
   });
 
-  app.get<{ Params: { id: string } }>('/files/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/files/:business/:id', async (req, reply) => {
     const { pool } = req.db;
     const f = await one(pool, 'SELECT name, mime, data FROM contest_file WHERE id = $1', [req.params.id]);
     if (!f) throw new HttpError(404, 'File not found');

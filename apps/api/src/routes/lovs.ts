@@ -27,7 +27,7 @@ function baseMetricCode(a: z.infer<typeof attrs>) {
 }
 
 export default async function lovRoutes(app: FastifyInstance) {
-  app.get('/lovs', async req => {
+  app.get('/lovs/:business', async req => {
     const { pool } = req.db;
     const rows = await q(pool, 'SELECT id, list_code, code, label, sort_order, active, attrs FROM lov ORDER BY list_code, sort_order, label');
     const lists: Record<string, any[]> = Object.fromEntries(Object.keys(LOV_LISTS).map(k => [k, []]));
@@ -35,7 +35,7 @@ export default async function lovRoutes(app: FastifyInstance) {
     return { lists };
   });
 
-  app.post('/lovs', async (req, reply) => {
+  app.post('/lovs/:business', async (req, reply) => {
     const { pool } = req.db;
     const b = createBody.parse(req.body);
     const code = b.list_code === 'BASE_METRIC' ? baseMetricCode(b.attrs) : b.code.toUpperCase().replace(/\s+/g, '_');
@@ -49,7 +49,7 @@ export default async function lovRoutes(app: FastifyInstance) {
     return row;
   });
 
-  app.put<{ Params: { id: string } }>('/lovs/:id', async req => {
+  app.put<{ Params: { id: string } }>('/lovs/:business/:id', async req => {
     const { pool } = req.db;
     const b = updateBody.parse(req.body);
     const cur = await one(pool, 'SELECT * FROM lov WHERE id = $1', [req.params.id]);
@@ -62,7 +62,7 @@ export default async function lovRoutes(app: FastifyInstance) {
   });
 
   /** Only values no contest uses can be deleted; others can be deactivated */
-  app.delete<{ Params: { id: string } }>('/lovs/:id', async req => {
+  app.delete<{ Params: { id: string } }>('/lovs/:business/:id', async req => {
     const { pool } = req.db;
     const cur = await one(pool, 'SELECT * FROM lov WHERE id = $1', [req.params.id]);
     if (!cur) throw new HttpError(404, 'Value not found');
