@@ -100,3 +100,21 @@ test('the result also has every rule result, the agent columns the rules read an
   const cols2 = [...py2.slice(py2.indexOf('result = results.select(')).matchAll(/^ {4}"([A-Z0-9_]+)",$/gm)].map(m => m[1]);
   assert.equal(new Set(cols2).size, cols2.length);
 });
+
+test("only a one-business contest filters agents, once, before anything reads them (D-076)", () => {
+  const run = (scope: any, column = true) => {
+    const { doc, catalogue } = testContest();
+    doc.contest.scope = scope;
+    if (column) catalogue.tables.find(t => t.role === 'AGENT')!.fields.push({ name: 'BUSINESSUNITNAME', label: 'Business unit', type: 'ENUM', values: [] } as any);
+    return contestPy(doc, catalogue);
+  };
+  const filter = (s: string) => `agents = agents.where(F.col("BUSINESSUNITNAME") == "${s}")`;
+  for (const s of ['PAMB', 'PBTB']) {
+    const py = run(s);
+    assert.equal(py.split(filter(s)).length, 2);
+    assert.ok(py.indexOf(filter(s)) < py.indexOf('members = agents'));
+  }
+  assert.doesNotMatch(run('COMMON'), /agents\.where\(F\.col\("BUSINESSUNITNAME"\)/);
+  assert.match(run(null), /^#   - Who the contest is for .* is not set/m);
+  assert.match(run('PAMB', false), /^#   - The contest is PAMB only, but no agent table in the catalogue has a BUSINESSUNITNAME column/m);
+});

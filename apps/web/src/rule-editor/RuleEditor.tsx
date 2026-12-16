@@ -5,6 +5,7 @@ import {
 } from '@cc/rule-engine';
 import { api, ApiError, type RuleDetail } from '../api.ts';
 import { CodePane, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
+import { useUnsaved } from '../business.tsx';
 import { AggPicker, BuilderProvider, ExprView, GroupView } from './Builder.tsx';
 import { Palette } from './Palette.tsx';
 import { Summary } from './Summary.tsx';
@@ -42,6 +43,7 @@ export function RuleEditor({ ruleId, mode, period, initialKind, initialPurpose, 
   const [doc, setDoc] = useState<Doc | null>(null);
   const [, setTick] = useState(0);
   const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<{ msg: string; issues: string[] } | null>(null);
   const [tab, setTab] = useState<Tab>('summary');

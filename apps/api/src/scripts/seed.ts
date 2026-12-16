@@ -1,6 +1,7 @@
 import { sampleCatalogue, sampleRules } from '@cc/rule-engine';
 import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
-import { migrate, one, pool, q, tx } from '../db.ts';
+import { closeDatabases, databases, migrate, one, q } from '../db.ts';
+import { copyCatalogue } from './copy-catalogue.ts';
 import { publishRule, refreshCombined } from '../library.ts';
 import { loadMdrtSeries2027 } from './contests/mdrt-series-2027.ts';
 import { loadPresidentsClub } from './contests/presidents-club-2027.ts';
@@ -13,13 +14,15 @@ import { loadTopAchievers } from './contests/top-achievers-2026.ts';
  * Loads example data: the catalogue, lists of values, the rules from Contest Column.xlsx (each
  * complete, D-066), and an MDRT 2026 contest filled in through every wizard step. Then the
  * contests built from the user stories (scripts/contests), with their catalogue additions and rules.
+ * All of that is PAMB's. PBTB starts with a copy of the catalogue and lists, and no rules or contests (D-076).
  *   npm run db:seed    only when the database is empty
  *   npm run db:reset   wipes everything first
  */
 
+const { pool, tx } = databases.PAMB;
 const reset = process.argv.includes('--reset');
 if (reset) {
-  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await pool.query('DROP SCHEMA IF EXISTS pamb, pbtb, shared, public CASCADE; CREATE SCHEMA public;');
   console.log('Wiped the database');
 }
 await migrate();
@@ -27,7 +30,7 @@ await migrate();
 const existing = await one(pool, 'SELECT (SELECT count(*) FROM catalogue_table) + (SELECT count(*) FROM rule) AS n');
 if (Number(existing.n) > 0) {
   console.log('The database already has data, so nothing was seeded. Use `npm run db:reset` to start again.');
-  await pool.end();
+  await closeDatabases();
   process.exit(0);
 }
 
@@ -145,7 +148,10 @@ await tx(async c => {
   await loadPresidentsClub(c);
   // Their catalogue additions change how earlier rules' combined code reads the agent tables
   await refreshCombined(c);
+  // Their stories cover PAMB and PBTB agents. The others stay unset: it's the contest team's call (open question 30).
+  await q(c, "UPDATE contest SET scope = 'COMMON' WHERE bulletin_number IN ('PRUMDA_2027', 'PWP_2027', 'PC_2027')");
 });
+await databases.PBTB.tx(copyCatalogue);
 
-console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027, PRUMDA 2027, Top Achievers 2026, RAAP 2026, Presidents' Club 2027 and the 2027 MDRT Series`);
-await pool.end();
+console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027, PRUMDA 2027, Top Achievers 2026, RAAP 2026, Presidents' Club 2027 and the 2027 MDRT Series. PBTB has a copy of the catalogue and lists.`);
+await closeDatabases();

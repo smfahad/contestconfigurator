@@ -4,6 +4,8 @@ How the Contest Configurator stores its data in PostgreSQL: the tables, their at
 
 The tables are defined in `apps/api/migrations/*.sql`. The structure inside `contest.config` is defined in `packages/contest/src/index.ts`, and the rule definition format is in [rule-definition.md](rule-definition.md).
 
+PAMB and PBTB each have their own schema, `pamb` and `pbtb`, with the same nine tables (D-076). A third schema, `shared`, holds `contest_register`: one row per contest with a bulletin number (`contest_id`, `business`, `bulletin_number`), so a number is used once across both. Triggers on each `contest` table keep it up to date.
+
 There are nine tables in four areas:
 
 | Area | Tables | What it holds |
@@ -330,6 +332,7 @@ A rule that reads other rules has a `depends_on` like this:
 | Attribute | Type | Required | Description |
 |---|---|---|---|
 | `id` | uuid | yes | Primary key. |
+| `scope` | text | no | Whose agents it's for: `COMMON`, `PAMB` or `PBTB`. Needed before it's submitted. Always `PBTB` in the `pbtb` schema. |
 | `bulletin_number` | text | no | The contest's business key, which the pipeline uses to find it. Unique, ignoring case, once filled in. Drafts may leave it blank. |
 | `name` | text | yes | The contest name. Can be blank in a draft. |
 | `start_date`, `end_date` | date | no | The contest period. |

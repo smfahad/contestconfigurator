@@ -4,6 +4,8 @@
  * Both the API (on submit) and the web app (on Next) validate with this module.
  */
 
+import type { ContestScope } from './business.ts';
+
 export type Purpose = 'ELIGIBILITY' | 'DERIVATION' | 'MILESTONE' | 'REWARD' | 'GENERAL';
 
 /** A pinned published rule version */
@@ -53,6 +55,8 @@ export interface ContestConfig {
   content: { logo: FileRef | null; brochure: FileRef | null; notes: string };
 }
 export interface ContestOverview {
+  /** Whose agents the contest is for (D-076). Null until it's chosen. */
+  scope: ContestScope | null;
   bulletin_number: string;
   name: string;
   start_date: string | null;
@@ -110,7 +114,7 @@ export function emptyConfig(): ContestConfig {
 }
 export function emptyDoc(): ContestDoc {
   return {
-    bulletin_number: '', name: '', start_date: null, end_date: null, visible_until: null,
+    scope: null, bulletin_number: '', name: '', start_date: null, end_date: null, visible_until: null,
     submission_different: null, submission_start_date: null, submission_end_date: null, config: emptyConfig(),
   };
 }
@@ -231,6 +235,7 @@ export function validateStep(step: StepKey, d: ContestDoc, ctx: ValidationContex
   };
 
   if (step === 'overview') {
+    if (!d.scope) add('scope', 'Choose who the contest is for');
     if (!d.bulletin_number.trim()) add('bulletin_number', 'Enter the bulletin number');
     else if (!BULLETIN_PATTERN.test(d.bulletin_number.trim())) add('bulletin_number', 'Use letters, numbers, - and _ only');
     if (!d.name.trim()) add('name', 'Enter the contest name');
@@ -358,4 +363,5 @@ export function parseParticipants(text: string): ParsedParticipants {
   return { ids: [...seen], errors: errors.slice(0, 20).concat(errors.length > 20 ? [`…and ${errors.length - 20} more`] : []), duplicates, blanks };
 }
 
+export * from './business.ts';
 export * from './pipeline.ts';

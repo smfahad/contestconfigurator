@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { ZodError } from 'zod';
-import { HttpError, migrate, pool } from './db.ts';
+import { HttpError, databases, migrate } from './db.ts';
 import catalogueRoutes from './routes/catalogue.ts';
 import contestRoutes from './routes/contests.ts';
 import fileRoutes from './routes/files.ts';
@@ -17,15 +17,15 @@ app.setErrorHandler((err, _req, reply) => {
 });
 
 app.get('/api/health', async () => {
-  await pool.query('SELECT 1');
+  await databases.PAMB.pool.query('SELECT 1');
   // Render sets RENDER_GIT_COMMIT, so the running build can be checked without signing in to the demo
   return { ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null };
 });
-await app.register(catalogueRoutes);
-await app.register(ruleRoutes);
-await app.register(contestRoutes);
-await app.register(lovRoutes);
-await app.register(fileRoutes);
+// Every module runs once per business, with that business's database, under /api/pamb and /api/pbtb (D-076).
+// So the business is decided here, from the URL, and an unknown or missing one is simply not found.
+for (const db of Object.values(databases))
+  for (const routes of [catalogueRoutes, ruleRoutes, contestRoutes, lovRoutes, fileRoutes])
+    await app.register(async scope => routes(scope, db), { prefix: `/api/${db.business.schema}` });
 
 const applied = await migrate();
 if (applied.length) app.log.info(`Applied migrations: ${applied.join(', ')}`);

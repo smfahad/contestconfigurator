@@ -1,5 +1,6 @@
 import type { Catalogue, DependsOn, Issue, PublishedRule, Purpose, RuleDefinition, RuleKind, RulePart, ValueType } from '@cc/rule-engine';
-import type { ContestDoc, FileRef, StatusCode, StepIssue, Tab } from '@cc/contest';
+import type { ContestDoc, ContestScope, FileRef, StatusCode, StepIssue, Tab } from '@cc/contest';
+import { apiUrl } from './business.tsx';
 
 /* Typed calls to the API. Errors come back as ApiError with the server's message. */
 
@@ -12,7 +13,7 @@ export class ApiIssues extends Error {
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     method,
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -57,7 +58,7 @@ export interface RuleDetail {
 }
 export interface RuleSave { name: string; output_column: string; description: string; purpose: Purpose; definition: RuleDefinition }
 
-export interface ContestListRow { id: string; bulletin_number: string | null; name: string; start_date: string | null; end_date: string | null; status: StatusCode; tab: Tab; updated_at: string }
+export interface ContestListRow { id: string; scope: ContestScope | null; bulletin_number: string | null; name: string; start_date: string | null; end_date: string | null; status: StatusCode; tab: Tab; updated_at: string }
 /** Display details for a pinned rule version */
 export interface RuleInfo {
   rule_version_id: string; rule_id: string; rule_no: number; name: string; output_column: string; version: number;
@@ -80,48 +81,48 @@ export interface PublishResult {
 }
 
 export const api = {
-  engineContext: () => get<{ catalogue: Catalogue; rules: PublishedRule[] }>('/api/engine-context'),
+  engineContext: () => get<{ catalogue: Catalogue; rules: PublishedRule[] }>('/engine-context'),
 
-  catalogue: () => get<{ tables: CatalogueTableRow[] }>('/api/catalogue'),
-  createTable: (b: Omit<CatalogueTableRow, 'id' | 'fields'>) => call<{ id: string }>('POST', '/api/catalogue/tables', b),
-  updateTable: (id: string, b: Omit<CatalogueTableRow, 'id' | 'fields'>) => call('PUT', `/api/catalogue/tables/${id}`, b),
-  deleteTable: (id: string) => call('DELETE', `/api/catalogue/tables/${id}`),
-  createField: (tableId: string, b: Omit<CatalogueField, 'id'>) => call<{ id: string }>('POST', `/api/catalogue/tables/${tableId}/fields`, b),
-  updateField: (id: string, b: Omit<CatalogueField, 'id'>) => call('PUT', `/api/catalogue/fields/${id}`, b),
-  deleteField: (id: string) => call('DELETE', `/api/catalogue/fields/${id}`),
+  catalogue: () => get<{ tables: CatalogueTableRow[] }>('/catalogue'),
+  createTable: (b: Omit<CatalogueTableRow, 'id' | 'fields'>) => call<{ id: string }>('POST', '/catalogue/tables', b),
+  updateTable: (id: string, b: Omit<CatalogueTableRow, 'id' | 'fields'>) => call('PUT', `/catalogue/tables/${id}`, b),
+  deleteTable: (id: string) => call('DELETE', `/catalogue/tables/${id}`),
+  createField: (tableId: string, b: Omit<CatalogueField, 'id'>) => call<{ id: string }>('POST', `/catalogue/tables/${tableId}/fields`, b),
+  updateField: (id: string, b: Omit<CatalogueField, 'id'>) => call('PUT', `/catalogue/fields/${id}`, b),
+  deleteField: (id: string) => call('DELETE', `/catalogue/fields/${id}`),
 
-  rules: () => get<RuleListRow[]>('/api/rules'),
-  rule: (id: string) => get<RuleDetail>(`/api/rules/${id}`),
-  createRule: (b: RuleSave) => call<{ id: string; rule_no: number }>('POST', '/api/rules', b),
-  saveRule: (id: string, b: RuleSave) => call('PUT', `/api/rules/${id}`, b),
-  discardDraft: (id: string) => call('DELETE', `/api/rules/${id}/draft`),
-  publishRule: (id: string, note = '') => call<PublishResult>('POST', `/api/rules/${id}/publish`, { note }),
-  archiveRule: (id: string, archived: boolean) => call('POST', `/api/rules/${id}/archive`, { archived }),
-  deleteRule: (id: string) => call('DELETE', `/api/rules/${id}`),
+  rules: () => get<RuleListRow[]>('/rules'),
+  rule: (id: string) => get<RuleDetail>(`/rules/${id}`),
+  createRule: (b: RuleSave) => call<{ id: string; rule_no: number }>('POST', '/rules', b),
+  saveRule: (id: string, b: RuleSave) => call('PUT', `/rules/${id}`, b),
+  discardDraft: (id: string) => call('DELETE', `/rules/${id}/draft`),
+  publishRule: (id: string, note = '') => call<PublishResult>('POST', `/rules/${id}/publish`, { note }),
+  archiveRule: (id: string, archived: boolean) => call('POST', `/rules/${id}/archive`, { archived }),
+  deleteRule: (id: string) => call('DELETE', `/rules/${id}`),
   /** These published versions and everything they read: what a rule's combined SQL, PySpark and JSON need */
-  ruleClosure: (deps: DependsOn[]) => call<RulePart[]>('POST', '/api/rule-versions/closure', { deps: deps.map(d => ({ rule_id: d.rule_id, version: d.version })) }),
+  ruleClosure: (deps: DependsOn[]) => call<RulePart[]>('POST', '/rule-versions/closure', { deps: deps.map(d => ({ rule_id: d.rule_id, version: d.version })) }),
 
-  contests: () => get<ContestListRow[]>('/api/contests'),
-  contest: (id: string) => get<ContestDetail>(`/api/contests/${id}`),
-  createContest: (b: ContestDoc) => call<{ id: string }>('POST', '/api/contests', b),
-  saveContest: (id: string, b: ContestDoc) => call('PUT', `/api/contests/${id}`, b),
-  deleteContest: (id: string) => call('DELETE', `/api/contests/${id}`),
-  submitContest: (id: string) => call('POST', `/api/contests/${id}/submit`, {}),
-  approveContest: (id: string) => call('POST', `/api/contests/${id}/approve`, {}),
-  rejectContest: (id: string, comment: string) => call('POST', `/api/contests/${id}/reject`, { comment }),
-  exportContest: (id: string) => get<unknown>(`/api/contests/${id}/export`),
+  contests: () => get<ContestListRow[]>('/contests'),
+  contest: (id: string) => get<ContestDetail>(`/contests/${id}`),
+  createContest: (b: ContestDoc) => call<{ id: string }>('POST', '/contests', b),
+  saveContest: (id: string, b: ContestDoc) => call('PUT', `/contests/${id}`, b),
+  deleteContest: (id: string) => call('DELETE', `/contests/${id}`),
+  submitContest: (id: string) => call('POST', `/contests/${id}/submit`, {}),
+  approveContest: (id: string) => call('POST', `/contests/${id}/approve`, {}),
+  rejectContest: (id: string, comment: string) => call('POST', `/contests/${id}/reject`, { comment }),
+  exportContest: (id: string) => get<unknown>(`/contests/${id}/export`),
   /** The contest as one PySpark script that works out its results */
   exportContestPy: async (id: string) => {
-    const res = await fetch(`/api/contests/${id}/export.py`);
+    const res = await fetch(apiUrl(`/contests/${id}/export.py`));
     if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null))?.error || `Request failed (${res.status})`, []);
     return res.text();
   },
 
-  lovs: () => get<{ lists: Lovs }>('/api/lovs'),
-  createLov: (b: { list_code: string; code: string; label: string; attrs: LovItem['attrs'] }) => call<{ id: string }>('POST', '/api/lovs', b),
-  updateLov: (id: string, b: { label: string; sort_order: number; active: boolean; attrs: LovItem['attrs'] }) => call('PUT', `/api/lovs/${id}`, b),
-  deleteLov: (id: string) => call('DELETE', `/api/lovs/${id}`),
+  lovs: () => get<{ lists: Lovs }>('/lovs'),
+  createLov: (b: { list_code: string; code: string; label: string; attrs: LovItem['attrs'] }) => call<{ id: string }>('POST', '/lovs', b),
+  updateLov: (id: string, b: { label: string; sort_order: number; active: boolean; attrs: LovItem['attrs'] }) => call('PUT', `/lovs/${id}`, b),
+  deleteLov: (id: string) => call('DELETE', `/lovs/${id}`),
 
   upload: (kind: 'LOGO' | 'BROCHURE' | 'PARTICIPANTS', name: string, type: string, data: string) =>
-    call<Uploaded>('POST', '/api/files', { kind, name, type, data }),
+    call<Uploaded>('POST', '/files', { kind, name, type, data }),
 };

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  derivedColumn, emptyDoc, emptyMilestone, emptyRoute, normaliseConfig, parseParticipants, ruleRefs, routeLabel, tabFor, validateStep,
+  businessBySchema, derivedColumn, emptyDoc, emptyMilestone, emptyRoute, normaliseConfig, parseParticipants, ruleRefs, routeLabel, scopeFor, tabFor, validateStep,
   type ContestDoc, type ValidationContext,
 } from '../src/index.ts';
 
@@ -16,7 +16,7 @@ const ctx: ValidationContext = {
 const msgs = (d: ContestDoc, step: Parameters<typeof validateStep>[0]) => validateStep(step, d, ctx).map(i => `${i.path}: ${i.msg}`);
 
 test('overview dates follow D-016 and D-017', () => {
-  const d = { ...emptyDoc(), bulletin_number: 'BUL2026A', name: 'MDRT', start_date: '2027-01-01', end_date: '2027-12-31',
+  const d = { ...emptyDoc(), scope: 'COMMON' as const, bulletin_number: 'BUL2026A', name: 'MDRT', start_date: '2027-01-01', end_date: '2027-12-31',
     visible_until: '2027-03-31', submission_different: true, submission_start_date: '2026-12-01', submission_end_date: '2027-12-30' };
   const m = msgs(d, 'overview');
   assert.ok(m.includes('visible_until: Must be on or after the contest end date'));
@@ -82,4 +82,15 @@ test('a contest has one reward; older drafts keep their first reward, id and all
 
   const d = emptyDoc();
   assert.ok(msgs(d, 'rewards').includes('reward.rule: Choose a rule'));
+});
+
+test('a contest says who it is for; PBTB has only one answer (D-076)', () => {
+  const pamb = businessBySchema('pamb')!, pbtb = businessBySchema('PBTB')!;
+  assert.equal(businessBySchema('public'), null);
+  assert.equal(scopeFor(pamb, null), null);
+  assert.equal(scopeFor(pamb, 'COMMON'), 'COMMON');
+  assert.equal(scopeFor(pamb, 'PBTB'), null);
+  assert.equal(scopeFor(pbtb, 'COMMON'), 'PBTB');
+  const msg = (scope: any) => validateStep('overview', { ...emptyDoc(), scope }, { rules: new Map(), lovs: {} }).filter(i => i.path === 'scope').length;
+  assert.deepEqual([msg(null), msg('COMMON')], [1, 0]);
 });

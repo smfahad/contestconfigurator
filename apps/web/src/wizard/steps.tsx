@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import {
-  NOTES_MAX, derivedNames, emptyGate, emptyMetric, emptyMilestone, emptyRoute, emptySegment, emptyDefinition, routeLabel,
+  NOTES_MAX, SCOPES, derivedNames, emptyGate, emptyMetric, emptyMilestone, emptyRoute, emptySegment, emptyDefinition, routeLabel,
   type Milestone, type RewardDefinition,
 } from '@cc/contest';
 import { NumInput } from '../rule-editor/Builder.tsx';
+import { business } from '../business.tsx';
 import { useConfirm } from '../ui.tsx';
 import { F, FileDrop, LovSelect, MultiSelect, PATHS, RuleSelect, SvgIcon, WCard, useWizard, type Option } from './parts.tsx';
 
@@ -31,8 +32,20 @@ const useSegmentOptions = (): Option[] => useWizard().doc.config.segments.map(s 
 export function OverviewStep() {
   const { doc: d, changed, readOnly } = useWizard();
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => { d[k] = v; changed(); };
+  const { scopes } = business!;
   return (
     <div className="box">
+      {/* Only PAMB has a choice: PBTB's contests are always PBTB only (D-076) */}
+      <F label="Who is this contest for?" required={scopes.length > 1} path="scope">
+        {scopes.length > 1 ? (
+          <div className="radios" role="radiogroup" aria-label="Who is this contest for?">
+            {scopes.map(v => (
+              <label key={v}><input type="radio" name="scope" checked={d.scope === v} disabled={readOnly} onChange={() => set('scope', v)} />
+                <span>{SCOPES[v].label} <span className="muted">({SCOPES[v].help})</span></span></label>
+            ))}
+          </div>
+        ) : <p className="fixed-value">{SCOPES[scopes[0]].label} <span className="muted">({SCOPES[scopes[0]].help})</span></p>}
+      </F>
       <div className="grid3">
         <F label="Bulletin Number" required path="bulletin_number" help="Letters, numbers, - and _. Must be unique.">
           <TextInput label="Bulletin Number" placeholder="Enter Bulletin Number" value={d.bulletin_number} maxLength={40} onChange={v => set('bulletin_number', v)} />

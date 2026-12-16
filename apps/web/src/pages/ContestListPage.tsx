@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { TABS, type Tab } from '@cc/contest';
+import { SCOPES, TABS, type Tab } from '@cc/contest';
 import { api } from '../api.ts';
+import { business } from '../business.tsx';
 import { Loading, useLoad } from '../ui.tsx';
 
 /** DD/MM/YYYY, as the screens show dates */
@@ -10,6 +11,8 @@ export const ddmmyyyy = (iso: string | null) => (iso ? iso.split('-').reverse().
 export function ContestListPage() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
+  // Every PBTB contest is PBTB only, so the column would say the same on each row
+  const showScope = business!.scopes.length > 1;
   const tab = (params.get('tab') as Tab) || 'DRAFT';
   const [q, setQ] = useState(params.get('q') || '');
   const contests = useLoad(() => api.contests(), []);
@@ -42,18 +45,19 @@ export function ContestListPage() {
         {!contests.data ? <Loading error={contests.error} /> : (
           <div className="ctable">
             <table>
-              <thead><tr><th>Bulletin Number</th><th>Contest Title</th><th>Start Date</th><th>End Date</th><th style={{ width: 80 }}><span className="sr-only">Open</span></th></tr></thead>
+              <thead><tr><th>Bulletin Number</th><th>Contest Title</th>{showScope && <th>For</th>}<th>Start Date</th><th>End Date</th><th style={{ width: 80 }}><span className="sr-only">Open</span></th></tr></thead>
               <tbody>
                 {list.map(c => (
                   <tr key={c.id} onClick={() => nav(`/contests/${c.id}`)}>
                     <td>{c.bulletin_number || <span className="muted">Not set</span>}</td>
                     <td>{c.name || <span className="muted">Untitled contest</span>}</td>
+                    {showScope && <td>{c.scope ? SCOPES[c.scope].label : <span className="muted">Not set</span>}</td>}
                     <td>{ddmmyyyy(c.start_date)}</td>
                     <td>{ddmmyyyy(c.end_date)}</td>
                     <td><span className="chev" aria-hidden="true">›</span><span className="sr-only">Open {c.name}</span></td>
                   </tr>
                 ))}
-                {list.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', cursor: 'default' }}>
+                {list.length === 0 && <tr><td colSpan={showScope ? 6 : 5} className="muted" style={{ textAlign: 'center', cursor: 'default' }}>
                   {q ? 'No contests match your search.' : 'No contests here.'}</td></tr>}
               </tbody>
             </table>

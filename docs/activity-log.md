@@ -12,7 +12,12 @@ One entry per session, newest first.
 
 Then the user said not to build it here: production is a separate, modular codebase, and the developers need a design direction. Wrote `docs/handover/PAMB and PBTB design direction.docx` (four pages, one draw.io diagram) and recorded D-077.
 
-**Next:** the developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
+Later the same day the user asked to try it in the proof of concept. Backed up `main` as `backup/main-2026-12-16` and built it on the `pamb-pbtb` branch with its own local database (D-078).
+
+- **Checked:** type-check and 54 tests pass. 28 checks through the API on keeping the two apart pass, including 400 mixed requests at once and the same bulletin number saved in both at the same moment. The split was tested on a throwaway database built by `main`: row counts matched. The main screens were checked in the browser.
+- **Mistake, with no effect:** one preview started the user's main folder instead of the branch, which uses the live database. It was stopped within a minute. The log shows only reads, and the live data's last change is still 10 Dec 2026.
+
+**Next:** the user tries the branch locally. The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---
 

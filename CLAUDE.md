@@ -49,6 +49,7 @@ npm run db:up        # local PostgreSQL 16 from Homebrew (port 5433), only if .e
 npm run db:reset     # wipe the database, migrate, and load the example data
 npm run db:refresh   # update dependent rules, draft contests and stored combined code (dry run; add -- --apply)
 npm run db:load-contest -- pwp   # add a contest built from a user story (mdrt-series, pwp, prumda, top-achievers, raap, presidents-club), with its catalogue and rules (dry run; add --apply)
+npm run db:split     # move a database from before D-076 into the pamb and pbtb schemas (dry run; -- --apply to save)
 npm run dev          # API on :3001 and web on :5173
 npm test             # rule engine tests
 npm run typecheck
@@ -63,7 +64,8 @@ npm run typecheck
 - **Published rule versions never change.** Edits go to the rule's draft, and publishing makes the next version. A published rule's output column is fixed. Publishing a rule gives every rule that reads it a new version automatically, and moves draft contests to it (D-060).
 - A rule can only read the outputs of **published** rules. Its `depends_on` pins the exact versions it reads.
 - To add a function to the formula picker, add a row to `FUNCS` in `packages/rule-engine/src/registry.ts` and a test.
-- Schema changes go in a new numbered file in `apps/api/migrations/`. Never edit an applied migration.
+- **PAMB and PBTB each have their own schema (D-076).** The business comes from the URL, and each API module is handed its business's database. Only `apps/api/src/db.ts` turns a business into a schema. Don't name a schema in a query or write "if PBTB" in a module; what differs between them goes in `packages/contest/src/business.ts`.
+- Schema changes go in a new numbered file in `apps/api/migrations/`. They run on both schemas; tables both businesses share go in `migrations/shared/`. Never edit an applied migration.
 - Match the existing style: small modules, few comments that explain *why*, and user-facing text in plain NZ English.
 
 ## Git

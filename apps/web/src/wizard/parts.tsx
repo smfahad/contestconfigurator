@@ -4,6 +4,7 @@ import type { ContestDoc, FileRef, RuleRef } from '@cc/contest';
 import { api, ApiIssues, type Lovs, type RuleInfo, type RuleListRow } from '../api.ts';
 import { RuleEditor } from '../rule-editor/RuleEditor.tsx';
 import { Modal, useToast } from '../ui.tsx';
+import { apiUrl } from '../business.tsx';
 
 /* Building blocks shared by the wizard steps. The doc is edited in place and changed() re-renders. */
 
@@ -299,7 +300,7 @@ export function FileDrop({ kind, accept, hint, value, onChange, label }: {
     <div className="drop filled">
       <span className="file-chip">
         <span className={`file-icon${ext === 'pdf' ? ' pdf' : ext === 'csv' ? '' : ' img'}`}>{ext.toUpperCase().slice(0, 4)}</span>
-        <a href={`/api/files/${value.id}`} target="_blank" rel="noreferrer">{value.name}</a>
+        <a href={apiUrl(`/files/${value.id}`)} target="_blank" rel="noreferrer">{value.name}</a>
         {value.count != null && <span className="muted">{value.count.toLocaleString('en-NZ')} agent IDs</span>}
       </span>
       {!readOnly && <button type="button" className="head-btn" aria-label={`Remove ${value.name}`} title="Remove file" onClick={() => onChange(null)}><SvgIcon d={PATHS.bin} /></button>}

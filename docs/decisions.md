@@ -459,3 +459,19 @@ This repo is the proof of concept. Production is a separate codebase, split into
 - **The business is a tenant:** one codebase, worked out once per request, passed through the modules, and turned into a schema in one database layer.
 - **This changes D-076's bulletin number proposal.** A small table in a shared schema, with a unique index, replaces the API checking the other schema, because two saves at once could both pass that check.
 - The brief gives six steps, the checks before go-live, the open questions with an assumption for each where one is safe, and a prompt for step 1.
+
+### D-078 · PAMB and PBTB built in the proof of concept, on the `pamb-pbtb` branch
+*16 Dec 2026 · user asked for it, to try locally. Changes the "not built here" part of D-077*
+`main` was backed up as `backup/main-2026-12-16`, and the work is on `pamb-pbtb`. `main` and the live database are unchanged. It follows D-076 and the brief in D-077:
+
+- **First screen:** choose PAMB or PBTB. The choice is the first part of the address (`/pamb/contests`, `/pbtb/rules`), and a switch in the header changes it. Switching loads the other business from the start, and warns first when there are unsaved changes.
+- **API:** every module is registered once per business under `/api/pamb` and `/api/pbtb`, and is handed that business's database. There is no default business. `db.ts` is the only file that turns a business into a schema.
+- **Who is this contest for?** is a new required question on the Overview step in PAMB: Common or PAMB only. In PBTB it's always PBTB only. It's saved as `contest.scope`.
+- **Bulletin numbers** are kept unique by `shared.contest_register`. Triggers on each schema's contest table keep it up to date, so the seed and scripts are covered too.
+- **Export:** the JSON and the script name the business and scope. The script keeps only the contest's own agents (`BUSINESSUNITNAME`) for PAMB-only and PBTB contests, once, before anything else. So team totals and ranks only count those agents, which is the assumption in open question 30.
+- **PBTB starts** with a copy of PAMB's catalogue and lists, and no rules or contests.
+- **An existing database** has to be split on purpose with `npm run db:split` (a dry run, then `-- --apply`). Until then the app refuses to start on it, so this branch can't change the live database by accident.
+
+**Different from the brief:** the businesses don't have their own database logins yet. The schema is a connection option, which keeps the app's requests apart but doesn't stop someone with the login from reading both. It needs Neon's direct connection (D-054), not the pooled one.
+
+**Before this goes to `main`:** Render deploys `main`, so the live database must be backed up and split in the same step.

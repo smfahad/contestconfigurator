@@ -1,4 +1,5 @@
 import { readsInOrder, refsOf, ruleCode, usesWindow, type Catalogue, type RulePart } from '@cc/rule-engine';
+import { BUSINESS_COLUMN, SCOPES, type Business, type ContestScope } from './business.ts';
 import type { Gate, Metric, Milestone, Reward, Route, Segment } from './index.ts';
 
 /*
@@ -20,6 +21,7 @@ export type ExportMilestone = Omit<Milestone, 'routes'> & { routes: ExportRoute[
 /** The parts of the export document (GET /api/contests/:id/export) the script needs */
 export interface PipelineDoc {
   contest: {
+    business: Business; scope: ContestScope | null;
     bulletin_number: string; name: string; start_date: string | null; end_date: string | null;
     submission_start_date: string | null; submission_end_date: string | null;
   };
@@ -70,6 +72,8 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
     '',
     '# ---- Contest settings ----',
     'CONTEST = {',
+    `    "business": ${py(c.business)},`,
+    `    "scope": ${py(c.scope)},`,
     `    "bulletin_number": ${py(c.bulletin_number)},`,
     `    "start_date": ${py(c.start_date)},`,
     `    "end_date": ${py(c.end_date)},`,
@@ -128,6 +132,16 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
     agentTables.length
       ? `agents = (\n    ${sel(agentTables[0])}${agentTables.slice(1).map(t => `\n    .join(${sel(t)}, "AGENT_CODE", "left")`).join('')}\n)`
       : 'agents = spark.table("«no agent table in the catalogue»")');
+  // Filtered here once, so every segment, team total and rank only sees the contest's own agents (D-076)
+  if (!c.scope) todo.push('Who the contest is for (Common or one business) is not set, so agents of both businesses are included.');
+  else if (c.scope === 'COMMON') out(`# ${SCOPES.COMMON.label} contest: ${SCOPES.COMMON.help}`);
+  else if (agentTables.some(t => t.cols.includes(BUSINESS_COLUMN)))
+    out(`# ${SCOPES[c.scope].label}: agents of the other business, or with no business unit, are left out`,
+      `agents = agents.where(F.col(${py(BUSINESS_COLUMN)}) == ${py(c.scope)})`);
+  else {
+    out(`# «${BUSINESS_COLUMN} is not in the catalogue, so agents are not filtered to ${c.scope}»`);
+    todo.push(`The contest is ${SCOPES[c.scope].label}, but no agent table in the catalogue has a ${BUSINESS_COLUMN} column to filter on.`);
+  }
 
   /* ---------- One function per rule version the contest uses ---------- */
   const used = new Map<string, PipelineRule>();

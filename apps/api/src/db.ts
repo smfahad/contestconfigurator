@@ -1,16 +1,39 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { BUSINESSES, type Business, type BusinessInfo } from '@cc/contest';
 
 try { process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url))); } catch { /* no .env: use the environment */ }
 
 // Keep DATE columns as 'YYYY-MM-DD' strings instead of local-time Date objects
 pg.types.setTypeParser(1082, v => v);
 
-export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-// An idle connection dropping (for example the database container restarting) must not crash the API;
-// the pool opens a fresh connection on the next query.
-pool.on('error', err => console.error(`Database connection lost: ${err.message}`));
+/*
+ * Each business has its own schema with the same tables (D-076). A business's pool only ever
+ * looks in that schema, so the SQL names no schema and a connection can't carry one business
+ * over to the other's request. This file is the only place that turns a business into a schema.
+ *
+ * The schema is a connection option, which Neon's pooled connection (PgBouncer) refuses, so these
+ * pools use the direct one when it's set. That suits one long-running server with small pools.
+ */
+const DIRECT_URL = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+const inSchema = (schema: string) => ({ connectionString: DIRECT_URL, options: `-c search_path=${schema}` });
+
+export interface BusinessDb {
+  business: BusinessInfo;
+  pool: pg.Pool;
+  tx: <T>(fn: (c: pg.PoolClient) => Promise<T>) => Promise<T>;
+}
+function open(business: BusinessInfo): BusinessDb {
+  const pool = new pg.Pool(inSchema(business.schema));
+  // An idle connection dropping (for example the database restarting) must not crash the API;
+  // the pool opens a fresh connection on the next query.
+  pool.on('error', err => console.error(`Database connection lost (${business.code}): ${err.message}`));
+  return { business, pool, tx: fn => inTransaction(pool, fn) };
+}
+export const databases = Object.fromEntries(BUSINESSES.map(b => [b.code, open(b)])) as Record<Business, BusinessDb>;
+export const closeDatabases = () => Promise.all(Object.values(databases).map(d => d.pool.end()));
+
 export type Db = pg.Pool | pg.Client;
 
 export async function q<T = any>(db: Db, sql: string, params: unknown[] = []): Promise<T[]> {
@@ -19,7 +42,7 @@ export async function q<T = any>(db: Db, sql: string, params: unknown[] = []): P
 export async function one<T = any>(db: Db, sql: string, params: unknown[] = []): Promise<T | null> {
   return (await q<T>(db, sql, params))[0] ?? null;
 }
-export async function tx<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -34,16 +57,38 @@ export async function tx<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   }
 }
 
+/** True while a database from before D-076 still has its tables in `public` */
+export async function needsSplit(c: Db) {
+  return !!(await one(c, "SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'contest'"));
+}
+
 /**
- * Applies migrations/*.sql in name order, once each. On Neon, DATABASE_URL is the pooled connection (PgBouncer),
- * which isn't safe for schema changes, so migrations use the direct DATABASE_URL_UNPOOLED when it's set (D-054).
+ * Brings every schema up to date: the shared one first, then each business from the same files.
+ * Each schema keeps its own history, and any failure stops the start, so they never drift apart.
+ * It won't touch a database whose tables are still in `public`: moving them is a step to run on
+ * purpose (npm run db:split).
  */
 export async function migrate() {
-  const c = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
+  const c = new pg.Client({ connectionString: DIRECT_URL });
+  await c.connect();
+  try {
+    if (await needsSplit(c)) throw new Error('This database has not been split into PAMB and PBTB yet. Back it up, then run: npm run db:split -- --apply');
+    for (const s of ['shared', ...BUSINESSES.map(b => b.schema)]) await c.query(`CREATE SCHEMA IF NOT EXISTS ${s}`);
+  } finally {
+    await c.end();
+  }
+  const applied = await migrateSchema('shared', 'shared/');
+  for (const b of BUSINESSES) applied.push(...await migrateSchema(b.schema, ''));
+  return applied;
+}
+
+/** Applies migrations/<folder>*.sql to one schema in name order, once each */
+async function migrateSchema(schema: string, folder: string) {
+  const c = new pg.Client(inSchema(schema));
   await c.connect();
   try {
     await c.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
-    const dir = fileURLToPath(new URL('../migrations/', import.meta.url));
+    const dir = fileURLToPath(new URL(`../migrations/${folder}`, import.meta.url));
     const done = new Set((await q<{ name: string }>(c, 'SELECT name FROM schema_migrations')).map(r => r.name));
     const applied: string[] = [];
     for (const name of (await readdir(dir)).filter(f => f.endsWith('.sql')).sort()) {
@@ -58,7 +103,7 @@ export async function migrate() {
         await c.query('ROLLBACK');
         throw e;
       }
-      applied.push(name);
+      applied.push(`${schema}/${name}`);
     }
     return applied;
   } finally {

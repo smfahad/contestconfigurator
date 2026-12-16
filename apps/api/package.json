@@ -11,7 +11,8 @@
     "reset": "tsx src/scripts/seed.ts --reset",
     "typecheck": "tsc -p tsconfig.json",
     "refresh": "tsx src/scripts/refresh.ts",
-    "load-contest": "tsx src/scripts/load-contest.ts"
+    "load-contest": "tsx src/scripts/load-contest.ts",
+    "split": "tsx src/scripts/split.ts"
   },
   "dependencies": {
     "@cc/rule-engine": "*",

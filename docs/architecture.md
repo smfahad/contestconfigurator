@@ -24,6 +24,8 @@ apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──
 
 The ER diagram and notes are in [data-model.md](data-model.md).
 
+PAMB and PBTB each have their own PostgreSQL schema, `pamb` and `pbtb`, with every table below (D-076, D-078). A third schema, `shared`, holds only `contest_register`, which keeps bulletin numbers unique across both. `apps/api/src/db.ts` opens one connection pool per business that only looks in its own schema, so queries name no schema.
+
 | Table | Holds |
 |---|---|
 | `catalogue_table` | Source tables. `role` is `AGENT` (one row per agent, joined into the agent table) or `FACT` (many rows per agent, read by aggregates). `physical_name` is the Databricks table. |
@@ -50,6 +52,8 @@ The ER diagram and notes are in [data-model.md](data-model.md).
 `GET /api/contests/:id/export.py` (D-058) returns the same contest as one PySpark script for a Databricks notebook, built by `contestPy` (`packages/contest/src/pipeline.ts`) from the export document and the catalogue. It works out segment membership, derived metrics, common qualifications, milestones and rewards per agent. Each rule version the contest uses is a Python function, with everything it reads built in and its per-use settings as arguments. The Pipeline export popup shows the script first, the JSON second, and a Download .py link. The older `pipelinePy` helper in the rule engine is no longer used by the app.
 
 ## API
+
+Every path below except `/api/health` sits under a business: `/api/pamb/contests`, `/api/pbtb/rules` and so on. The table leaves that part out. `server.ts` registers each route module once per business with that business's database, so an unknown or missing business is a 404.
 
 | Method | Path | Does |
 |---|---|---|

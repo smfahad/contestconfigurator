@@ -2,16 +2,17 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { computeStages, type DependsOn } from '@cc/rule-engine';
 import {
-  contestPy, derivedColumn, normaliseConfig, routeLabel, ruleRefs, tabFor, validateAll,
-  type ContestConfig, type PipelineDoc, type ContestDoc, type RuleFacts, type ValidationContext,
+  contestPy, derivedColumn, normaliseConfig, routeLabel, ruleRefs, scopeFor, tabFor, validateAll,
+  type BusinessInfo, type ContestConfig, type PipelineDoc, type ContestDoc, type RuleFacts, type ValidationContext,
 } from '@cc/contest';
-import { HttpError, one, pool, q, tx, type Db } from '../db.ts';
+import { HttpError, one, q, type Db, type BusinessDb } from '../db.ts';
 import { engineContext } from '../library.ts';
 
 /* The contest wizard (docs/screens.md): drafts save any time; submit checks every step (D-019, D-043). */
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null);
 const body = z.object({
+  scope: z.enum(['COMMON', 'PAMB', 'PBTB']).nullable().default(null),
   bulletin_number: z.string().trim().max(40).default(''),
   name: z.string().trim().max(160).default(''),
   start_date: date,
@@ -25,12 +26,12 @@ const body = z.object({
 
 // The list tabs follow today's date where the business runs (D-018)
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: process.env.APP_TIMEZONE || 'Pacific/Auckland' }).format(new Date());
-const COLUMNS = `id, bulletin_number, name, start_date, end_date, visible_until, submission_different, submission_start_date,
+const COLUMNS = `id, scope, bulletin_number, name, start_date, end_date, visible_until, submission_different, submission_start_date,
   submission_end_date, status, config, submitted_at, approved_at, rejection_comment, created_at, updated_at`;
 
 function toDoc(row: any): ContestDoc {
   return {
-    bulletin_number: row.bulletin_number || '', name: row.name || '', start_date: row.start_date, end_date: row.end_date,
+    scope: row.scope, bulletin_number: row.bulletin_number || '', name: row.name || '', start_date: row.start_date, end_date: row.end_date,
     visible_until: row.visible_until, submission_different: row.submission_different,
     submission_start_date: row.submission_start_date, submission_end_date: row.submission_end_date,
     config: normaliseConfig(row.config),
@@ -64,24 +65,30 @@ async function draftOrFail(db: Db, id: string) {
   return row;
 }
 
-async function save(db: Db, id: string | null, raw: unknown) {
+const numberTaken = (n: string, business?: string) =>
+  new HttpError(409, `Bulletin number ${n} is already used by another contest${business ? ` in ${business}` : ''}`);
+
+async function save(db: Db, business: BusinessInfo, id: string | null, raw: unknown) {
   const b = body.parse(raw);
   const config = normaliseConfig(b.config as Partial<ContestConfig>);
-  if (b.bulletin_number) {
-    const clash = await one(db, 'SELECT 1 FROM contest WHERE lower(bulletin_number) = lower($1) AND id IS DISTINCT FROM $2', [b.bulletin_number, id]);
-    if (clash) throw new HttpError(409, `Bulletin number ${b.bulletin_number} is already used by another contest`);
-  }
+  // The register covers both businesses, so a number is only ever used once (D-020, D-077)
+  const clash = b.bulletin_number && await one(db, `SELECT business FROM shared.contest_register
+    WHERE lower(bulletin_number) = lower($1) AND contest_id IS DISTINCT FROM $2`, [b.bulletin_number, id]);
+  if (clash) throw numberTaken(b.bulletin_number, clash.business);
   const vals = [b.bulletin_number, b.name, b.start_date, b.end_date, b.visible_until, b.submission_different,
-    b.submission_different ? b.submission_start_date : null, b.submission_different ? b.submission_end_date : null, JSON.stringify(config)];
+    b.submission_different ? b.submission_start_date : null, b.submission_different ? b.submission_end_date : null, JSON.stringify(config),
+    scopeFor(business, b.scope)];
   let cid = id;
+  // Two people saving the same number at once both pass the check above; the register's index stops the second
+  const taken = (e: any) => { throw e.constraint === 'contest_register_number_key' ? numberTaken(b.bulletin_number) : e; };
   if (!cid) {
     cid = (await one(db, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different,
-        submission_start_date, submission_end_date, config) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, vals)).id;
+        submission_start_date, submission_end_date, config, scope) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`, vals).catch(taken)).id;
   } else {
     await draftOrFail(db, cid);
     await q(db, `UPDATE contest SET bulletin_number = $1, name = $2, start_date = $3, end_date = $4, visible_until = $5,
-        submission_different = $6, submission_start_date = $7, submission_end_date = $8, config = $9, updated_at = now()
-      WHERE id = $10`, [...vals, cid]);
+        submission_different = $6, submission_start_date = $7, submission_end_date = $8, config = $9, scope = $10, updated_at = now()
+      WHERE id = $11`, [...vals, cid]).catch(taken);
   }
   // Keep contest_rule in step with config, so the rule library knows what's in use
   await q(db, 'DELETE FROM contest_rule WHERE contest_id = $1', [cid]);
@@ -97,7 +104,7 @@ async function save(db: Db, id: string | null, raw: unknown) {
  * Everything the pipeline needs for one contest: the configuration, every pinned rule
  * version (plus the versions they read), stages, base metric parents and participant IDs.
  */
-async function exportDoc(id: string) {
+async function exportDoc(pool: Db, business: BusinessInfo, id: string) {
   const row = await one(pool, `SELECT ${COLUMNS} FROM contest WHERE id = $1`, [id]);
   if (!row) throw new HttpError(404, 'Contest not found');
   const doc = toDoc(row);
@@ -131,7 +138,7 @@ async function exportDoc(id: string) {
   return {
     schema_version: 1,
     contest: {
-      id, bulletin_number: doc.bulletin_number, name: doc.name, status: row.status,
+      id, business: business.code, scope: doc.scope, bulletin_number: doc.bulletin_number, name: doc.name, status: row.status,
       start_date: doc.start_date, end_date: doc.end_date, visible_until: doc.visible_until,
       // Equal to the contest period when the submission period isn't different (D-017)
       submission_start_date: effective(doc.submission_start_date, doc.start_date),
@@ -150,15 +157,15 @@ async function exportDoc(id: string) {
   };
 }
 
-export default async function contestRoutes(app: FastifyInstance) {
-  app.get('/api/contests', async () => {
+export default async function contestRoutes(app: FastifyInstance, { pool, tx, business }: BusinessDb) {
+  app.get('/contests', async () => {
     const t = today();
-    const rows = await q(pool, `SELECT id, bulletin_number, name, start_date, end_date, status, updated_at FROM contest
+    const rows = await q(pool, `SELECT id, scope, bulletin_number, name, start_date, end_date, status, updated_at FROM contest
       ORDER BY start_date DESC NULLS FIRST, updated_at DESC`);
     return rows.map(r => ({ ...r, tab: tabFor(r.status, r.start_date, r.end_date, t) }));
   });
 
-  app.get<{ Params: { id: string } }>('/api/contests/:id', async req => {
+  app.get<{ Params: { id: string } }>('/contests/:id', async req => {
     const row = await one(pool, `SELECT ${COLUMNS} FROM contest WHERE id = $1`, [req.params.id]);
     if (!row) throw new HttpError(404, 'Contest not found');
     const doc = toDoc(row);
@@ -169,28 +176,28 @@ export default async function contestRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get<{ Params: { id: string } }>('/api/contests/:id/export', async req => exportDoc(req.params.id));
+  app.get<{ Params: { id: string } }>('/contests/:id/export', async req => exportDoc(pool, business, req.params.id));
   /** The same contest as one PySpark script that works out its results (D-058) */
-  app.get<{ Params: { id: string } }>('/api/contests/:id/export.py', async (req, reply) => {
-    const doc = await exportDoc(req.params.id);
+  app.get<{ Params: { id: string } }>('/contests/:id/export.py', async (req, reply) => {
+    const doc = await exportDoc(pool, business, req.params.id);
     const { catalogue } = await engineContext(pool);
     const file = (doc.contest.bulletin_number || 'contest').replace(/[^A-Za-z0-9_-]+/g, '_');
     reply.type('text/x-python; charset=utf-8').header('Content-Disposition', `inline; filename="${file}.py"`);
     return contestPy(doc as unknown as PipelineDoc, catalogue);
   });
 
-  app.post('/api/contests', async (req, reply) => {
-    const id = await tx(c => save(c, null, req.body));
+  app.post('/contests', async (req, reply) => {
+    const id = await tx(c => save(c, business, null, req.body));
     reply.code(201);
     return { id };
   });
 
-  app.put<{ Params: { id: string } }>('/api/contests/:id', async req => {
-    await tx(c => save(c, req.params.id, req.body));
+  app.put<{ Params: { id: string } }>('/contests/:id', async req => {
+    await tx(c => save(c, business, req.params.id, req.body));
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/api/contests/:id/submit', async req => tx(async c => {
+  app.post<{ Params: { id: string } }>('/contests/:id/submit', async req => tx(async c => {
     const row = await draftOrFail(c, req.params.id);
     const doc = toDoc(row);
     const issues = validateAll(doc, await validationContext(c, doc.config));
@@ -200,14 +207,14 @@ export default async function contestRoutes(app: FastifyInstance) {
   }));
 
   // For now the same user can approve their own contest (D-018)
-  app.post<{ Params: { id: string } }>('/api/contests/:id/approve', async req => {
+  app.post<{ Params: { id: string } }>('/contests/:id/approve', async req => {
     const row = await one(pool, `UPDATE contest SET status = 'APPROVED', approved_at = now(), updated_at = now()
       WHERE id = $1 AND status = 'PENDING_APPROVAL' RETURNING id`, [req.params.id]);
     if (!row) throw new HttpError(409, 'Only contests pending approval can be approved');
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string }; Body: { comment?: string } }>('/api/contests/:id/reject', async req => {
+  app.post<{ Params: { id: string }; Body: { comment?: string } }>('/contests/:id/reject', async req => {
     const comment = z.string().trim().min(1, 'Say why the contest is being rejected').max(1000).parse(req.body?.comment ?? '');
     const row = await one(pool, `UPDATE contest SET status = 'DRAFT', rejection_comment = $2, submitted_at = NULL, updated_at = now()
       WHERE id = $1 AND status = 'PENDING_APPROVAL' RETURNING id`, [req.params.id, comment]);
@@ -215,7 +222,7 @@ export default async function contestRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/api/contests/:id', async req => {
+  app.delete<{ Params: { id: string } }>('/contests/:id', async req => {
     const row = await one(pool, `DELETE FROM contest WHERE id = $1 AND status <> 'APPROVED' RETURNING id`, [req.params.id]);
     if (!row) throw new HttpError(409, 'Approved contests can\'t be deleted');
     return { ok: true };

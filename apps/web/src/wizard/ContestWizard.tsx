@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { STEPS, TABS, emptyDoc, normaliseConfig, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
+import { STEPS, TABS, emptyDoc, normaliseConfig, scopeFor, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
 import { api, ApiIssues, type ContestDetail, type RuleInfo } from '../api.ts';
+import { apiUrl, business, useUnsaved } from '../business.tsx';
 import { CodePane, Loading, Modal, useConfirm, useLoad, useToast } from '../ui.tsx';
 import { WizardProvider } from './parts.tsx';
 import { ContentStep, EligibilityStep, MetricsStep, OverviewStep, PreviewStep, RewardsStep } from './steps.tsx';
@@ -23,10 +24,12 @@ export function ContestWizard() {
   const confirm = useConfirm();
   const [id, setId] = useState<string | null>(params.id || null);
   const [detail, setDetail] = useState<Omit<ContestDetail, 'doc' | 'rule_info'> | null>(null);
-  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : emptyDoc());
+  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : { ...emptyDoc(), scope: scopeFor(business!, null) });
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [info, setInfo] = useState<Record<string, RuleInfo>>({});
   const [, setTick] = useState(0);
   const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<Set<StepKey>>(new Set());
   const [serverIssues, setServerIssues] = useState<StepIssue[]>([]);
@@ -45,7 +48,7 @@ export function ContestWizard() {
       setInfo(rule_info);
       setDetail(rest);
       setDirty(false);
-    }, e => toast(e.message));
+    }, e => setLoadError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]);
 
@@ -57,6 +60,7 @@ export function ContestWizard() {
     };
   }, [info, lovs.data]);
 
+  if (loadError) return <div className="error-box">{loadError} in {business!.code}. It may belong to the other business, or have been deleted. <Link to="/contests">Go to Contest Setup</Link></div>;
   if (!doc || !lovs.data || !rules.data) return <Loading error={lovs.error || rules.error} />;
 
   const status: StatusCode = detail?.status || 'DRAFT';
@@ -212,11 +216,11 @@ export function ContestWizard() {
           <div className="tabs export-tabs" role="tablist">
             <button className="tab" role="tab" aria-selected={exported.tab === 'py'} onClick={() => setExported({ ...exported, tab: 'py' })}>PySpark</button>
             <button className="tab" role="tab" aria-selected={exported.tab === 'json'} onClick={() => setExported({ ...exported, tab: 'json' })}>JSON</button>
-            <a className="btn text export-download" href={`/api/contests/${id}/export.py`} download>Download .py</a>
+            <a className="btn text export-download" href={apiUrl(`/contests/${id}/export.py`)} download>Download .py</a>
           </div>
           {exported.tab === 'py'
-            ? <CodePane lang="py" code={exported.py} caption={<>One script for a Databricks notebook that works out this contest's results: segments, derived metrics, qualifications, milestones and rewards, with every rule and the rules they read built in. Reward options are listed for the pipeline to apply. <code>GET /api/contests/{id}/export.py</code></>} />
-            : <CodePane lang="json" code={exported.json} caption={<>What the data pipeline reads for this contest: the configuration, every pinned rule version with its compiled code and stage, base metric parents and participant IDs. <code>GET /api/contests/{id}/export</code></>} />}
+            ? <CodePane lang="py" code={exported.py} caption={<>One script for a Databricks notebook that works out this contest's results: segments, derived metrics, qualifications, milestones and rewards, with every rule and the rules they read built in. Reward options are listed for the pipeline to apply. <code>GET {apiUrl(`/contests/${id}/export.py`)}</code></>} />
+            : <CodePane lang="json" code={exported.json} caption={<>What the data pipeline reads for this contest: the configuration, every pinned rule version with its compiled code and stage, base metric parents and participant IDs. <code>GET {apiUrl(`/contests/${id}/export`)}</code></>} />}
         </Modal>
       )}
     </WizardProvider>

@@ -18,7 +18,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "db:refresh": "npm run refresh -w @cc/api --",
-    "db:load-contest": "npm run load-contest -w @cc/api --"
+    "db:load-contest": "npm run load-contest -w @cc/api --",
+    "db:split": "npm run split -w @cc/api --"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.15",

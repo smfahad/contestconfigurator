@@ -46,7 +46,7 @@ export function testContest() {
 
   const S1 = 's-seniors', S2 = 's-leaders', S3 = 's-everyone';
   const doc: PipelineDoc = {
-    contest: { bulletin_number: 'TEST-1', name: 'Harness contest', start_date: '2026-01-01', end_date: '2026-06-30', submission_start_date: '2026-01-01', submission_end_date: '2026-06-30' },
+    contest: { business: 'PAMB', scope: 'COMMON', bulletin_number: 'TEST-1', name: 'Harness contest', start_date: '2026-01-01', end_date: '2026-06-30', submission_start_date: '2026-01-01', submission_end_date: '2026-06-30' },
     segments: [
       { id: S1, name: 'Seniors', levels: ['ALL'], as_on_date: '2026-06-30', agent_rule: tenured, participants: null, agent_ids: null },
       { id: S2, name: 'Leaders', levels: ['AM', 'SAM'], as_on_date: '2025-12-31', agent_rule: tenured, participants: { id: 'f1', name: 'leaders.csv' }, agent_ids: ['B2', 'B3'] },
