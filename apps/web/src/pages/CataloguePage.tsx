@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from '../links.tsx';
+import { Link } from 'react-router-dom';
 import { AGGS, CATALOGUE_TYPE_LABEL, FUNCS, TYPE_LABEL, fillTpl } from '@cc/rule-engine';
 import { BusinessTag, setupLabel } from '../business.tsx';
 import { api, type CatalogueField, type CatalogueTableRow } from '../api.ts';

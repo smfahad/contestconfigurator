@@ -1,5 +1,4 @@
-import { useParams } from 'react-router-dom';
-import { Link, useNavigate } from '../links.tsx';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BusinessTag, setupLabel } from '../business.tsx';
 import { RuleEditor } from '../rule-editor/RuleEditor.tsx';
 

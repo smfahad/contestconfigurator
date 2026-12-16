@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
-import { Link, NavLink, Navigate, useNavigate } from './links.tsx';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CataloguePage } from './pages/CataloguePage.tsx';
 import { ContestListPage } from './pages/ContestListPage.tsx';
 import { LovPage } from './pages/LovPage.tsx';

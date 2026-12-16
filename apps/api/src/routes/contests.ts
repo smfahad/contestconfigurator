@@ -179,11 +179,11 @@ export default async function contestRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get<{ Params: { id: string } }>('/contests/:id/export', async req => exportDoc(req.db.pool, req.db.business, req.params.id));
+  app.get<{ Params: { id: string } }>('/contests/:id/export', async req => exportDoc(req.db.pool, req.business, req.params.id));
   /** The same contest as one PySpark script that works out its results (D-058) */
   app.get<{ Params: { id: string } }>('/contests/:id/export.py', async (req, reply) => {
     const { pool } = req.db;
-    const doc = await exportDoc(pool, req.db.business, req.params.id);
+    const doc = await exportDoc(pool, req.business, req.params.id);
     const { catalogue } = await engineContext(pool);
     const file = (doc.contest.bulletin_number || 'contest').replace(/[^A-Za-z0-9_-]+/g, '_');
     reply.type('text/x-python; charset=utf-8').header('Content-Disposition', `inline; filename="${file}.py"`);
@@ -191,13 +191,13 @@ export default async function contestRoutes(app: FastifyInstance) {
   });
 
   app.post('/contests', async (req, reply) => {
-    const id = await req.db.tx(c => save(c, req.db.business, null, req.body));
+    const id = await req.db.tx(c => save(c, req.business, null, req.body));
     reply.code(201);
     return { id };
   });
 
   app.put<{ Params: { id: string } }>('/contests/:id', async req => {
-    await req.db.tx(c => save(c, req.db.business, req.params.id, req.body));
+    await req.db.tx(c => save(c, req.business, req.params.id, req.body));
     return { ok: true };
   });
 

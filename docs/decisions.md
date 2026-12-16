@@ -542,7 +542,7 @@ The app has to run in other markets too: PLUK has one business and PLAI has two.
 
 This changes where the list in D-076 and D-078 lives, not how PAMB and PBTB work.
 
-### D-086 · The business goes in the query string, not the path
+### D-086 · The business goes in the query string, not the path (superseded by D-087)
 *16 Dec 2026 · user's idea, accepted with Claude's changes*
 Every page and API address says which business it's for with `?business=`: `/contests?business=pbtb` and `/api/contests?business=pbtb`. Before, it was the first part of the path (`/pbtb/contests`). Both work in any market, but this way the routes are one fixed set, and production can keep the ones it has.
 
@@ -554,3 +554,16 @@ Every page and API address says which business it's for with `?business=`: `/con
 - **Both** is still a view: `/contests?business=pamb&for=both`.
 
 This replaces the addresses in D-076, D-079 and D-085.
+
+### D-087 · The business is a variable in the route, like the contest id
+*16 Dec 2026 · user*
+The user asked for the business to be a variable in the path, as the contest id is, without the word "business" in the address, so the backend simply reads `request.business`. So the API has one set of routes, `/api/:business/contests/:id`. `/api/pamb/contests/<id>` sets `request.business` to PAMB, and `/api/pluk/contests/<id>` sets it to PLUK in that market. Page addresses match: `/pamb/contests/<id>`.
+
+- **Not the same as before D-086:** the addresses look as they did under D-085, but then the API made a copy of every route for each business when it started. Now each route exists once, and the business is read from the request.
+- **In front of `contests`, not after it,** because rules, the catalogue, lists and files need it too.
+- **Unknown or missing business:** the API refuses it (404). A page goes to the home page in the home business, as in D-086.
+- **Both** is still a view: `/pamb/contests?for=both`.
+- **Codes a business can't have:** `API` and `ASSETS`, because the server uses them, as well as `COMMON`.
+- **Links saved while D-086 was live** (`/contests/<id>?business=pamb`) go to the home page.
+
+Supersedes D-086. The business's value is still its code in lower case, and the list stays in the settings file.

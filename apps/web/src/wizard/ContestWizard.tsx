@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
-import { Link, useNavigate } from '../links.tsx';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { COMMON, STEPS, TABS, emptyDoc, normaliseConfig, scopeFor, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
 import { api, ApiIssues, type ContestDetail, type RuleInfo } from '../api.ts';
 import { apiUrl, business, listUrl, scopeText, setupLabel, severalBusinesses, viewOf } from '../business.tsx';

@@ -10,7 +10,7 @@ export type ContestScope = string;
 export const COMMON = 'COMMON';
 
 export interface BusinessInfo {
-  /** Short name on screen. In lower case it's the address's ?business= value (D-086). */
+  /** Short name on screen. In lower case it's the first part of its addresses: /pamb/contests (D-087). */
   code: string;
   name: string;
   /** What its contests can be. With only one choice, it's set for the user. */
@@ -29,6 +29,9 @@ export interface MarketSettings extends Market {
   businesses: (BusinessInfo & { schema: string })[];
 }
 
+// The web app's server already uses these as the first part of an address
+const RESERVED = ['API', 'ASSETS'];
+
 /** Reads a market's settings file, and says everything that's wrong with it at once */
 export function readMarket(raw: any): MarketSettings {
   const errors: string[] = [];
@@ -40,7 +43,7 @@ export function readMarket(raw: any): MarketSettings {
   list.forEach((b, i) => {
     const who = b?.code || `business ${i + 1}`;
     // These go into SQL as they are, so only plain names are allowed
-    if (!/^[A-Z][A-Z0-9_]*$/.test(b?.code ?? '') || b.code === COMMON) errors.push(`${who}: code must be capitals, numbers and _, and not ${COMMON}`);
+    if (!/^[A-Z][A-Z0-9_]*$/.test(b?.code ?? '') || [COMMON, ...RESERVED].includes(b.code)) errors.push(`${who}: code must be capitals, numbers and _, and not ${[COMMON, ...RESERVED].join(', ')}`);
     if (!b?.name) errors.push(`${who}: name is missing`);
     if (!/^[a-z][a-z0-9_]*$/.test(b?.schema ?? '') || /^(public|shared|pg_.*|information_schema)$/.test(b.schema)) errors.push(`${who}: schema must be lower case letters, numbers and _, and not public or shared`);
     if (b?.agents ? !(/^[A-Za-z_]\w*$/.test(b.agents.column ?? '') && b.agents.value) : list.length > 1) errors.push(`${who}: agents needs a column and a value, because there is more than one business`);
@@ -63,7 +66,7 @@ export const publicMarket = (m: MarketSettings): Market =>
 /** The business that keeps contests for every business, or the first. The app opens in it. */
 export const homeBusiness = <B extends BusinessInfo>(m: { businesses: B[] }): B =>
   m.businesses.find(b => b.scopes.includes(COMMON)) ?? m.businesses[0];
-/** The business an address names with ?business=, in any case. Anything else, such as two of them, is nobody's. */
+/** The business an address names, in any case, or null when the market has no such business */
 export const businessFor = (m: Market, value: unknown): BusinessInfo | null =>
   (typeof value === 'string' && m.businesses.find(b => b.code === value.toUpperCase())) || null;
 
