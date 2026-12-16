@@ -481,7 +481,7 @@ This repo is the proof of concept. Production is a separate codebase, split into
 After trying the branch, the user asked for no choose-a-business page, and for the PAMB / PBTB switch to be by the Contest Setup heading instead of the PRUForce logo.
 
 - **Opens in PAMB.** An address without a business, including links from before the split, opens the same page in PAMB.
-- **The switch is only on the Contest Setup list.** Other pages show the business in the breadcrumb, for example "Contest Setup (PBTB) > Rule Library". There is no form on the list page, so switching can't lose unsaved changes and the warning was removed.
+- **The switch is only on the Contest Setup list.** Other pages show the business in the breadcrumb, for example "Contest Setup (PBTB) > Rule Library". The Rule Library, rule, Catalogue and Lists of values pages also show it as a tag by the heading, because the user found the breadcrumb too easy to miss. There is no form on the list page, so switching can't lose unsaved changes and the warning was removed.
 - **Unchanged:** the business is still the first part of the address and of every API path. The API still has no default business.
 
 The developers' brief (D-077) still describes choosing on the landing page.

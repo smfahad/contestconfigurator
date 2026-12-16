@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { KINDS, PURPOSES, TYPE_LABEL, ruleCode } from '@cc/rule-engine';
-import { business } from '../business.tsx';
+import { BusinessTag, business } from '../business.tsx';
 import { api, type RuleListRow } from '../api.ts';
 import { KindBadge, Loading, StatusBadge, fmtWhen, useConfirm, useLoad, useToast } from '../ui.tsx';
 
@@ -42,7 +42,7 @@ export function RulesPage() {
       <div className="page-head">
         <div>
           <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <span>Rule Library</span></span>
-          <h1 className="page-title">Rule Library</h1>
+          <div className="row" style={{ gap: 12 }}><h1 className="page-title">Rule Library</h1><BusinessTag /></div>
           <p className="lead">Rules are built once and reused by contests. Each publish makes a new version; contests keep the version they picked.</p>
         </div>
         <button className="btn primary" onClick={() => nav('/rules/new')}>+ New rule</button>

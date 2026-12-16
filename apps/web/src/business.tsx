@@ -26,3 +26,6 @@ export function BusinessSwitch() {
     </nav>
   );
 }
+
+/** Says whose library, catalogue or lists these are, on pages without the switch */
+export const BusinessTag = () => <span className="biz-tag" title={business.name}>{business.code}</span>;

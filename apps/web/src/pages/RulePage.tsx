@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { business } from '../business.tsx';
+import { BusinessTag, business } from '../business.tsx';
 import { RuleEditor } from '../rule-editor/RuleEditor.tsx';
 
 export function RulePage() {
@@ -10,7 +10,7 @@ export function RulePage() {
       <div className="page-head">
         <div>
           <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <Link to="/rules">Rule Library</Link> &gt; <span>{id ? 'Edit rule' : 'New rule'}</span></span>
-          <h1 className="page-title">{id ? 'Edit rule' : 'New rule'}</h1>
+          <div className="row" style={{ gap: 12 }}><h1 className="page-title">{id ? 'Edit rule' : 'New rule'}</h1><BusinessTag /></div>
         </div>
       </div>
       <RuleEditor key={id || 'new'} mode="page" ruleId={id || null}
