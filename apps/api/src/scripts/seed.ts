@@ -1,6 +1,7 @@
 import { sampleCatalogue, sampleRules } from '@cc/rule-engine';
-import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
-import { closeDatabases, databases, migrate, one, q } from '../db.ts';
+import { emptyReward, emptyRoute, newId, ruleRefs, scopeFor, type ContestConfig } from '@cc/contest';
+import { checkMarket, closeDatabases, databases, homeDb, migrate, one, q } from '../db.ts';
+import { home, market, marketId } from '../market.ts';
 import { copyCatalogue } from './copy-catalogue.ts';
 import { publishRule, refreshCombined } from '../library.ts';
 import { loadMdrtSeries2027 } from './contests/mdrt-series-2027.ts';
@@ -12,17 +13,19 @@ import { loadTopAchievers } from './contests/top-achievers-2026.ts';
 
 /*
  * Loads example data: the catalogue, lists of values, the rules from Contest Column.xlsx (each
- * complete, D-066), and an MDRT 2026 contest filled in through every wizard step. Then the
- * contests built from the user stories (scripts/contests), with their catalogue additions and rules.
- * All of that is PAMB's. PBTB starts with a copy of the catalogue and lists, and no rules or contests (D-076).
+ * complete, D-066), and an MDRT 2026 contest filled in through every wizard step. In
+ * Malaysia, then the contests built from its user stories (scripts/contests), with their catalogue
+ * additions and rules. All of that goes to the home business. Any other business starts with a copy
+ * of the catalogue and lists, and no rules or contests (D-076).
  *   npm run db:seed    only when the database is empty
  *   npm run db:reset   wipes everything first
  */
 
-const { pool, tx } = databases.PAMB;
+const { pool, tx } = homeDb;
 const reset = process.argv.includes('--reset');
 if (reset) {
-  await pool.query('DROP SCHEMA IF EXISTS pamb, pbtb, shared, public CASCADE; CREATE SCHEMA public;');
+  await checkMarket(pool);
+  await pool.query(`DROP SCHEMA IF EXISTS ${market.businesses.map(b => b.schema).join(', ')}, shared, public CASCADE; CREATE SCHEMA public;`);
   console.log('Wiped the database');
 }
 await migrate();
@@ -133,25 +136,30 @@ await tx(async c => {
     total_rewards: 'HIGHEST',
     content: { logo: null, brochure: null, notes: 'Example contest built from Contest Column.xlsx.' },
   };
-  const contest = await one(c, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different, config)
-    VALUES ('765', 'MDRT 2026', '2026-01-01', '2026-12-31', '2027-03-31', false, $1) RETURNING id`, [JSON.stringify(config)]);
+  const contest = await one(c, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different, config, scope)
+    VALUES ('765', 'MDRT 2026', '2026-01-01', '2026-12-31', '2027-03-31', false, $1, $2) RETURNING id`, [JSON.stringify(config), scopeFor(home, null)]);
   for (const { usage, ref: r } of ruleRefs(config))
     await q(c, 'INSERT INTO contest_rule (contest_id, usage, rule_id, rule_version_id) VALUES ($1, $2, $3, $4)', [contest.id, usage, r.rule_id, r.rule_version_id]);
 
-  // Contests built from the user stories in docs/contests-user-stories
-  await loadPwp(c);
-  await loadPrumda(c);
-  // Top Achievers' Top 5 MDRT Builder reads the MDRT Series' final milestone, so that loads first (D-075)
-  await loadMdrtSeries2027(c);
-  await loadTopAchievers(c);
-  await loadRaap(c);
-  await loadPresidentsClub(c);
-  // Their catalogue additions change how earlier rules' combined code reads the agent tables
-  await refreshCombined(c);
-  // Their stories cover PAMB and PBTB agents. The others stay unset: it's the contest team's call (open question 30).
-  await q(c, "UPDATE contest SET scope = 'COMMON' WHERE bulletin_number IN ('PRUMDA_2027', 'PWP_2027', 'PC_2027')");
+  if (marketId === 'malaysia') {
+    // Contests built from the user stories in docs/contests-user-stories
+    await loadPwp(c);
+    await loadPrumda(c);
+    // Top Achievers' Top 5 MDRT Builder reads the MDRT Series' final milestone, so that loads first (D-075)
+    await loadMdrtSeries2027(c);
+    await loadTopAchievers(c);
+    await loadRaap(c);
+    await loadPresidentsClub(c);
+    // Their catalogue additions change how earlier rules' combined code reads the agent tables
+    await refreshCombined(c);
+    // Their stories cover PAMB and PBTB agents. The others stay unset: it's the contest team's call (open question 30).
+    await q(c, "UPDATE contest SET scope = 'COMMON' WHERE bulletin_number IN ('PRUMDA_2027', 'PWP_2027', 'PC_2027')");
+  }
 });
-await databases.PBTB.tx(copyCatalogue);
+const others = databases.filter(d => d !== homeDb);
+for (const d of others) await d.tx(copyCatalogue);
 
-console.log(`Seeded the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest, plus PWP 2027, PRUMDA 2027, Top Achievers 2026, RAAP 2026, Presidents' Club 2027 and the 2027 MDRT Series. PBTB has a copy of the catalogue and lists.`);
+const extra = marketId === 'malaysia' ? ", plus PWP 2027, PRUMDA 2027, Top Achievers 2026, RAAP 2026, Presidents' Club 2027 and the 2027 MDRT Series" : '';
+console.log(`Seeded ${home.code} with the catalogue, lists of values, ${sampleRules().length} rules and the MDRT 2026 contest${extra}.`);
+others.forEach(d => console.log(`${d.business.code} has a copy of the catalogue and lists.`));
 await closeDatabases();

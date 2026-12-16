@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // business.tsx waits for the market's settings with a top-level await
+  build: { target: 'es2022' },
   server: {
     port: 5173,
     strictPort: true,

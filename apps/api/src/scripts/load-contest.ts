@@ -1,4 +1,5 @@
-import { closeDatabases, databases, migrate } from '../db.ts';
+import { closeDatabases, homeDb, migrate } from '../db.ts';
+import { marketId } from '../market.ts';
 import { refreshCombined } from '../library.ts';
 import { loadMdrtSeries2027 } from './contests/mdrt-series-2027.ts';
 import { loadPresidentsClub } from './contests/presidents-club-2027.ts';
@@ -13,7 +14,7 @@ import { loadTopAchievers } from './contests/top-achievers-2026.ts';
  *   npm run db:load-contest -- pwp            dry run: does the work in a transaction and rolls it back
  *   npm run db:load-contest -- pwp --apply    saves it
  * Contests: mdrt-series (ARVIJ-221), pwp (ARVIJ-225), prumda (ARVIJ-223), top-achievers (ARVIJ-2424), raap (ARVIJ-2425), presidents-club (ARVIJ-222).
- * The story contests and their rules belong to PAMB's library (D-076).
+ * The stories are Malaysia's, and the contests and their rules belong to PAMB's library (D-076).
  * Anything already there (matched by code, output column or bulletin number) is kept as it is.
  * top-achievers reads rules from mdrt-series, so load mdrt-series first on a database that doesn't have it.
  */
@@ -23,9 +24,13 @@ if (!name || !CONTESTS[name]) {
   console.error(`Say which contest to load: ${Object.keys(CONTESTS).join(', ')}`);
   process.exit(1);
 }
+if (marketId !== 'malaysia') {
+  console.error('These contests are Malaysia\'s, so they only load with MARKET=malaysia');
+  process.exit(1);
+}
 const apply = process.argv.includes('--apply');
 await migrate();
-const c = await databases.PAMB.pool.connect();
+const c = await homeDb.pool.connect();
 try {
   await c.query('BEGIN');
   const report = await CONTESTS[name](c);

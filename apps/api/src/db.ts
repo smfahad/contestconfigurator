@@ -1,9 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { BUSINESSES, type Business, type BusinessInfo } from '@cc/contest';
-
-try { process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url))); } catch { /* no .env: use the environment */ }
+import type { MarketSettings } from '@cc/contest';
+import { home, market, marketId } from './market.ts';
 
 // Keep DATE columns as 'YYYY-MM-DD' strings instead of local-time Date objects
 pg.types.setTypeParser(1082, v => v);
@@ -20,20 +19,24 @@ pg.types.setTypeParser(1082, v => v);
 const DIRECT_URL = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL?.replace(/(@[^/.]+)-pooler\./, '$1.');
 const inSchema = (schema: string) => ({ connectionString: DIRECT_URL, options: `-c search_path=${schema}` });
 
+type BusinessSettings = MarketSettings['businesses'][number];
 export interface BusinessDb {
-  business: BusinessInfo;
+  business: BusinessSettings;
   pool: pg.Pool;
   tx: <T>(fn: (c: pg.PoolClient) => Promise<T>) => Promise<T>;
 }
-function open(business: BusinessInfo): BusinessDb {
+function open(business: BusinessSettings): BusinessDb {
   const pool = new pg.Pool(inSchema(business.schema));
   // An idle connection dropping (for example the database restarting) must not crash the API;
   // the pool opens a fresh connection on the next query.
   pool.on('error', err => console.error(`Database connection lost (${business.code}): ${err.message}`));
   return { business, pool, tx: fn => inTransaction(pool, fn) };
 }
-export const databases = Object.fromEntries(BUSINESSES.map(b => [b.code, open(b)])) as Record<Business, BusinessDb>;
-export const closeDatabases = () => Promise.all(Object.values(databases).map(d => d.pool.end()));
+/** One per business in the market's settings (D-085), in their order */
+export const databases = market.businesses.map(open);
+/** The database of the business the app opens in, which also keeps contests for every business */
+export const homeDb = databases.find(d => d.business === home)!;
+export const closeDatabases = () => Promise.all(databases.map(d => d.pool.end()));
 
 export type Db = pg.Pool | pg.Client;
 
@@ -59,13 +62,20 @@ async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise
 }
 
 /**
- * True while a database from before D-076 still has its tables in `public`. Once `pamb` has them
- * it's split, whatever is in `public`: a build from before the split puts example tables back
+ * True while a database from before D-076 still has its tables in `public`. Once the
+ * home business has them it's split, whatever is in `public`: a build from before the split puts example tables back
  * there if it starts again, and that mustn't stop this one.
  */
 export async function needsSplit(c: Db) {
   return !!(await one(c, `SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'contest'
-    AND NOT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'pamb' AND tablename = 'contest')`));
+    AND NOT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = $1 AND tablename = 'contest')`, [home.schema]));
+}
+
+/** Stops a deployment using a database with a business its settings don't list, which is another market's (D-085) */
+export async function checkMarket(c: Db) {
+  const other = await q<{ s: string }>(c, `SELECT schemaname AS s FROM pg_tables WHERE tablename = 'contest'
+    AND schemaname <> 'public' AND schemaname <> ALL($1::text[])`, [market.businesses.map(b => b.schema)]);
+  if (other.length) throw new Error(`This database also has ${other.map(r => r.s).join(', ')}, which markets/${marketId}.json doesn't list. Check MARKET and DATABASE_URL.`);
 }
 
 /**
@@ -78,13 +88,14 @@ export async function migrate() {
   const c = new pg.Client({ connectionString: DIRECT_URL });
   await c.connect();
   try {
-    if (await needsSplit(c)) throw new Error('This database has not been split into PAMB and PBTB yet. Back it up, then run: npm run db:split -- --apply');
-    for (const s of ['shared', ...BUSINESSES.map(b => b.schema)]) await c.query(`CREATE SCHEMA IF NOT EXISTS ${s}`);
+    await checkMarket(c);
+    if (await needsSplit(c)) throw new Error('This database has not been split into one schema per business yet. Back it up, then run: npm run db:split -- --apply');
+    for (const s of ['shared', ...market.businesses.map(b => b.schema)]) await c.query(`CREATE SCHEMA IF NOT EXISTS ${s}`);
   } finally {
     await c.end();
   }
   const applied = await migrateSchema('shared', 'shared/');
-  for (const b of BUSINESSES) applied.push(...await migrateSchema(b.schema, ''));
+  for (const b of market.businesses) applied.push(...await migrateSchema(b.schema, ''));
   return applied;
 }
 

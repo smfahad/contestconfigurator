@@ -1,0 +1,21 @@
+{
+  "name": "Example with two businesses",
+  "time_zone": "Pacific/Auckland",
+  "businesses": [
+    {
+      "code": "NORTH",
+      "name": "The northern business",
+      "slug": "north",
+      "schema": "north_contests",
+      "keeps_common": true,
+      "agents": { "column": "COMPANY", "value": "N01" }
+    },
+    {
+      "code": "SOUTH",
+      "name": "The southern business",
+      "slug": "south",
+      "schema": "south_contests",
+      "agents": { "column": "COMPANY", "value": "S01" }
+    }
+  ]
+}

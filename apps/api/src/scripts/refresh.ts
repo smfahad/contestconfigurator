@@ -6,12 +6,12 @@ import { moveDraftContests, refreshCombined, updateDependents } from '../library
  *   1. every rule that reads an older version of another rule gets a new version reading the latest;
  *   2. draft contests move to the latest versions of the rules they use;
  *   3. every version's stored combined SQL and PySpark is rebuilt.
- * It does this for PAMB and PBTB in turn. It is a dry run unless --apply is given: it does the work in a transaction and rolls it back.
+ * It does this for each of the market's businesses in turn. It is a dry run unless --apply is given: it does the work in a transaction and rolls it back.
  * It runs the migrations first, which commit on their own (004 adds the combined columns).
  */
 const apply = process.argv.includes('--apply');
 await migrate();
-for (const { business, pool } of Object.values(databases)) {
+for (const { business, pool } of databases) {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');

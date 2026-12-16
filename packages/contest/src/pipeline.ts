@@ -1,5 +1,5 @@
 import { readsInOrder, refsOf, ruleCode, usesWindow, type Catalogue, type RulePart } from '@cc/rule-engine';
-import { BUSINESS_COLUMN, SCOPES, type Business, type ContestScope } from './business.ts';
+import { COMMON, scopeText, type ContestScope, type Market } from './business.ts';
 import type { Gate, Metric, Milestone, Reward, Route, Segment } from './index.ts';
 
 /*
@@ -21,7 +21,7 @@ export type ExportMilestone = Omit<Milestone, 'routes'> & { routes: ExportRoute[
 /** The parts of the export document (GET /api/contests/:id/export) the script needs */
 export interface PipelineDoc {
   contest: {
-    business: Business; scope: ContestScope | null;
+    business: string; scope: ContestScope | null;
     bulletin_number: string; name: string; start_date: string | null; end_date: string | null;
     submission_start_date: string | null; submission_end_date: string | null;
   };
@@ -49,7 +49,7 @@ const fmtNum = (n: number) => n.toLocaleString('en-NZ');
 const isY = (col: string) => `F.coalesce(F.col(${py(col)}) == "Y", F.lit(False))`;
 const anyOf = (cols: string[]) => (cols.length ? cols.map(c => `F.col(${py(c)})`).join(' | ') : 'F.lit(False)');
 
-export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = new Date()): string {
+export function contestPy(doc: PipelineDoc, catalogue: Catalogue, market: Market, generatedOn = new Date()): string {
   const c = doc.contest;
   const rules = Object.values(doc.rules);
   const byVersionId = (id?: string | null) => (id ? doc.rules[id] ?? null : null);
@@ -133,14 +133,20 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
       ? `agents = (\n    ${sel(agentTables[0])}${agentTables.slice(1).map(t => `\n    .join(${sel(t)}, "AGENT_CODE", "left")`).join('')}\n)`
       : 'agents = spark.table("«no agent table in the catalogue»")');
   // Filtered here once, so every segment, team total and rank only sees the contest's own agents (D-076)
-  if (!c.scope) todo.push('Who the contest is for (PAMB and PBTB, or one of them) is not set, so agents of both businesses are included.');
-  else if (c.scope === 'COMMON') out(`# ${SCOPES.COMMON.label} contest: ${SCOPES.COMMON.help}`);
-  else if (agentTables.some(t => t.cols.includes(BUSINESS_COLUMN)))
-    out(`# ${SCOPES[c.scope].label}: agents of the other business, or with no business unit, are left out`,
-      `agents = agents.where(F.col(${py(BUSINESS_COLUMN)}) == ${py(c.scope)})`);
-  else {
-    out(`# «${BUSINESS_COLUMN} is not in the catalogue, so agents are not filtered to ${c.scope}»`);
-    todo.push(`The contest is ${SCOPES[c.scope].label}, but no agent table in the catalogue has a ${BUSINESS_COLUMN} column to filter on.`);
+  // With one business, every agent is the contest's, so there is nothing to filter (D-085)
+  if (market.businesses.length > 1) {
+    const agentsOf = market.businesses.find(b => b.code === c.scope)?.agents;
+    const { label, help } = c.scope ? scopeText(market, c.scope) : { label: '', help: '' };
+    if (!c.scope) todo.push(`Who the contest is for (${scopeText(market, COMMON).label}, or one of them) is not set, so agents of every business are included.`);
+    else if (c.scope === COMMON) out(`# ${label} contest: ${help}`);
+    else if (agentsOf && agentTables.some(t => t.cols.includes(agentsOf.column)))
+      out(`# ${label}: agents of any other business, or with no business, are left out`,
+        `agents = agents.where(F.col(${py(agentsOf.column)}) == ${py(agentsOf.value)})`);
+    else {
+      const column = agentsOf?.column ?? 'business';
+      out(`# «${column} is not in the catalogue, so agents are not filtered to ${c.scope}»`);
+      todo.push(`The contest is ${label}, but no agent table in the catalogue has a ${column} column to filter on.`);
+    }
   }
 
   /* ---------- One function per rule version the contest uses ---------- */

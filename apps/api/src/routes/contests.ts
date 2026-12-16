@@ -6,13 +6,14 @@ import {
   type BusinessInfo, type ContestConfig, type PipelineDoc, type ContestDoc, type RuleFacts, type ValidationContext,
 } from '@cc/contest';
 import { HttpError, one, q, type Db, type BusinessDb } from '../db.ts';
+import { market } from '../market.ts';
 import { engineContext } from '../library.ts';
 
 /* The contest wizard (docs/screens.md): drafts save any time; submit checks every step (D-019, D-043). */
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null);
 const body = z.object({
-  scope: z.enum(['COMMON', 'PAMB', 'PBTB']).nullable().default(null),
+  scope: z.string().nullable().default(null),
   bulletin_number: z.string().trim().max(40).default(''),
   name: z.string().trim().max(160).default(''),
   start_date: date,
@@ -25,7 +26,7 @@ const body = z.object({
 });
 
 // The list tabs follow today's date where the business runs (D-018)
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: process.env.APP_TIMEZONE || 'Pacific/Auckland' }).format(new Date());
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: market.time_zone }).format(new Date());
 const COLUMNS = `id, scope, bulletin_number, name, start_date, end_date, visible_until, submission_different, submission_start_date,
   submission_end_date, status, config, submitted_at, approved_at, rejection_comment, created_at, updated_at`;
 
@@ -71,10 +72,10 @@ const numberTaken = (n: string, business?: string) =>
 async function save(db: Db, business: BusinessInfo, id: string | null, raw: unknown) {
   const b = body.parse(raw);
   const config = normaliseConfig(b.config as Partial<ContestConfig>);
-  // The register covers both businesses, so a number is only ever used once (D-020, D-077)
+  // The register covers every business, so a number is only ever used once (D-020, D-077)
   const clash = b.bulletin_number && await one(db, `SELECT business FROM shared.contest_register
     WHERE lower(bulletin_number) = lower($1) AND contest_id IS DISTINCT FROM $2`, [b.bulletin_number, id]);
-  if (clash) throw numberTaken(b.bulletin_number, clash.business);
+  if (clash) throw numberTaken(b.bulletin_number, market.businesses.find(m => m.schema === clash.business.toLowerCase())?.code);
   const vals = [b.bulletin_number, b.name, b.start_date, b.end_date, b.visible_until, b.submission_different,
     b.submission_different ? b.submission_start_date : null, b.submission_different ? b.submission_end_date : null, JSON.stringify(config),
     scopeFor(business, b.scope)];
@@ -183,7 +184,7 @@ export default async function contestRoutes(app: FastifyInstance, { pool, tx, bu
     const { catalogue } = await engineContext(pool);
     const file = (doc.contest.bulletin_number || 'contest').replace(/[^A-Za-z0-9_-]+/g, '_');
     reply.type('text/x-python; charset=utf-8').header('Content-Disposition', `inline; filename="${file}.py"`);
-    return contestPy(doc as unknown as PipelineDoc, catalogue);
+    return contestPy(doc as unknown as PipelineDoc, catalogue, market);
   });
 
   app.post('/contests', async (req, reply) => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LOV_LISTS } from '@cc/contest';
-import { BusinessTag, business } from '../business.tsx';
+import { BusinessTag, setupLabel } from '../business.tsx';
 import { api, type LovItem } from '../api.ts';
 import { Loading, Modal, useConfirm, useLoad, useToast } from '../ui.tsx';
 
@@ -39,7 +39,7 @@ export function LovPage() {
     <>
       <div className="page-head">
         <div>
-          <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <span>Lists of values</span></span>
+          <span className="crumbs"><Link to="/contests">{setupLabel()}</Link> &gt; <span>Lists of values</span></span>
           <div className="row" style={{ gap: 12 }}><h1 className="page-title">Lists of values</h1><BusinessTag /></div>
           <p className="lead">The choices in the contest wizard's dropdowns. Contests save the code, so renaming a label never changes a contest. Inactive values stay on contests that already use them but can't be picked again.</p>
         </div>

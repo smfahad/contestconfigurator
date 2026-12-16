@@ -1,0 +1,21 @@
+{
+  "name": "Malaysia",
+  "time_zone": "Pacific/Auckland",
+  "businesses": [
+    {
+      "code": "PAMB",
+      "name": "Prudential Assurance Malaysia Berhad",
+      "slug": "pamb",
+      "schema": "pamb",
+      "keeps_common": true,
+      "agents": { "column": "BUSINESSUNITNAME", "value": "PAMB" }
+    },
+    {
+      "code": "PBTB",
+      "name": "Prudential BSN Takaful Berhad",
+      "slug": "pbtb",
+      "schema": "pbtb",
+      "agents": { "column": "BUSINESSUNITNAME", "value": "PBTB" }
+    }
+  ]
+}

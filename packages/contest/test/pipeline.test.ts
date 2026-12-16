@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INLINE_PARTICIPANTS, contestPy, type PipelineDoc } from '../src/index.ts';
 import { testContest } from './fixture.ts';
+import { MALAYSIA, ONE, TWO } from './markets.ts';
 
-const gen = (doc?: PipelineDoc) => { const t = testContest(); return contestPy(doc ?? t.doc, t.catalogue, new Date('2026-11-18')); };
+const gen = (doc?: PipelineDoc) => { const t = testContest(); return contestPy(doc ?? t.doc, t.catalogue, MALAYSIA, new Date('2026-11-18')); };
 const between = (s: string, a: string, b: string) => s.slice(s.indexOf(a), s.indexOf(b));
 
 test('one function per rule version the contest uses; rules only read by others are built inside them', () => {
@@ -96,7 +97,7 @@ test('the result also has every rule result, the agent columns the rules read an
   // A card column with the same name as a rule output is listed once
   const { doc, catalogue } = testContest();
   doc.metrics[0].derived_column = doc.rules[doc.metrics[0].rule!.rule_version_id].output_column;
-  const py2 = contestPy(doc, catalogue, new Date('2026-11-18'));
+  const py2 = contestPy(doc, catalogue, MALAYSIA, new Date('2026-11-18'));
   const cols2 = [...py2.slice(py2.indexOf('result = results.select(')).matchAll(/^ {4}"([A-Z0-9_]+)",$/gm)].map(m => m[1]);
   assert.equal(new Set(cols2).size, cols2.length);
 });
@@ -106,7 +107,7 @@ test("only a one-business contest filters agents, once, before anything reads th
     const { doc, catalogue } = testContest();
     doc.contest.scope = scope;
     if (column) catalogue.tables.find(t => t.role === 'AGENT')!.fields.push({ name: 'BUSINESSUNITNAME', label: 'Business unit', type: 'ENUM', values: [] } as any);
-    return contestPy(doc, catalogue);
+    return contestPy(doc, catalogue, MALAYSIA);
   };
   const filter = (s: string) => `agents = agents.where(F.col("BUSINESSUNITNAME") == "${s}")`;
   for (const s of ['PAMB', 'PBTB']) {
@@ -117,4 +118,17 @@ test("only a one-business contest filters agents, once, before anything reads th
   assert.doesNotMatch(run('COMMON'), /agents\.where\(F\.col\("BUSINESSUNITNAME"\)/);
   assert.match(run(null), /^#   - Who the contest is for .* is not set/m);
   assert.match(run('PAMB', false), /^#   - The contest is PAMB only, but no agent table in the catalogue has a BUSINESSUNITNAME column/m);
+});
+
+test("the pipeline filters agents by the market's own column and value, and not at all with one business (D-085)", () => {
+  const run = (market: typeof ONE, scope: string) => {
+    const { doc, catalogue } = testContest();
+    Object.assign(doc.contest, { business: market.businesses[0].code, scope });
+    catalogue.tables.find(t => t.role === 'AGENT')!.fields.push({ name: 'COMPANY', label: 'Company', type: 'ENUM', values: [] } as any);
+    return contestPy(doc, catalogue, market);
+  };
+  assert.match(run(TWO, 'SOUTH'), /# SOUTH only: .*\nagents = agents\.where\(F\.col\("COMPANY"\) == "S01"\)/);
+  assert.match(run(TWO, 'COMMON'), /# NORTH and SOUTH contest: agents of both businesses/);
+  assert.doesNotMatch(run(ONE, 'SOLO'), /agents = agents\.where|SOLO only|SOLO contest/);
+  for (const m of [ONE, TWO]) assert.doesNotMatch(run(m, m.businesses[0].code), /PAMB|PBTB|BUSINESSUNITNAME/);
 });

@@ -1,20 +1,5 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { App } from './App.tsx';
-import { business } from './business.tsx';
-import { ConfirmProvider, ToastProvider } from './ui.tsx';
-import './styles.css';
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {/* Every link in the app stays inside the current business */}
-    <BrowserRouter basename={`/${business.schema}`}>
-      <ToastProvider>
-        <ConfirmProvider>
-          <App />
-        </ConfirmProvider>
-      </ToastProvider>
-    </BrowserRouter>
-  </StrictMode>,
-);
+// The app waits for the market's settings (business.tsx), so if they can't be loaded, say so instead of staying blank
+import('./start.tsx').catch(e => {
+  console.error(e);
+  document.getElementById('root')!.innerHTML = '<p style="font: 16px system-ui; padding: 40px">The Contest Configurator can\'t reach its server. Wait a minute, then reload the page.</p>';
+});

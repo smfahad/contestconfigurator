@@ -19,7 +19,7 @@ export function ContestListPage() {
   const mine = useMemo(() => (contests.data || []).filter(c => viewOf(c.scope) === view), [contests.data, view]);
   const counts = useMemo(() => Object.fromEntries(TABS.map(([t]) => [t, mine.filter(c => c.tab === t).length])), [mine]);
   const list = mine.filter(c => c.tab === tab).filter(matches);
-  // PAMB and Both share one list, so a search that finds nothing in one can point to the other
+  // The home business and Both share one list, so a search that finds nothing in one can point to the other
   const elsewhere = q ? (contests.data || []).find(c => viewOf(c.scope) !== view && matches(c)) : undefined;
 
   return (
@@ -30,7 +30,7 @@ export function ContestListPage() {
             <h1 className="page-title">Contest Setup</h1>
             <BusinessSwitch view={view} />
           </div>
-          <p className="muted">{view.about}</p>
+          {view.about && <p className="muted">{view.about}</p>}
         </div>
         <div className="row" style={{ gap: 12 }}>
           <button className="btn text" onClick={() => nav('/lovs')}>Lists of values</button>

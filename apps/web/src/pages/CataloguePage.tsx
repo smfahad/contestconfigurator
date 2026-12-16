@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AGGS, CATALOGUE_TYPE_LABEL, FUNCS, TYPE_LABEL, fillTpl } from '@cc/rule-engine';
-import { BusinessTag, business } from '../business.tsx';
+import { BusinessTag, setupLabel } from '../business.tsx';
 import { api, type CatalogueField, type CatalogueTableRow } from '../api.ts';
 import { Loading, Modal, useConfirm, useLoad, useToast } from '../ui.tsx';
 
@@ -30,7 +30,7 @@ export function CataloguePage() {
     <>
       <div className="page-head">
         <div>
-          <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <span>Catalogue</span></span>
+          <span className="crumbs"><Link to="/contests">{setupLabel()}</Link> &gt; <span>Catalogue</span></span>
           <div className="row" style={{ gap: 12 }}><h1 className="page-title">Catalogue</h1><BusinessTag /></div>
           <p className="lead">Every field in the rule builder comes from here. Agent tables have one row per agent; fact tables have many rows per agent and are read by aggregated metric rules.</p>
         </div>

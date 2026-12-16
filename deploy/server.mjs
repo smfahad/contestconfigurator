@@ -23,7 +23,8 @@ const TYPES = {
 
 function runTs(script) {
   return spawn(process.execPath, ['--import', 'tsx', script], {
-    cwd: ROOT, stdio: 'inherit', env: { ...process.env, API_PORT: String(API_PORT) },
+    // The demo is Malaysia's unless MARKET says otherwise; the app itself has no default (D-085)
+    cwd: ROOT, stdio: 'inherit', env: { MARKET: 'malaysia', ...process.env, API_PORT: String(API_PORT) },
   });
 }
 

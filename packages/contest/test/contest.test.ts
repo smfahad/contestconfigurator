@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  businessBySchema, derivedColumn, emptyDoc, emptyMilestone, emptyRoute, normaliseConfig, parseParticipants, ruleRefs, routeLabel, scopeFor, tabFor, validateStep,
+  businessBySlug, derivedColumn, emptyDoc, emptyMilestone, emptyRoute, normaliseConfig, parseParticipants, ruleRefs, routeLabel, scopeFor, tabFor, validateStep,
   type ContestDoc, type ValidationContext,
 } from '../src/index.ts';
+import { MALAYSIA } from './markets.ts';
 
 const ctx: ValidationContext = {
   rules: new Map([
@@ -85,8 +86,8 @@ test('a contest has one reward; older drafts keep their first reward, id and all
 });
 
 test('a contest says who it is for; PBTB has only one answer (D-076)', () => {
-  const pamb = businessBySchema('pamb')!, pbtb = businessBySchema('PBTB')!;
-  assert.equal(businessBySchema('public'), null);
+  const pamb = businessBySlug(MALAYSIA, 'pamb')!, pbtb = businessBySlug(MALAYSIA, 'PBTB')!;
+  assert.equal(businessBySlug(MALAYSIA, 'public'), null);
   assert.equal(scopeFor(pamb, null), null);
   assert.equal(scopeFor(pamb, 'COMMON'), 'COMMON');
   assert.equal(scopeFor(pamb, 'PBTB'), null);
