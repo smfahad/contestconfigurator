@@ -66,7 +66,7 @@ npm run typecheck
 - A rule can only read the outputs of **published** rules. Its `depends_on` pins the exact versions it reads.
 - To add a function to the formula picker, add a row to `FUNCS` in `packages/rule-engine/src/registry.ts` and a test.
 - **The same code runs in every market, so never name a business in it (D-085).** `MARKET` picks a settings file in `markets/`, which lists the market's businesses (Malaysia's are PAMB and PBTB). Anything that differs by market goes there. Only Malaysia's settings, example data and tests may say PAMB or PBTB.
-- **Each business has its own schema (D-076).** The business comes from the URL, and each API module is handed its business's database. Only `apps/api/src/db.ts` turns a business into a schema. Don't name a schema in a query or write "if PBTB" in a module.
+- **Each business has its own schema (D-076).** Every page and API address says which with `?business=pamb` (D-086). `apps/api/src/business.ts` checks it once and sets `req.db`, which every handler uses; the API never guesses a missing one. Only `apps/api/src/db.ts` turns a business into a schema. In the web app, take `Link` and `useNavigate` from `links.tsx`, never from `react-router-dom`, and API addresses from `apiUrl`, so the business is always kept. Don't name a schema in a query or write "if PBTB" in a module.
 - Schema changes go in a new numbered file in `apps/api/migrations/`. They run on every business's schema, so they can't name a business; tables the businesses share go in `migrations/shared/`. Never edit an applied migration.
 - Match the existing style: small modules, few comments that explain *why*, and user-facing text in plain NZ English.
 

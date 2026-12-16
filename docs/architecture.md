@@ -55,7 +55,7 @@ Each business has its own PostgreSQL schema with every table below (D-076, D-078
 
 ## API
 
-Every path below except `/api/health` and `/api/market` sits under a business: `/api/pamb/contests`, `/api/pbtb/rules` and so on. The table leaves that part out. `server.ts` registers each route module once per business with that business's database, so an unknown or missing business is a 404.
+Every path below except `/api/health` and `/api/market` needs the business in the query string: `/api/contests?business=pamb`, `/api/rules?business=pbtb` and so on (D-086). The table leaves that part out. `business.ts` checks it before any route runs and gives the request that business's database. A missing or unknown business is a 400, never a default.
 
 | Method | Path | Does |
 |---|---|---|

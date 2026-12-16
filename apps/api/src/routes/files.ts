@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { parseParticipants } from '@cc/contest';
-import { HttpError, one, type BusinessDb } from '../db.ts';
+import { HttpError, one } from '../db.ts';
 
 /*
  * Uploads for the wizard (D-044). The browser sends the file as base64 JSON; files live in
@@ -22,8 +22,9 @@ const body = z.object({
   data: z.string(),
 });
 
-export default async function fileRoutes(app: FastifyInstance, { pool }: BusinessDb) {
+export default async function fileRoutes(app: FastifyInstance) {
   app.post('/files', { bodyLimit: 16 * MB }, async (req, reply) => {
+    const { pool } = req.db;
     const b = body.parse(req.body);
     const k = KINDS[b.kind];
     const bytes = Buffer.from(b.data, 'base64');
@@ -49,6 +50,7 @@ export default async function fileRoutes(app: FastifyInstance, { pool }: Busines
   });
 
   app.get<{ Params: { id: string } }>('/files/:id', async (req, reply) => {
+    const { pool } = req.db;
     const f = await one(pool, 'SELECT name, mime, data FROM contest_file WHERE id = $1', [req.params.id]);
     if (!f) throw new HttpError(404, 'File not found');
     reply.header('Content-Type', f.mime).header('Content-Disposition', `inline; filename="${encodeURIComponent(f.name)}"`);

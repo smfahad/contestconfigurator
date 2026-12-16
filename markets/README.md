@@ -12,9 +12,8 @@ Each business has:
 
 | Setting | What it is |
 |---|---|
-| `code` | Short name on screen, and what a contest's `scope` saves. Capitals, numbers and `_`. Don't change it once there are contests. |
+| `code` | Short name on screen, what a contest's `scope` saves, and (in lower case) what addresses use: `/contests?business=pamb`. Capitals, numbers and `_`. Don't change it once there are contests. |
 | `name` | Full name. |
-| `slug` | Its part of the address: `/pamb/contests`, `/api/pamb/contests`. |
 | `schema` | Its PostgreSQL schema. Created the first time the app starts. Never sent to the browser. |
 | `keeps_common` | `true` on the one business that keeps contests for every business. Leave it out everywhere if contests are never shared. |
 | `agents` | The agent table column and value that pick out this business's agents. Needed when there is more than one business. |

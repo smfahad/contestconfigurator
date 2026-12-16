@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { businessBySlug, homeBusiness, publicMarket, readMarket, scopeFor, scopeText } from '../src/index.ts';
+import { businessFor, homeBusiness, publicMarket, readMarket, scopeFor, scopeText } from '../src/index.ts';
 import { MALAYSIA, ONE, TWO, rawMarket } from './markets.ts';
 
 test("Malaysia's settings give the businesses, choices and labels it had before they moved out of the code (D-085)", () => {
-  assert.deepEqual(MALAYSIA.businesses.map(b => [b.code, b.slug, b.schema, b.scopes]), [['PAMB', 'pamb', 'pamb', ['COMMON', 'PAMB']], ['PBTB', 'pbtb', 'pbtb', ['PBTB']]]);
+  assert.deepEqual(MALAYSIA.businesses.map(b => [b.code, b.schema, b.scopes]), [['PAMB', 'pamb', ['COMMON', 'PAMB']], ['PBTB', 'pbtb', ['PBTB']]]);
   assert.deepEqual(scopeText(MALAYSIA, 'COMMON'), { label: 'PAMB and PBTB', help: 'agents of both businesses' });
   assert.deepEqual(scopeText(MALAYSIA, 'PAMB'), { label: 'PAMB only', help: 'PBTB agents are left out' });
 });
@@ -16,10 +16,10 @@ test('with one business there is nothing to choose, even if it is marked as keep
   assert.deepEqual(readMarket(raw).businesses[0].scopes, ['SOLO']);
 });
 
-test("the browser never gets a schema, and a business is found by its address, not its schema", () => {
+test("the browser never gets a schema, and an address names a business by its code, not its schema", () => {
   assert.doesNotMatch(JSON.stringify(publicMarket(TWO)), /schema|_contests|time_zone/);
-  assert.equal(businessBySlug(TWO, 'south')!.code, 'SOUTH');
-  assert.equal(businessBySlug(TWO, 'south_contests'), null);
+  for (const v of ['south', 'SOUTH']) assert.equal(businessFor(TWO, v)!.code, 'SOUTH');
+  for (const v of ['south_contests', 'COMMON', 'both', '', undefined, ['north', 'south']]) assert.equal(businessFor(TWO, v), null);
 });
 
 test('the home business is the one that keeps common contests, or the first', () => {
@@ -40,7 +40,6 @@ test('settings that would break an address or a query are refused, with the reas
   };
   bad(m => { m.businesses[0].schema = 'x; DROP SCHEMA y'; }, /NORTH: schema must be/);
   bad(m => { m.businesses[0].schema = 'shared'; }, /NORTH: schema must be/);
-  bad(m => { m.businesses[0].slug = 'contests'; }, /NORTH: slug must be/);
   bad(m => { m.businesses[0].code = 'COMMON'; }, /COMMON: code must be/);
   bad(m => { m.businesses[1].schema = m.businesses[0].schema; }, /same schema/);
   bad(m => { m.businesses[1].keeps_common = true; }, /only one business/);

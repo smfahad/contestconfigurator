@@ -1,4 +1,4 @@
-import { COMMON, businessBySlug, homeBusiness, scopeText as textFor, type BusinessInfo, type ContestScope, type Market } from '@cc/contest';
+import { COMMON, businessFor, homeBusiness, scopeText as textFor, type BusinessInfo, type ContestScope, type Market } from '@cc/contest';
 
 /*
  * The market's businesses come from the API when the app loads (D-085), so the same build works in
@@ -16,21 +16,25 @@ export const market = await loadMarket();
 export const severalBusinesses = market.businesses.length > 1;
 
 /*
- * Which business the user is working in (D-076). It's the first part of the address, /pamb/... or
- * /pbtb/..., so links and two open tabs work. Every page and API call follows from it. The app
- * opens in the market's home business (D-079), and so do links from before the split, such as
- * /contests/<id>.
+ * Which business the user is working in (D-076). Every address says it, /contests?business=pbtb,
+ * so links and two open tabs work (D-086). An address without one, or with one this market doesn't
+ * have, goes to the home page in the market's home business.
  */
-const { pathname, search, hash } = window.location;
-let current = businessBySlug(market, pathname.split('/')[1] || '');
-if (!current) {
-  current = homeBusiness(market);
-  window.history.replaceState(null, '', `/${current.slug}${pathname}${search}${hash}`);
-}
-export const business: BusinessInfo = current;
+const address = new URLSearchParams(window.location.search).getAll('business');
+const named = businessFor(market, address.length === 1 ? address[0] : null);
+export const business: BusinessInfo = named ?? homeBusiness(market);
 
-/** The API address for the current business, e.g. /api/pamb/contests */
-export const apiUrl = (path: string) => `/api/${business.slug}${path}`;
+/** Adds the business to an address. Pages get it from links.tsx and API calls from apiUrl, so nothing else needs to. */
+export function withBusiness(url: string, b: BusinessInfo = business) {
+  const [path, query] = url.split('?');
+  const params = new URLSearchParams({ business: b.code.toLowerCase() });
+  new URLSearchParams(query).forEach((v, k) => { if (k !== 'business') params.set(k, v); });
+  return `${path}?${params}`;
+}
+/** The API address for the current business, e.g. /api/contests?business=pamb */
+export const apiUrl = (path: string) => withBusiness(`/api${path}`);
+
+if (!named) window.history.replaceState(null, '', withBusiness('/contests'));
 export const scopeText = (scope: ContestScope) => textFor(market, scope);
 
 /*
@@ -63,7 +67,7 @@ export function BusinessSwitch({ view }: { view: View }) {
     <nav className="biz-switch" aria-label="Show contests for">
       {VIEWS.map(v => v === view
         ? <span key={v.label} className="on" aria-current="true" title={v.about}>{v.label}</span>
-        : <a key={v.label} href={`/${v.business.slug}${listUrl(v)}`} title={v.about}>{v.label}</a>)}
+        : <a key={v.label} href={withBusiness(listUrl(v), v.business)} title={v.about}>{v.label}</a>)}
     </nav>
   );
 }

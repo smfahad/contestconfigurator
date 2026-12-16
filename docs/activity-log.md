@@ -24,6 +24,11 @@ Then the user remembered that the same code has to run for PLUK (one business) a
 - **Checked:** type-check and 60 tests pass. One build ran as three markets, with one business, two businesses and Malaysia, each on its own local database: routes, scope, bulletin numbers and the pipeline script were right, and the screens showed the switch only where there is something to choose. Malaysia's pipeline scripts are the same as before except for three reworded comments. The app refuses to start, or wipe a database, with another market's settings. Splitting an old database was tested again on the backup.
 - **Documents:** diagrams 09 and 10 were redrawn, `11-one-codebase-many-markets.drawio` was added, and the developers' brief has a section on markets.
 
+Before that was merged, the user suggested putting the business in the query string instead of the path, so the routes stay fixed (D-086). Built on the branch.
+
+- **Checked:** type-check and 60 tests pass, and one build ran as three markets again. Each business's lists load; calls with a missing, unknown or repeated business are refused and save nothing; 400 mixed requests at once didn't cross over; contests, files and catalogue tables stay in their own business. In the browser, every link on the main pages kept the business, and addresses without one went to the home page.
+- **Documents:** diagrams 09, 10 and 11 and the developers' brief were updated.
+
 **Next:** the user decides when to merge this, and finds out PLAI's and PLUK's details (open question 31). Someone answers "Who is this contest for?" on the 8 live contests. The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---

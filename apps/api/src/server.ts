@@ -1,7 +1,8 @@
 import Fastify from 'fastify';
 import { ZodError } from 'zod';
 import { publicMarket } from '@cc/contest';
-import { HttpError, databases, homeDb, migrate } from './db.ts';
+import { chooseBusiness } from './business.ts';
+import { HttpError, homeDb, migrate } from './db.ts';
 import { market } from './market.ts';
 import catalogueRoutes from './routes/catalogue.ts';
 import contestRoutes from './routes/contests.ts';
@@ -25,11 +26,11 @@ app.get('/api/health', async () => {
 });
 // The web app builds its switch, labels and addresses from this, so one build works in every market (D-085)
 app.get('/api/market', async () => publicMarket(market));
-// Every module runs once per business in the market's settings, with that business's database, under /api/<slug> (D-076).
-// So the business is decided here, from the URL, and an unknown or missing one is simply not found.
-for (const db of databases)
-  for (const routes of [catalogueRoutes, ruleRoutes, contestRoutes, lovRoutes, fileRoutes])
-    await app.register(async scope => routes(scope, db), { prefix: `/api/${db.business.slug}` });
+// The same routes in every market. chooseBusiness gives each request its business's database before any of them run (D-086).
+await app.register(async api => {
+  api.addHook('onRequest', chooseBusiness);
+  for (const routes of [catalogueRoutes, ruleRoutes, contestRoutes, lovRoutes, fileRoutes]) await api.register(routes);
+}, { prefix: '/api' });
 
 const applied = await migrate();
 if (applied.length) app.log.info(`Applied migrations: ${applied.join(', ')}`);

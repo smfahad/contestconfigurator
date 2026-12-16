@@ -527,7 +527,7 @@ It adds one question for the client: may someone with PBTB access only open cont
 - **Going back:** restore the dump and deploy `backup/main-2026-12-16`. Anything saved since would be lost.
 - **Left to do in the app:** all 8 live contests need an answer to "Who is this contest for?". 765 is waiting for approval, so it has to be rejected to Draft first.
 
-### D-085 · The same code runs in every market; a settings file lists its businesses
+### D-085 · The same code runs in every market; a settings file lists its businesses (the slug and addresses superseded by D-086)
 *16 Dec 2026 · user chose separate deployments (recommended option); design by Claude with its advisor*
 The app has to run in other markets too: PLUK has one business and PLAI has two. So PAMB and PBTB can't be written into the code. The addresses didn't need to change, because the business was already a value in them. What was fixed was the list behind them.
 
@@ -541,3 +541,16 @@ The app has to run in other markets too: PLUK has one business and PLAI has two.
 - **Not done:** number and date formats stay NZ English everywhere. A contest for only some of three or more businesses isn't possible.
 
 This changes where the list in D-076 and D-078 lives, not how PAMB and PBTB work.
+
+### D-086 · The business goes in the query string, not the path
+*16 Dec 2026 · user's idea, accepted with Claude's changes*
+Every page and API address says which business it's for with `?business=`: `/contests?business=pbtb` and `/api/contests?business=pbtb`. Before, it was the first part of the path (`/pbtb/contests`). Both work in any market, but this way the routes are one fixed set, and production can keep the ones it has.
+
+- **Pages:** an address with no business, or one the market doesn't have, goes to the home page in the market's home business. This includes the `/pamb/...` links used since D-079. `links.tsx` adds the business to every link, so it's never dropped.
+- **API:** a missing, unknown or repeated business is refused (400). It never uses a default, because a PBTB contest could then be saved as PAMB's with no error.
+- **The value is the business's code in lower case,** so the separate slug in D-085 is gone from the settings.
+- **The user first suggested keeping the list in the Lists of values.** It stays in the settings file, because those lists are inside each business's schema, and adding a business means creating a schema. The app still loads the list from the API when it starts, as the user described.
+- **It's called `business`, not `market`,** because each market has its own deployment.
+- **Both** is still a view: `/contests?business=pamb&for=both`.
+
+This replaces the addresses in D-076, D-079 and D-085.

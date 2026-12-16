@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { LOV_LISTS } from '@cc/contest';
-import { HttpError, one, q, type BusinessDb } from '../db.ts';
+import { HttpError, one, q } from '../db.ts';
 
 /* Lists of values (D-026). Codes never change once created; labels, order and active can. */
 
@@ -26,8 +26,9 @@ function baseMetricCode(a: z.infer<typeof attrs>) {
   return `${a.parent.toUpperCase()}.${a.attribute.toUpperCase()}`;
 }
 
-export default async function lovRoutes(app: FastifyInstance, { pool }: BusinessDb) {
-  app.get('/lovs', async () => {
+export default async function lovRoutes(app: FastifyInstance) {
+  app.get('/lovs', async req => {
+    const { pool } = req.db;
     const rows = await q(pool, 'SELECT id, list_code, code, label, sort_order, active, attrs FROM lov ORDER BY list_code, sort_order, label');
     const lists: Record<string, any[]> = Object.fromEntries(Object.keys(LOV_LISTS).map(k => [k, []]));
     rows.forEach(r => (lists[r.list_code] ||= []).push(r));
@@ -35,6 +36,7 @@ export default async function lovRoutes(app: FastifyInstance, { pool }: Business
   });
 
   app.post('/lovs', async (req, reply) => {
+    const { pool } = req.db;
     const b = createBody.parse(req.body);
     const code = b.list_code === 'BASE_METRIC' ? baseMetricCode(b.attrs) : b.code.toUpperCase().replace(/\s+/g, '_');
     const row = await one(pool, `INSERT INTO lov (list_code, code, label, attrs, sort_order)
@@ -48,6 +50,7 @@ export default async function lovRoutes(app: FastifyInstance, { pool }: Business
   });
 
   app.put<{ Params: { id: string } }>('/lovs/:id', async req => {
+    const { pool } = req.db;
     const b = updateBody.parse(req.body);
     const cur = await one(pool, 'SELECT * FROM lov WHERE id = $1', [req.params.id]);
     if (!cur) throw new HttpError(404, 'Value not found');
@@ -60,6 +63,7 @@ export default async function lovRoutes(app: FastifyInstance, { pool }: Business
 
   /** Only values no contest uses can be deleted; others can be deactivated */
   app.delete<{ Params: { id: string } }>('/lovs/:id', async req => {
+    const { pool } = req.db;
     const cur = await one(pool, 'SELECT * FROM lov WHERE id = $1', [req.params.id]);
     if (!cur) throw new HttpError(404, 'Value not found');
     const used = await one(pool, `SELECT name, bulletin_number FROM contest WHERE config::text LIKE $1 LIMIT 1`, [`%"${cur.code}"%`]);

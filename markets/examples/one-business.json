@@ -2,6 +2,6 @@
   "name": "Example with one business",
   "time_zone": "Pacific/Auckland",
   "businesses": [
-    { "code": "SOLO", "name": "The only business", "slug": "solo", "schema": "solo" }
+    { "code": "SOLO", "name": "The only business", "schema": "solo" }
   ]
 }
