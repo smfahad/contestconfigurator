@@ -494,4 +494,8 @@ Contests for both businesses are made under PAMB (D-076), so the PAMB switch cou
 - **On every step** of a contest, a tag by its name says who it's for.
 - **On the Contest Setup list,** a line under the heading says which contests are there. Under PBTB it says the ones for both are under PAMB.
 
-PBTB's list still doesn't show the contests for both. Whether it should is in open question 30.
+PBTB's list still doesn't show the contests for both. The user confirmed this in D-081.
+
+### D-081 · Contests for both are only listed under PAMB
+*16 Dec 2026 · user*
+Claude suggested also showing them in PBTB's list as view only. The user chose to keep just the note under PBTB's heading. So each list only reads its own schema, and nothing in PBTB reads PAMB's data.

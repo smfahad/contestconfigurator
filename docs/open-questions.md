@@ -47,7 +47,6 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
     - What does the PBTB schema start with? Proposed: a copy of PAMB's catalogue and lists of values, and no rules or contests.
     - Are all of today's contests common or PAMB only? They move to `pamb`, and each needs marking as one or the other.
     - Do PBTB's source tables have their own names or locations? Each schema's catalogue can point at its own.
-    - Contests for both are only listed under PAMB, with a note under PBTB (D-080). Should PBTB's list also show them, read only?
     - Should some people see only one business? That needs sign-in first (question 3).
     - In a PAMB-only contest, does a leader's team total count their PBTB agents, and are rankings only among the contest's own agents?
     - Where does an agent with no business unit belong?
@@ -55,6 +54,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 
 ## Answered
 
+- **Should PBTB's list also show the contests for both?** No. They're only listed under PAMB, and PBTB's page has a note saying so (16 Dec 2026). See D-081.
 - **Story review gaps** (28 Nov 2026, question 27): fixed. The 2027 MDRT Series is its own contest (D-072); Active and PAMB checks, Presidents' Club Rules 4 and 14, and each contest loading on its own (D-073); the contest script's result lists every rule's answer (D-074). Top Achievers Rule 15 stays as its expression reads, for the business to confirm (question 28).
 
 - **Templates in the rule builder** (28 Nov 2026, question 22): remove them. The builder has no placeholders, every rule is complete, MDRT_01's metric cards use complete rules, and the two template rules are archived (D-066).
