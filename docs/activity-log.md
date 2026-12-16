@@ -4,6 +4,16 @@ One entry per session, newest first.
 
 ---
 
+## 16 Dec 2026: PAMB and PBTB contests (design only)
+
+**Asked:** how to handle contests that are common to PAMB and PBTB, PAMB only or PBTB only, with PBTB's configurator data in a `pbtb` PostgreSQL schema and PAMB's and common contests' in a `pamb` schema.
+
+**Done:** Claude first took "schema" to mean Databricks, and the user corrected it. Claude proposed contests per schema with one shared rule library, and the user chose separate libraries. Checked that no API query names a schema, so the SQL can stay as it is. Recorded the design as D-076. Nothing is built.
+
+**Next:** the user's go-ahead to build, and the points in open question 30.
+
+---
+
 ## 9 to 14 Dec 2026: How the solution works, SITTest and the architecture guide
 
 **Asked:** how the compiler picks each table's key column; to add a rule "SITTest" from pasted SQL; how the Rule Designer gets its columns and segments; how a rule reading another rule's output works and how its JSON is produced; how a custom field endpoint should include rule outputs. Then an architecture Word document for developers, with draw.io diagrams, committed under `docs/`.

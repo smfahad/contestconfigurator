@@ -1,6 +1,6 @@
 # Project memory
 
-What we know so far, kept current. Last updated 28 Nov 2026 (no templates: every rule is complete).
+What we know so far, kept current. Last updated 16 Dec 2026 (PAMB and PBTB design).
 
 ## The product
 
@@ -44,6 +44,7 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 
 ## Coming next
 
+- **PAMB and PBTB (D-076, agreed 16 Dec 2026, not built):** two PostgreSQL schemas with the same tables and separate rule libraries. `pamb` holds PAMB-only and common contests, `pbtb` holds PBTB-only ones. Open question 30 has what is left to settle.
 - Answers from the data team and the client on the assumed columns (open question 20), rank population (21), dates (18), and the readings in question 28 (VNA AND/OR, Top Achievers Rule 15, the MDRT reward's Minimum TPC check). The Health categories (RAAP) wait for sign-off. Top 5 MDRT Builder is built (D-075), and its readings wait for the business (question 29).
 - Ask the data team about the join key (open question 16) and the metric store columns for TPC and IPR (open question 20).
 - Open questions 17 and 18 (PWP rookies and dates) are for the contest team.

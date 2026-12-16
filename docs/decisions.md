@@ -436,3 +436,18 @@ The team asked how Top Achievers' Top 5 MDRT Builder (ARVIJ-2424 Rules 16, 34 an
 
 What this ties together: the MDRT Series rules are now pinned by Top Achievers. They can be archived but not deleted (D-013), and a new MDRT version has to be moved across on purpose (D-008). The MDRT rules add up the contest period, which inside Top Achievers means its own dates. The two contests must keep the same period, today 1 Jan to 31 Dec 2026 (open question 18). If the periods ever differ, the choices are the data team writing the MDRT results to a catalogued table and running MDRT first (no app code), or letting a rule run with another contest's dates (a code change). The seed now loads the MDRT Series before Top Achievers. Open question 29 has the readings to confirm.
 
+### D-076 · PAMB and PBTB each get their own PostgreSQL schema, with separate rule libraries
+*16 Dec 2026 · user. Agreed as a design, not built yet*
+PAMB Malaysia has two businesses, PAMB and PBTB. A contest can be common to both, PAMB only or PBTB only. The configurator's own PostgreSQL database will have two schemas, `pamb` and `pbtb`, with the same tables in each:
+
+- **`pamb`** holds PAMB-only and common contests. **`pbtb`** holds PBTB-only contests.
+- **The libraries are separate** (the user chose this over one shared library, which Claude had recommended). Each schema has its own rules, rule versions, catalogue and lists of values, as well as its contests and files. A PBTB contest can't use a PAMB rule, and publishing a rule in one business never touches the other.
+- These are schemas in the app's database, not in Databricks.
+
+Claude's proposal for building it, waiting for the user's go-ahead:
+
+- A PAMB / PBTB switch in the header chooses the schema for every screen. In PAMB, the Overview step asks whether the contest is Common or PAMB only (a new field, not in `docs/screens.md`).
+- The API keeps one connection pool per schema and picks one for each request. No query names a schema today, so the SQL stays as it is. Setting `search_path` on a session isn't safe over Neon's pooled connection (D-054), so each schema gets its own database role with its own default `search_path`, which also lets the database enforce the separation.
+- Migrations run once per schema. The first one moves today's tables from `public` to `pamb`.
+- Bulletin numbers stay unique across both (D-020). The API checks the other schema when saving, because PostgreSQL can't enforce it across two schemas.
+- The export names the business, and the script keeps only that business's agents. Common contests keep both.

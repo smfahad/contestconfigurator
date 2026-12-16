@@ -43,6 +43,11 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
     - Which minimum TPC applies to the leader (comment 8)? It's built as MDRT Series Rule 8, which needs 340,000 with repricing or 280,000 without for non-rookies.
     - What's the tie-break? Rule 39 gives none, so tied leaders share a place.
     - Both contests must keep the same period for the counts to match the MDRT result (question 18).
+30. **PAMB and PBTB schemas (D-076).** The design is agreed but not built. Still to settle:
+    - What does the PBTB schema start with? Proposed: a copy of PAMB's catalogue and lists of values, and no rules or contests.
+    - Are all of today's contests common or PAMB only? They move to `pamb`, and each needs marking as one or the other.
+    - Do PBTB's source tables have their own names or locations? Each schema's catalogue can point at its own.
+    - Should some people see only one business? That needs sign-in first (question 3).
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered
