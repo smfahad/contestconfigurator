@@ -46,7 +46,7 @@ The Neon project already exists (project `rapid-dream-98511756`, branch `product
    | `NODE_VERSION` | `22` |
    | `DATABASE_URL` | Neon's pooled connection string, from `.env` |
    | `DATABASE_URL_UNPOOLED` | Neon's direct connection string, from `.env` |
-   | `APP_TIMEZONE` | optional; `Pacific/Auckland` if left out |
+   | `MARKET` | optional; `malaysia` if left out. Another market needs its own settings file, deployment and database (`markets/README.md`) |
 
 5. Under **Advanced**, set **Health check path** to `/api/health`.
 6. Click **Deploy**. The first deploy takes a few minutes. The log ends with `Demo running on port …`.

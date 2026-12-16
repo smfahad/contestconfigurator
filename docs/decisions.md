@@ -526,3 +526,18 @@ It adds one question for the client: may someone with PBTB access only open cont
 - **Two things found while rehearsing, both fixed in `db.ts`:** an old build that restarts puts example tables back in `public`, so a database counts as split once `pamb` has its tables; and if only Neon's pooled address is set, the direct one is worked out from it.
 - **Going back:** restore the dump and deploy `backup/main-2026-12-16`. Anything saved since would be lost.
 - **Left to do in the app:** all 8 live contests need an answer to "Who is this contest for?". 765 is waiting for approval, so it has to be rejected to Draft first.
+
+### D-085 · The same code runs in every market; a settings file lists its businesses
+*16 Dec 2026 · user chose separate deployments (recommended option); design by Claude with its advisor*
+The app has to run in other markets too: PLUK has one business and PLAI has two. So PAMB and PBTB can't be written into the code. The addresses didn't need to change, because the business was already a value in them. What was fixed was the list behind them.
+
+- **One deployment and one database per market,** from the same build. `MARKET` names a file in `markets/`, such as `malaysia.json`.
+- **Each business has** a code, name, slug (its part of the address), schema, the agent column and value that pick out its agents, and whether it keeps contests for every business. The market also has the time zone, which replaces `APP_TIMEZONE`.
+- **The slug and the schema are separate,** so an address never gives away a schema name.
+- **The web app asks for the list** (`GET /api/market`) when it loads, so there is no build per market.
+- **One business:** the address still has the slug (`/pluk/contests`), so there is one way of routing. The switch, the business labels and the "Who is this contest for?" question don't appear.
+- **`scope` is `COMMON` or a business's code,** checked by the API against the settings. Migration 007 replaces the database check that listed PAMB and PBTB.
+- **No default market.** The app won't start without `MARKET`, or on a database with a business its settings don't list. Only the demo wrapper (`deploy/server.mjs`) assumes Malaysia, so Render needs no change.
+- **Not done:** number and date formats stay NZ English everywhere. A contest for only some of three or more businesses isn't possible.
+
+This changes where the list in D-076 and D-078 lives, not how PAMB and PBTB work.

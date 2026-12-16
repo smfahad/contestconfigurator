@@ -15,7 +15,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
 10. **Reward option meanings.** Review the draft meanings for Reward Resolution, Cap Instance, Recurrence and Total Rewards in `docs/screens.md`, especially "Total" vs "Per Contest" and "Every Active Agent".
 11. **Reward Type list.** Only "Digital Recognition" is known. What are the other reward types? Do some need extra fields, for example a cash amount?
 12. **Milestone priority order.** The spec (D-033) says priority 1 is the top tier, so the seed has TOT 1, COT 2, MDRT 3. But the screenshot shows MDRT as priority 01. Is priority 1 the lowest tier, the highest, or just the order routes are checked in?
-13. **Which day is "today"?** Scheduled, Ongoing and Ended are worked out on the server in `APP_TIMEZONE`, which defaults to Pacific/Auckland. Which time zone should contests follow, for example Malaysia?
+13. **Which day is "today"?** Scheduled, Ongoing and Ended are worked out on the server in the market's `time_zone` (D-085). Malaysia's is still Pacific/Auckland. Should it be Asia/Kuala_Lumpur?
 14. **Unused uploads.** Files are uploaded before a contest is saved, so abandoned uploads stay in `contest_file`. Should there be a clean-up job?
 15. **As On Date outside segments.** In the pipeline script, a rule that uses the As On Date gets the segment's date only as a segment's agent rule. Used as a qualification, milestone or reward rule, the date is empty, so the rule is never Y. Should those uses take a date too, for example the contest end date?
 16. **Join key per table.** The engine joins and groups every table on AGENT_CODE, but AGENT_PRODUCTION_CONTEST (which the 2027 MDRT Series' FYP reads, D-072), AGENT_DIM and AGENT_PRODUCTION_CONTEST_OLD (added 19 Nov 2026) use AGENT_ID. Should each catalogue table name its key column? Should agent-level tables be checked for one row per agent?
@@ -51,6 +51,12 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
     - Should some people see only one business? That needs sign-in first (question 3).
     - In a PAMB-only contest, does a leader's team total count their PBTB agents, and are rankings only among the contest's own agents?
     - Where does an agent with no business unit belong?
+31. **PLAI and PLUK settings (D-085).** To add their settings files:
+    - What are PLAI's two businesses called, in short and in full? Does it have contests for both, and which business keeps them?
+    - Which agent column and value show the business in PLAI's data?
+    - What is PLUK's full name, and which time zone does each market use?
+    - Do they need other languages, date formats or number formats? All markets use NZ English formats for now.
+    - Will any market have three or more businesses, with contests for only some of them?
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered

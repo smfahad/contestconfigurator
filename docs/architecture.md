@@ -24,7 +24,9 @@ apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──
 
 The ER diagram and notes are in [data-model.md](data-model.md).
 
-PAMB and PBTB each have their own PostgreSQL schema, `pamb` and `pbtb`, with every table below (D-076, D-078). A third schema, `shared`, holds only `contest_register`, which keeps bulletin numbers unique across both. `apps/api/src/db.ts` opens one connection pool per business that only looks in its own schema, so queries name no schema.
+The same code runs in every market, each with its own deployment and database (D-085). `MARKET` names a settings file in `markets/`, which lists the market's businesses. `apps/api/src/market.ts` reads it, and the web app gets it from `GET /api/market` (without the schemas). With one business, the switch and the "Who is this contest for?" question don't appear. See `docs/diagrams/architecture/11-one-codebase-many-markets.drawio`.
+
+Each business has its own PostgreSQL schema with every table below (D-076, D-078). Malaysia's are `pamb` and `pbtb`. One more schema, `shared`, holds only `contest_register`, which keeps bulletin numbers unique across the businesses. `apps/api/src/db.ts` opens one connection pool per business that only looks in its own schema, so queries name no schema.
 
 | Table | Holds |
 |---|---|
@@ -53,7 +55,7 @@ PAMB and PBTB each have their own PostgreSQL schema, `pamb` and `pbtb`, with eve
 
 ## API
 
-Every path below except `/api/health` sits under a business: `/api/pamb/contests`, `/api/pbtb/rules` and so on. The table leaves that part out. `server.ts` registers each route module once per business with that business's database, so an unknown or missing business is a 404.
+Every path below except `/api/health` and `/api/market` sits under a business: `/api/pamb/contests`, `/api/pbtb/rules` and so on. The table leaves that part out. `server.ts` registers each route module once per business with that business's database, so an unknown or missing business is a 404.
 
 | Method | Path | Does |
 |---|---|---|

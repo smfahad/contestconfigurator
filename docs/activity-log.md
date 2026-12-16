@@ -19,7 +19,12 @@ Later the same day the user asked to try it in the proof of concept. Backed up `
 
 After trying it, the user asked for the app to open in PAMB, with no choose-a-business page, and for the switch to sit by the Contest Setup heading (D-079). Done and checked in the browser, including at phone width. The Rule Library, rule, Catalogue and Lists of values pages then got a PAMB or PBTB tag by the heading, because the user couldn't tell whose rule library it was. "Common" became "PAMB and PBTB", and every contest now says who it's for (D-080). Then the switch became PAMB, PBTB or Both, and the list's For column was removed (D-082). The developers' brief and its diagram were updated to match (D-083). Then, at the user's request, the live database was split and the branch merged into `main` (D-084). Every live row matched before and after, and all 8 contests and 255 rules open. The user then asked for one diagram each for front-end and back-end developers: `docs/diagrams/architecture/09-front-end-business.drawio` and `10-back-end-business.drawio`.
 
-**Next:** someone answers "Who is this contest for?" on the 8 live contests. The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
+Then the user remembered that the same code has to run for PLUK (one business) and PLAI (two), each with its own deployment and database. The businesses moved out of the code into settings files in `markets/` (D-085), on the branch only.
+
+- **Checked:** type-check and 60 tests pass. One build ran as three markets, with one business, two businesses and Malaysia, each on its own local database: routes, scope, bulletin numbers and the pipeline script were right, and the screens showed the switch only where there is something to choose. Malaysia's pipeline scripts are the same as before except for three reworded comments. The app refuses to start, or wipe a database, with another market's settings. Splitting an old database was tested again on the backup.
+- **Documents:** diagrams 09 and 10 were redrawn, `11-one-codebase-many-markets.drawio` was added, and the developers' brief has a section on markets.
+
+**Next:** the user decides when to merge this, and finds out PLAI's and PLUK's details (open question 31). Someone answers "Who is this contest for?" on the 8 live contests. The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---
 

@@ -37,6 +37,7 @@ apps/api/               Fastify API + PostgreSQL (pg). SQL migrations in apps/ap
 apps/web/               React 18 + Vite + react-router. Proxies /api to the API.
 prototype/              The original single-file prototype (reference only).
 docs/                   Project memory, decisions, architecture, reference files.
+markets/                One settings file per market: its businesses, schemas and time zone. See markets/README.md.
 deploy/                 Free demo hosting (Render + Neon): a wrapper that serves the app as one service. See deploy/README.md.
 scripts/db.sh           Local PostgreSQL 16 from Homebrew on port 5433 (npm run db:up / db:down).
 ```
@@ -49,7 +50,7 @@ npm run db:up        # local PostgreSQL 16 from Homebrew (port 5433), only if .e
 npm run db:reset     # wipe the database, migrate, and load the example data
 npm run db:refresh   # update dependent rules, draft contests and stored combined code (dry run; add -- --apply)
 npm run db:load-contest -- pwp   # add a contest built from a user story (mdrt-series, pwp, prumda, top-achievers, raap, presidents-club), with its catalogue and rules (dry run; add --apply)
-npm run db:split     # move a database from before D-076 into the pamb and pbtb schemas (dry run; -- --apply to save)
+npm run db:split     # move a database from before D-076 into one schema per business (dry run; -- --apply to save)
 npm run dev          # API on :3001 and web on :5173
 npm test             # rule engine tests
 npm run typecheck
@@ -64,8 +65,9 @@ npm run typecheck
 - **Published rule versions never change.** Edits go to the rule's draft, and publishing makes the next version. A published rule's output column is fixed. Publishing a rule gives every rule that reads it a new version automatically, and moves draft contests to it (D-060).
 - A rule can only read the outputs of **published** rules. Its `depends_on` pins the exact versions it reads.
 - To add a function to the formula picker, add a row to `FUNCS` in `packages/rule-engine/src/registry.ts` and a test.
-- **PAMB and PBTB each have their own schema (D-076).** The business comes from the URL, and each API module is handed its business's database. Only `apps/api/src/db.ts` turns a business into a schema. Don't name a schema in a query or write "if PBTB" in a module; what differs between them goes in `packages/contest/src/business.ts`.
-- Schema changes go in a new numbered file in `apps/api/migrations/`. They run on both schemas; tables both businesses share go in `migrations/shared/`. Never edit an applied migration.
+- **The same code runs in every market, so never name a business in it (D-085).** `MARKET` picks a settings file in `markets/`, which lists the market's businesses (Malaysia's are PAMB and PBTB). Anything that differs by market goes there. Only Malaysia's settings, example data and tests may say PAMB or PBTB.
+- **Each business has its own schema (D-076).** The business comes from the URL, and each API module is handed its business's database. Only `apps/api/src/db.ts` turns a business into a schema. Don't name a schema in a query or write "if PBTB" in a module.
+- Schema changes go in a new numbered file in `apps/api/migrations/`. They run on every business's schema, so they can't name a business; tables the businesses share go in `migrations/shared/`. Never edit an applied migration.
 - Match the existing style: small modules, few comments that explain *why*, and user-facing text in plain NZ English.
 
 ## Git
