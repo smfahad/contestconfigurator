@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { STEPS, TABS, emptyDoc, normaliseConfig, scopeFor, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
 import { api, ApiIssues, type ContestDetail, type RuleInfo } from '../api.ts';
-import { apiUrl, business, useUnsaved } from '../business.tsx';
+import { apiUrl, business } from '../business.tsx';
 import { CodePane, Loading, Modal, useConfirm, useLoad, useToast } from '../ui.tsx';
 import { WizardProvider } from './parts.tsx';
 import { ContentStep, EligibilityStep, MetricsStep, OverviewStep, PreviewStep, RewardsStep } from './steps.tsx';
@@ -24,12 +24,11 @@ export function ContestWizard() {
   const confirm = useConfirm();
   const [id, setId] = useState<string | null>(params.id || null);
   const [detail, setDetail] = useState<Omit<ContestDetail, 'doc' | 'rule_info'> | null>(null);
-  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : { ...emptyDoc(), scope: scopeFor(business!, null) });
+  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : { ...emptyDoc(), scope: scopeFor(business, null) });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [info, setInfo] = useState<Record<string, RuleInfo>>({});
   const [, setTick] = useState(0);
   const [dirty, setDirty] = useState(false);
-  useUnsaved(dirty);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<Set<StepKey>>(new Set());
   const [serverIssues, setServerIssues] = useState<StepIssue[]>([]);
@@ -60,7 +59,7 @@ export function ContestWizard() {
     };
   }, [info, lovs.data]);
 
-  if (loadError) return <div className="error-box">{loadError} in {business!.code}. It may belong to the other business, or have been deleted. <Link to="/contests">Go to Contest Setup</Link></div>;
+  if (loadError) return <div className="error-box">{loadError} in {business.code}. It may belong to the other business, or have been deleted. <Link to="/contests">Go to Contest Setup</Link></div>;
   if (!doc || !lovs.data || !rules.data) return <Loading error={lovs.error || rules.error} />;
 
   const status: StatusCode = detail?.status || 'DRAFT';
@@ -156,7 +155,7 @@ export function ContestWizard() {
       doc, changed, readOnly, err: p => shown.get(p), lovs: lovs.data.lists, rules: rules.data, reloadRules: rules.reload,
       info, addInfo: i => setInfo(x => ({ ...x, [i.rule_version_id]: i })),
     }}>
-      <span className="crumbs"><Link to="/contests">Contest Setup</Link> &gt; <span>{title}</span></span>
+      <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <span>{title}</span></span>
       <div className="page-head">
         <div>
           <h1 className="page-title">{title}</h1>

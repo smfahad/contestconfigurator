@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { BusinessSwitch } from './business.tsx';
 import { CataloguePage } from './pages/CataloguePage.tsx';
 import { ContestListPage } from './pages/ContestListPage.tsx';
 import { LovPage } from './pages/LovPage.tsx';
@@ -33,7 +32,6 @@ export function App() {
       <header className="shell-top">
         <span className="avatar" aria-label="Signed in user">A</span>
         <Link to="/contests" className="logo" aria-label="PRUForce home">PRU<i>Force</i></Link>
-        <BusinessSwitch />
         <form className="top-search" role="search" onSubmit={e => { e.preventDefault(); nav(`/contests?q=${encodeURIComponent(q)}`); }}>
           <Icon d={ICONS.search} />
           <input type="search" placeholder="Enter keywords to search" aria-label="Search contests" value={q} onChange={e => setQ(e.target.value)} />

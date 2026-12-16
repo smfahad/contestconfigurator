@@ -464,7 +464,7 @@ This repo is the proof of concept. Production is a separate codebase, split into
 *16 Dec 2026 · user asked for it, to try locally. Changes the "not built here" part of D-077*
 `main` was backed up as `backup/main-2026-12-16`, and the work is on `pamb-pbtb`. `main` and the live database are unchanged. It follows D-076 and the brief in D-077:
 
-- **First screen:** choose PAMB or PBTB. The choice is the first part of the address (`/pamb/contests`, `/pbtb/rules`), and a switch in the header changes it. Switching loads the other business from the start, and warns first when there are unsaved changes.
+- **First screen (superseded by D-079):** choose PAMB or PBTB. The choice is the first part of the address (`/pamb/contests`, `/pbtb/rules`), and a switch in the header changes it. Switching loads the other business from the start, and warns first when there are unsaved changes.
 - **API:** every module is registered once per business under `/api/pamb` and `/api/pbtb`, and is handed that business's database. There is no default business. `db.ts` is the only file that turns a business into a schema.
 - **Who is this contest for?** is a new required question on the Overview step in PAMB: Common or PAMB only. In PBTB it's always PBTB only. It's saved as `contest.scope`.
 - **Bulletin numbers** are kept unique by `shared.contest_register`. Triggers on each schema's contest table keep it up to date, so the seed and scripts are covered too.
@@ -475,3 +475,13 @@ This repo is the proof of concept. Production is a separate codebase, split into
 **Different from the brief:** the businesses don't have their own database logins yet. The schema is a connection option, which keeps the app's requests apart but doesn't stop someone with the login from reading both. It needs Neon's direct connection (D-054), not the pooled one.
 
 **Before this goes to `main`:** Render deploys `main`, so the live database must be backed up and split in the same step.
+
+### D-079 · The app opens in PAMB, and the switch sits by the Contest Setup heading
+*16 Dec 2026 · user. Replaces the "First screen" part of D-078*
+After trying the branch, the user asked for no choose-a-business page, and for the PAMB / PBTB switch to be by the Contest Setup heading instead of the PRUForce logo.
+
+- **Opens in PAMB.** An address without a business, including links from before the split, opens the same page in PAMB.
+- **The switch is only on the Contest Setup list.** Other pages show the business in the breadcrumb, for example "Contest Setup (PBTB) > Rule Library". There is no form on the list page, so switching can't lose unsaved changes and the warning was removed.
+- **Unchanged:** the business is still the first part of the address and of every API path. The API still has no default business.
+
+The developers' brief (D-077) still describes choosing on the landing page.

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SCOPES, TABS, type Tab } from '@cc/contest';
 import { api } from '../api.ts';
-import { business } from '../business.tsx';
+import { BusinessSwitch, business } from '../business.tsx';
 import { Loading, useLoad } from '../ui.tsx';
 
 /** DD/MM/YYYY, as the screens show dates */
@@ -12,7 +12,7 @@ export function ContestListPage() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   // Every PBTB contest is PBTB only, so the column would say the same on each row
-  const showScope = business!.scopes.length > 1;
+  const showScope = business.scopes.length > 1;
   const tab = (params.get('tab') as Tab) || 'DRAFT';
   const [q, setQ] = useState(params.get('q') || '');
   const contests = useLoad(() => api.contests(), []);
@@ -23,7 +23,10 @@ export function ContestListPage() {
   return (
     <>
       <div className="page-head" style={{ marginTop: 16 }}>
-        <h1 className="page-title">Contest Setup</h1>
+        <div className="row" style={{ gap: 16 }}>
+          <h1 className="page-title">Contest Setup</h1>
+          <BusinessSwitch />
+        </div>
         <div className="row" style={{ gap: 12 }}>
           <button className="btn text" onClick={() => nav('/lovs')}>Lists of values</button>
           <button className="btn text" onClick={() => nav('/catalogue')}>Catalogue</button>

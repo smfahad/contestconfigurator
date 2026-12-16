@@ -17,6 +17,8 @@ Later the same day the user asked to try it in the proof of concept. Backed up `
 - **Checked:** type-check and 54 tests pass. 28 checks through the API on keeping the two apart pass, including 400 mixed requests at once and the same bulletin number saved in both at the same moment. The split was tested on a throwaway database built by `main`: row counts matched. The main screens were checked in the browser.
 - **Mistake, with no effect:** one preview started the user's main folder instead of the branch, which uses the live database. It was stopped within a minute. The log shows only reads, and the live data's last change is still 10 Dec 2026.
 
+After trying it, the user asked for the app to open in PAMB, with no choose-a-business page, and for the switch to sit by the Contest Setup heading (D-079). Done and checked in the browser, including at phone width.
+
 **Next:** the user tries the branch locally. The developers report on the production code (the brief's step 1), and the contest team, data team and client answer open question 30.
 
 ---

@@ -32,7 +32,7 @@ const useSegmentOptions = (): Option[] => useWizard().doc.config.segments.map(s 
 export function OverviewStep() {
   const { doc: d, changed, readOnly } = useWizard();
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => { d[k] = v; changed(); };
-  const { scopes } = business!;
+  const { scopes } = business;
   return (
     <div className="box">
       {/* Only PAMB has a choice: PBTB's contests are always PBTB only (D-076) */}
