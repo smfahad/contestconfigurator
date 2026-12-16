@@ -10,6 +10,7 @@ export type ContestScope = 'COMMON' | 'PAMB' | 'PBTB';
 export interface BusinessInfo {
   code: Business;
   name: string;
+  /** Which contests are found here, shown under the Contest Setup heading */
   about: string;
   /** The PostgreSQL schema, and the first part of its URLs: /pamb/contests, /api/pamb/contests */
   schema: string;
@@ -17,15 +18,15 @@ export interface BusinessInfo {
   scopes: ContestScope[];
 }
 export const BUSINESSES: BusinessInfo[] = [
-  { code: 'PAMB', name: 'Prudential Assurance Malaysia Berhad', about: 'PAMB-only contests, and contests common to both businesses', schema: 'pamb', scopes: ['COMMON', 'PAMB'] },
-  { code: 'PBTB', name: 'Prudential BSN Takaful Berhad', about: 'PBTB-only contests', schema: 'pbtb', scopes: ['PBTB'] },
+  { code: 'PAMB', name: 'Prudential Assurance Malaysia Berhad', about: 'Contests for PAMB only, and contests for both PAMB and PBTB.', schema: 'pamb', scopes: ['COMMON', 'PAMB'] },
+  { code: 'PBTB', name: 'Prudential BSN Takaful Berhad', about: 'Contests for PBTB only. Those for both are under PAMB.', schema: 'pbtb', scopes: ['PBTB'] },
 ];
 export const businessBySchema = (schema: string) => BUSINESSES.find(b => b.schema === schema.toLowerCase()) ?? null;
 
 export const SCOPES: Record<ContestScope, { label: string; help: string }> = {
-  COMMON: { label: 'Common', help: 'PAMB and PBTB agents' },
-  PAMB: { label: 'PAMB only', help: 'PAMB agents' },
-  PBTB: { label: 'PBTB only', help: 'PBTB agents' },
+  COMMON: { label: 'PAMB and PBTB', help: 'agents of both businesses' },
+  PAMB: { label: 'PAMB only', help: 'PBTB agents are left out' },
+  PBTB: { label: 'PBTB only', help: 'PAMB agents are left out' },
 };
 /** The scope to save: the only choice when there is one, otherwise what was picked if it's allowed */
 export const scopeFor = (b: BusinessInfo, picked: ContestScope | null | undefined): ContestScope | null =>

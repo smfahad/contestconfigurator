@@ -38,7 +38,7 @@ try {
     const copied = await databases.PBTB.tx(copyCatalogue);
     console.log(copied ? "PBTB has a copy of PAMB's catalogue and lists" : 'PBTB already had a catalogue, so it was left alone');
     const unset = await one(databases.PAMB.pool, 'SELECT count(*)::int AS n FROM contest WHERE scope IS NULL');
-    console.log(`${unset.n} PAMB contests need someone to choose Common or PAMB only`);
+    console.log(`${unset.n} PAMB contests need someone to choose PAMB and PBTB, or PAMB only`);
   }
 } catch (e) {
   await c.query('ROLLBACK').catch(() => {});

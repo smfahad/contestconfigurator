@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { STEPS, TABS, emptyDoc, normaliseConfig, scopeFor, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
+import { SCOPES, STEPS, TABS, emptyDoc, normaliseConfig, scopeFor, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
 import { api, ApiIssues, type ContestDetail, type RuleInfo } from '../api.ts';
 import { apiUrl, business } from '../business.tsx';
 import { CodePane, Loading, Modal, useConfirm, useLoad, useToast } from '../ui.tsx';
@@ -148,6 +148,7 @@ export function ContestWizard() {
 
   const View = STEP_VIEW[current];
   const tabLabel = TABS.find(t => t[0] === detail?.tab)?.[1];
+  const scope = scopeFor(business, doc.scope);
   const title = id ? doc.name || 'Untitled contest' : 'New Contest';
 
   return (
@@ -158,7 +159,10 @@ export function ContestWizard() {
       <span className="crumbs"><Link to="/contests">Contest Setup ({business.code})</Link> &gt; <span>{title}</span></span>
       <div className="page-head">
         <div>
-          <h1 className="page-title">{title}</h1>
+          <div className="row" style={{ gap: 12 }}>
+            <h1 className="page-title">{title}</h1>
+            {scope && <span className="biz-tag">{SCOPES[scope].label}</span>}
+          </div>
           {id && <div className="row"><span className={`badge ${status === 'APPROVED' ? 'ok' : 'warn'}`}>{tabLabel}</span>{dirty && <span className="sub">Unsaved changes</span>}</div>}
         </div>
         <div className="row" style={{ gap: 12 }}>

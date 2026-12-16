@@ -41,7 +41,7 @@ Footer buttons (D-019):
 
 | Field | Type | Rules |
 |---|---|---|
-| Who is this contest for? * | Common / PAMB only | Not in the original screens; agreed with the user (D-078). Asked in PAMB. In PBTB it's always PBTB only and can't be changed. |
+| Who is this contest for? * | PAMB and PBTB / PAMB only | Not in the original screens; agreed with the user (D-078, D-080). Saved as `COMMON` or `PAMB`. Asked in PAMB. In PBTB it's always PBTB only and can't be changed. |
 | Bulletin Number * | Text | Unique across all contests, in both businesses. Letters, numbers, `-` and `_` (for example 765 or BUL2026A). It's the contest's business key and replaces the current "code" field (D-020). |
 | Contest Name * | Text | |
 | Contest Start Date * | Date | |

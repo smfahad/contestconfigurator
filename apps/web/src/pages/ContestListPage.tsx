@@ -23,9 +23,12 @@ export function ContestListPage() {
   return (
     <>
       <div className="page-head" style={{ marginTop: 16 }}>
-        <div className="row" style={{ gap: 16 }}>
-          <h1 className="page-title">Contest Setup</h1>
-          <BusinessSwitch />
+        <div>
+          <div className="row" style={{ gap: 16 }}>
+            <h1 className="page-title">Contest Setup</h1>
+            <BusinessSwitch />
+          </div>
+          <p className="muted">{business.about}</p>
         </div>
         <div className="row" style={{ gap: 12 }}>
           <button className="btn text" onClick={() => nav('/lovs')}>Lists of values</button>
@@ -54,7 +57,7 @@ export function ContestListPage() {
                   <tr key={c.id} onClick={() => nav(`/contests/${c.id}`)}>
                     <td>{c.bulletin_number || <span className="muted">Not set</span>}</td>
                     <td>{c.name || <span className="muted">Untitled contest</span>}</td>
-                    {showScope && <td>{c.scope ? SCOPES[c.scope].label : <span className="muted">Not set</span>}</td>}
+                    {showScope && <td style={{ whiteSpace: 'nowrap' }}>{c.scope ? SCOPES[c.scope].label : <span className="muted">Not set</span>}</td>}
                     <td>{ddmmyyyy(c.start_date)}</td>
                     <td>{ddmmyyyy(c.end_date)}</td>
                     <td><span className="chev" aria-hidden="true">›</span><span className="sr-only">Open {c.name}</span></td>

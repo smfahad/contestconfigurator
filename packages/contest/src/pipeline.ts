@@ -133,7 +133,7 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, generatedOn = 
       ? `agents = (\n    ${sel(agentTables[0])}${agentTables.slice(1).map(t => `\n    .join(${sel(t)}, "AGENT_CODE", "left")`).join('')}\n)`
       : 'agents = spark.table("«no agent table in the catalogue»")');
   // Filtered here once, so every segment, team total and rank only sees the contest's own agents (D-076)
-  if (!c.scope) todo.push('Who the contest is for (Common or one business) is not set, so agents of both businesses are included.');
+  if (!c.scope) todo.push('Who the contest is for (PAMB and PBTB, or one of them) is not set, so agents of both businesses are included.');
   else if (c.scope === 'COMMON') out(`# ${SCOPES.COMMON.label} contest: ${SCOPES.COMMON.help}`);
   else if (agentTables.some(t => t.cols.includes(BUSINESS_COLUMN)))
     out(`# ${SCOPES[c.scope].label}: agents of the other business, or with no business unit, are left out`,

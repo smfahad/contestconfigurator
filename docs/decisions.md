@@ -485,3 +485,13 @@ After trying the branch, the user asked for no choose-a-business page, and for t
 - **Unchanged:** the business is still the first part of the address and of every API path. The API still has no default business.
 
 The developers' brief (D-077) still describes choosing on the landing page.
+
+### D-080 · "Common" is shown as "PAMB and PBTB", and every contest says who it's for
+*16 Dec 2026 · user asked for it to be clear; Claude chose the wording. Changes the labels in D-078, not how contests are stored*
+Contests for both businesses are made under PAMB (D-076), so the PAMB switch could make them look like PAMB-only contests. The user wants people to know when a contest is for both.
+
+- **Wording:** the choices are "PAMB and PBTB" and "PAMB only". The word "Common" is gone from the question, the list and the exported script's notes. The saved code is still `COMMON`.
+- **On every step** of a contest, a tag by its name says who it's for.
+- **On the Contest Setup list,** a line under the heading says which contests are there. Under PBTB it says the ones for both are under PAMB.
+
+PBTB's list still doesn't show the contests for both. Whether it should is in open question 30.

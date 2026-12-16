@@ -60,7 +60,7 @@ That version won't start on a database that hasn't been split, so do these toget
 1. Back up the live database (for example, make a Neon branch from `production`).
 2. Merge `pamb-pbtb` into `main`. Render redeploys, and the new build stops with a message saying the database hasn't been split.
 3. From the merged code, with `.env` pointing at Neon, run `npm run db:split` to see what would move, then `npm run db:split -- --apply`.
-4. Restart the service in Render. Then choose Common or PAMB only on each existing contest.
+4. Restart the service in Render. Then choose PAMB and PBTB, or PAMB only, on each existing contest.
 
 ## After that
 
