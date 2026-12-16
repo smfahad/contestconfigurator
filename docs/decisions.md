@@ -510,3 +510,9 @@ The user wanted to know who a contest is for without opening it, and without ano
 - **Contests with no answer yet** are under PAMB with a "Choose who it's for" tag.
 - **Leaving a contest** goes back to the list it's in, and a search that finds nothing under PAMB or Both says if a match is under the other.
 - PAMB's Rule Library says contests for both use its rules too. The note under PBTB's heading is gone, because the switch now shows where those contests are.
+
+### D-083 · The developers' brief follows the tried design
+*16 Dec 2026 · user asked for it. Updates the brief in D-077*
+`docs/handover/PAMB and PBTB design direction.docx` and its diagram now match D-078 to D-082: no landing page, a PAMB / PBTB / Both switch beside the Contest Setup heading, and "PAMB and PBTB" instead of "Common". It also says the proof of concept has a working version to read, and that a paged list should be filtered in the API, not the browser. The six steps are the same.
+
+It adds one question for the client: may someone with PBTB access only open contests for both, which are kept with PAMB's? Until it's answered, the brief assumes not.

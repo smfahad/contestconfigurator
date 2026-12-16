@@ -47,6 +47,7 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
     - What does the PBTB schema start with? Proposed: a copy of PAMB's catalogue and lists of values, and no rules or contests.
     - Are all of today's contests common or PAMB only? They move to `pamb`, and each needs marking as one or the other.
     - Do PBTB's source tables have their own names or locations? Each schema's catalogue can point at its own.
+    - May someone with PBTB access only open contests for both, which are kept with PAMB's? The brief assumes not (D-083).
     - Should some people see only one business? That needs sign-in first (question 3).
     - In a PAMB-only contest, does a leader's team total count their PBTB agents, and are rankings only among the contest's own agents?
     - Where does an agent with no business unit belong?
