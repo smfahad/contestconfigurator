@@ -436,7 +436,7 @@ The team asked how Top Achievers' Top 5 MDRT Builder (ARVIJ-2424 Rules 16, 34 an
 
 What this ties together: the MDRT Series rules are now pinned by Top Achievers. They can be archived but not deleted (D-013), and a new MDRT version has to be moved across on purpose (D-008). The MDRT rules add up the contest period, which inside Top Achievers means its own dates. The two contests must keep the same period, today 1 Jan to 31 Dec 2026 (open question 18). If the periods ever differ, the choices are the data team writing the MDRT results to a catalogued table and running MDRT first (no app code), or letting a rule run with another contest's dates (a code change). The seed now loads the MDRT Series before Top Achievers. Open question 29 has the readings to confirm.
 
-### D-076 · PAMB and PBTB each get their own PostgreSQL schema, with separate rule libraries
+### D-076 · PAMB and PBTB each get their own PostgreSQL schema, with separate rule libraries (where contests for both live superseded by D-089)
 *16 Dec 2026 · user. Agreed as a design, not built yet*
 PAMB Malaysia has two businesses, PAMB and PBTB. A contest can be common to both, PAMB only or PBTB only. The configurator's own PostgreSQL database will have two schemas, `pamb` and `pbtb`, with the same tables in each:
 
@@ -452,7 +452,7 @@ Claude's proposal for building it, waiting for the user's go-ahead:
 - Bulletin numbers stay unique across both (D-020). The API checks the other schema when saving, because PostgreSQL can't enforce it across two schemas.
 - The export names the business, and the script keeps only that business's agents. Common contests keep both.
 
-### D-077 · The PAMB and PBTB change goes to production as a design brief, not into this proof of concept
+### D-077 · The PAMB and PBTB change goes to production as a design brief, not into this proof of concept (the shared bulletin register superseded by D-089)
 *16 Dec 2026 · user; the design direction is Claude's proposal*
 This repo is the proof of concept. Production is a separate codebase, split into modules, that Claude hasn't seen. The user asked for a design direction for the developers instead of a build here. It's `docs/handover/PAMB and PBTB design direction.docx`, with the diagram in `docs/diagrams/architecture/08-pamb-pbtb-schemas.drawio`.
 
@@ -460,7 +460,7 @@ This repo is the proof of concept. Production is a separate codebase, split into
 - **This changes D-076's bulletin number proposal.** A small table in a shared schema, with a unique index, replaces the API checking the other schema, because two saves at once could both pass that check.
 - The brief gives six steps, the checks before go-live, the open questions with an assumption for each where one is safe, and a prompt for step 1.
 
-### D-078 · PAMB and PBTB built in the proof of concept, on the `pamb-pbtb` branch
+### D-078 · PAMB and PBTB built in the proof of concept, on the `pamb-pbtb` branch (the scope question and register superseded by D-089)
 *16 Dec 2026 · user asked for it, to try locally. Changes the "not built here" part of D-077*
 `main` was backed up as `backup/main-2026-12-16`, and the work is on `pamb-pbtb`. `main` and the live database are unchanged. It follows D-076 and the brief in D-077:
 
@@ -486,7 +486,7 @@ After trying the branch, the user asked for no choose-a-business page, and for t
 
 The developers' brief (D-077) still describes choosing on the landing page.
 
-### D-080 · "Common" is shown as "PAMB and PBTB", and every contest says who it's for
+### D-080 · "Common" is shown as "PAMB and PBTB", and every contest says who it's for (superseded by D-089)
 *16 Dec 2026 · user asked for it to be clear; Claude chose the wording. Changes the labels in D-078, not how contests are stored*
 Contests for both businesses are made under PAMB (D-076), so the PAMB switch could make them look like PAMB-only contests. The user wants people to know when a contest is for both.
 
@@ -500,7 +500,7 @@ PBTB's list still doesn't show the contests for both. The user confirmed this in
 *16 Dec 2026 · user. Superseded by D-082*
 Claude suggested also showing them in PBTB's list as view only. The user chose to keep just the note under PBTB's heading. So each list only reads its own schema, and nothing in PBTB reads PAMB's data.
 
-### D-082 · The switch is PAMB, PBTB or Both, and each lists only its own contests
+### D-082 · The switch is PAMB, PBTB or Both, and each lists only its own contests (Both as a view superseded by D-089)
 *16 Dec 2026 · user asked for a switch instead of a column. Supersedes D-081 and the list parts of D-079 and D-080*
 The user wanted to know who a contest is for without opening it, and without another column in the list.
 
@@ -579,3 +579,18 @@ The user was concerned that `/pamb/contests` would be a problem where `/contests
 - `API` and `ASSETS` can be business codes again, because the business is never the first part of an address.
 
 Supersedes the order in D-087. The rest of D-087 stays.
+
+### D-089 · Contests for both businesses get their own schema, `pamb_pbtb`, and nothing is shared
+*18 Dec 2026 · user. Supersedes where contests for both live (D-076), the scope question (D-078, D-080), Both as a view (D-082), the shared bulletin register (D-077, D-078) and `keeps_common` (D-085)*
+The user asked why contests for both were kept in PAMB's schema. Claude had recommended keeping them there, because it needs only one rule library. The user preferred to keep everything apart and leave the tables as they were, and Claude agreed that was better.
+
+- **Every business is its own schema with the same tables:** `pamb` for PAMB only, `pbtb` for PBTB only, and `pamb_pbtb` for both. The user suggested the name "PAMB-PBTB". Claude recommended an underscore, because a hyphen has to be quoted in every SQL statement. Its address is `/contests/pamb_pbtb`, and the switch shows it as **Both** (a new optional `label` setting).
+- **No scope.** Who a contest is for is the schema it's in. Migration 008 removes `contest.scope`, and the "Who is this contest for?" question is gone. People pick the business with the switch before creating a contest, and it can't change afterwards.
+- **Bulletin numbers are unique within a business only.** The user said PBTB may use the same number as PAMB for its own contest. The index from 002 does this in each schema, so the `shared` schema and its register are gone. Anything downstream has to find a contest by business and bulletin number (open question 32).
+- **A market lists only the businesses it has.** Malaysia lists PAMB, PBTB and PAMB_PBTB. PLAI could list two or three, and PLUK one. The business for several businesses is the one with no `agents` setting: its contests cover every agent, as COMMON contests did. Only one business in a market can leave `agents` out.
+- **Contests for both have their own rule library, catalogue and lists.** They can't use PAMB's rules, so a rule both need exists twice.
+- **Moving the live data:** `npm run db:move-common` moved the contests marked COMMON (MDRT_01, PC_2027, PRUMDA_2027 and PWP_2027) to `pamb_pbtb`. It kept their ids and copied every rule they use or read, with all versions, as well as PAMB's catalogue and lists and the contests' files. The rules stay in PAMB too. Migration 008 won't run while a schema still has COMMON contests, so the mark can't be lost.
+- **The export** no longer has `scope`, and `business` says which of the three it is.
+
+The user also asked to update the live site, so they can show the developers how it should look.
+

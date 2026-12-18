@@ -4,6 +4,20 @@ One entry per session, newest first.
 
 ---
 
+## 18 Dec 2026: A third schema for contests for both
+
+**Asked:** why contests for both were kept in PAMB's schema. The user preferred a schema each for PAMB, PBTB and both, so everything is apart and the tables don't change; no shared bulletin register ("if PBTB wants the same bulletin number for their contest, let it be"); each market lists only the businesses it has; the name PAMB-PBTB; and the live site updated so they can show the developers.
+
+**Done (D-089):**
+- `pamb_pbtb` is a business in Malaysia's settings, with no agent filter and the label Both. The scope column, the "Who is this contest for?" question, the Both view and the shared register are gone (migration 008). Bulletin numbers are unique within a business.
+- `npm run db:move-common` moves COMMON contests to the business for both, with copies of their rules (every version, and every rule they read), the catalogue, lists and files. The Malaysia seed uses the same function.
+- Tested on a fresh backup of live (`live-before-pamb-pbtb-schema-2026-12-18.sql`): every export matched the old code's apart from the business, the scope and one comment; PAMB's rules, catalogue and lists and all of PBTB were unchanged; fresh seeds for one business, two and Malaysia; API checks including 600 mixed requests; and the pages in the browser.
+- Live has a ninth contest since 16 Dec: a blank Draft with no name or bulletin number. It wasn't marked for both, so it stays in PAMB.
+
+**Next:** open question 32 for the data team (bulletin numbers per business); the developers' brief and diagrams 08 to 11 still describe the PAMB schema keeping contests for both.
+
+---
+
 ## 16 Dec 2026: PAMB and PBTB contests (design only)
 
 **Asked:** how to handle contests that are common to PAMB and PBTB, PAMB only or PBTB only, with PBTB's configurator data in a `pbtb` PostgreSQL schema and PAMB's and common contests' in a `pamb` schema.

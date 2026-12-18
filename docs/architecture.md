@@ -24,9 +24,9 @@ apps/web (React, Vite :5173) ──/api──▶ apps/api (Fastify :3001) ──
 
 The ER diagram and notes are in [data-model.md](data-model.md).
 
-The same code runs in every market, each with its own deployment and database (D-085). `MARKET` names a settings file in `markets/`, which lists the market's businesses. `apps/api/src/market.ts` reads it, and the web app gets it from `GET /api/market` (without the schemas). With one business, the switch and the "Who is this contest for?" question don't appear. See `docs/diagrams/architecture/11-one-codebase-many-markets.drawio`.
+The same code runs in every market, each with its own deployment and database (D-085). `MARKET` names a settings file in `markets/`, which lists the market's businesses. `apps/api/src/market.ts` reads it, and the web app gets it from `GET /api/market` (without the schemas). With one business, the switch doesn't appear. See `docs/diagrams/architecture/11-one-codebase-many-markets.drawio`.
 
-Each business has its own PostgreSQL schema with every table below (D-076, D-078). Malaysia's are `pamb` and `pbtb`. One more schema, `shared`, holds only `contest_register`, which keeps bulletin numbers unique across the businesses. `apps/api/src/db.ts` opens one connection pool per business that only looks in its own schema, so queries name no schema.
+Each business has its own PostgreSQL schema with every table below, and nothing is shared between them (D-076, D-089). Malaysia's are `pamb`, `pbtb` and `pamb_pbtb`, the last for contests that cover both (shown as Both). Bulletin numbers are unique within a business. `apps/api/src/db.ts` opens one connection pool per business that only looks in its own schema, so queries name no schema.
 
 | Table | Holds |
 |---|---|

@@ -43,20 +43,20 @@ Ask these one at a time when they become relevant. Move answered ones to the bot
     - Which minimum TPC applies to the leader (comment 8)? It's built as MDRT Series Rule 8, which needs 340,000 with repricing or 280,000 without for non-rookies.
     - What's the tie-break? Rule 39 gives none, so tied leaders share a place.
     - Both contests must keep the same period for the counts to match the MDRT result (question 18).
-30. **PAMB and PBTB schemas (D-076).** Built and live (D-078, D-084); the developers' brief is in D-077. Still to settle:
+30. **PAMB and PBTB schemas (D-076, D-089).** Built and live, with a third schema for contests for both (D-089); the developers' brief is in D-077. Still to settle:
     - What does the PBTB schema start with? Proposed: a copy of PAMB's catalogue and lists of values, and no rules or contests.
-    - Are all of today's contests common or PAMB only? They move to `pamb`, and each needs marking as one or the other.
     - Do PBTB's source tables have their own names or locations? Each schema's catalogue can point at its own.
-    - May someone with PBTB access only open contests for both, which are kept with PAMB's? The brief assumes not (D-083).
+    - Who may open the Both business (`pamb_pbtb`)? Since D-089 it can have its own access, apart from PAMB's.
     - Should some people see only one business? That needs sign-in first (question 3).
     - In a PAMB-only contest, does a leader's team total count their PBTB agents, and are rankings only among the contest's own agents?
-    - Where does an agent with no business unit belong?
+    - Where does an agent with no business unit belong? Contests for both include them, and PAMB-only and PBTB-only contests leave them out.
 31. **PLAI and PLUK settings (D-085).** To add their settings files:
-    - What are PLAI's two businesses called, in short and in full? Does it have contests for both, and which business keeps them?
+    - What are PLAI's two businesses called, in short and in full? Does it want a third business for contests for both (D-089)?
     - Which agent column and value show the business in PLAI's data?
     - What is PLUK's full name, and which time zone does each market use?
     - Do they need other languages, date formats or number formats? All markets use NZ English formats for now.
     - Will any market have three or more businesses, with contests for only some of them?
+32. **Bulletin numbers per business (D-089).** PAMB, PBTB and Both may now each use the same bulletin number. Does anything downstream (Databricks result tables, PRUForce) find a contest by bulletin number alone? If so, it needs to use the business as well. For the data team.
 7. **Thresholds as contest settings.** Thresholds (398,400 and so on) and the rookie window are typed into rules. Should contests have their own parameters that rules can reference, so a new year's contest only changes values?
 
 ## Answered

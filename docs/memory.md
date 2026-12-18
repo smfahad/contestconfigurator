@@ -1,6 +1,6 @@
 # Project memory
 
-What we know so far, kept current. Last updated 16 Dec 2026 (market settings).
+What we know so far, kept current. Last updated 18 Dec 2026 (a schema for contests for both).
 
 ## The product
 
@@ -45,7 +45,7 @@ Conditions sit in nested ALL / ANY / NONE groups instead of brackets. The operat
 ## Coming next
 
 - **Other markets (D-085):** the same code will also run for PLUK (one business) and PLAI (two), each with its own deployment and database. A settings file in `markets/` lists each market's businesses, and nothing in the code names one. The business is a variable in every route, `/api/contests/:business/:id`, as the id is (D-088, the user's choice), so the routes are the same everywhere. It comes after the module's name because production depends on addresses starting with `/contests`. Merged into `main` on 16 Dec 2026, replacing `/pamb/contests` (D-087) and `?business=` (D-086), which were each live for part of that day. PLAI's and PLUK's settings wait on open question 31.
-- **PAMB and PBTB (D-076 to D-082):** two PostgreSQL schemas with the same tables and separate rule libraries. `pamb` holds PAMB-only and common contests, `pbtb` holds PBTB-only ones. The app opens in PAMB, and a switch by the Contest Setup heading picks PAMB, PBTB or Both (Both is a filtered view of PAMB's list). Live on `main` since 16 Dec 2026 (D-084). The `v1` branch is from before the split, so it can't use the live database. Production is a separate, modular codebase, and its developers have a brief (D-077). Open question 30 has what is left to settle.
+- **PAMB and PBTB (D-076 to D-089):** three PostgreSQL schemas with the same tables and separate rule libraries: `pamb` (PAMB only), `pbtb` (PBTB only) and `pamb_pbtb` (contests for both, shown as Both). Nothing is shared, not even bulletin numbers (D-089, the user's choice). The app opens in PAMB, and a switch by the Contest Setup heading picks PAMB, PBTB or Both. Live on `main` since 16 Dec 2026 (D-084); the third schema since 18 Dec 2026 (D-089). The `v1` branch is from before the split, so it can't use the live database. Production is a separate, modular codebase, and its developers have a brief (D-077). Open question 30 has what is left to settle.
 - Answers from the data team and the client on the assumed columns (open question 20), rank population (21), dates (18), and the readings in question 28 (VNA AND/OR, Top Achievers Rule 15, the MDRT reward's Minimum TPC check). The Health categories (RAAP) wait for sign-off. Top 5 MDRT Builder is built (D-075), and its readings wait for the business (question 29).
 - Ask the data team about the join key (open question 16) and the metric store columns for TPC and IPR (open question 20).
 - Open questions 17 and 18 (PWP rookies and dates) are for the contest team.
