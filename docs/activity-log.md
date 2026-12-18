@@ -16,7 +16,9 @@ One entry per session, newest first.
 
 - **Live (`ff77812`):** backed up, moved the 4 contests on live, pushed to `main`. The site was unavailable for about 6 seconds. A restored copy of live afterwards matched the rehearsal row for row, and all 9 contests, 255 PAMB rules and 114 Both rules open. The local `contest_pamb_pbtb` database was moved the same way (backup in `ContestConfigurator-backups/`).
 
-**Next:** open question 32 for the data team (bulletin numbers per business); the developers' brief and diagrams 08 to 11 still describe the PAMB schema keeping contests for both.
+- **Documents:** diagrams 08 to 11 and the developers' brief now show three schemas, Both as a business of its own, and no shared register. The brief's suggested order moves the contests for both, turns the agent filter on and shows the switch in one release (step 6).
+
+**Next:** open question 32 for the data team (bulletin numbers per business); the user checks the live pages before the demo.
 
 ---
 
