@@ -592,5 +592,8 @@ The user asked why contests for both were kept in PAMB's schema. Claude had reco
 - **Moving the live data:** `npm run db:move-common` moved the contests marked COMMON (MDRT_01, PC_2027, PRUMDA_2027 and PWP_2027) to `pamb_pbtb`. It kept their ids and copied every rule they use or read, with all versions, as well as PAMB's catalogue and lists and the contests' files. The rules stay in PAMB too. Migration 008 won't run while a schema still has COMMON contests, so the mark can't be lost.
 - **The export** no longer has `scope`, and `business` says which of the three it is.
 
-The user also asked to update the live site, so they can show the developers how it should look.
+The user also asked to update the live site, so they can show the developers how it should look. It went live on 18 Dec 2026 (`ff77812`):
+
+- **Order:** back up, move the contests (`db:move-common`, which leaves the other schemas alone, so the old build kept working), then push. The new build ran 008 when it started. The site was unavailable for about 6 seconds.
+- **Backups:** `/Users/fahadcg/Projects/ContestConfigurator-backups/live-before-pamb-pbtb-move-2026-12-18.sql` (going back: restore it and deploy `cbbd10a`) and `live-after-pamb-pbtb-move-2026-12-18.sql`. A copy of the "after" dump matched the rehearsal row for row, and every contest export matched.
 

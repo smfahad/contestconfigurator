@@ -14,6 +14,8 @@ One entry per session, newest first.
 - Tested on a fresh backup of live (`live-before-pamb-pbtb-schema-2026-12-18.sql`): every export matched the old code's apart from the business, the scope and one comment; PAMB's rules, catalogue and lists and all of PBTB were unchanged; fresh seeds for one business, two and Malaysia; API checks including 600 mixed requests; and the pages in the browser.
 - Live has a ninth contest since 16 Dec: a blank Draft with no name or bulletin number. It wasn't marked for both, so it stays in PAMB.
 
+- **Live (`ff77812`):** backed up, moved the 4 contests on live, pushed to `main`. The site was unavailable for about 6 seconds. A restored copy of live afterwards matched the rehearsal row for row, and all 9 contests, 255 PAMB rules and 114 Both rules open. The local `contest_pamb_pbtb` database was moved the same way (backup in `ContestConfigurator-backups/`).
+
 **Next:** open question 32 for the data team (bulletin numbers per business); the developers' brief and diagrams 08 to 11 still describe the PAMB schema keeping contests for both.
 
 ---
