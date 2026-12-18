@@ -10,7 +10,7 @@ One entry per session, newest first.
 
 **Done (D-089):**
 - `pamb_pbtb` is a business in Malaysia's settings, with no agent filter and the label Both. The scope column, the "Who is this contest for?" question, the Both view and the shared register are gone (migration 008). Bulletin numbers are unique within a business.
-- `npm run db:move-common` moves COMMON contests to the business for both, with copies of their rules (every version, and every rule they read), the catalogue, lists and files. The Malaysia seed uses the same function.
+- `npm run db:move-common` moves COMMON contests to the business for both, with copies of their rules (every version, and every rule they read), the catalogue, lists and files. The Malaysia seed uses the same function. It leaves 008 to the new build, so the old build keeps working until the switch.
 - Tested on a fresh backup of live (`live-before-pamb-pbtb-schema-2026-12-18.sql`): every export matched the old code's apart from the business, the scope and one comment; PAMB's rules, catalogue and lists and all of PBTB were unchanged; fresh seeds for one business, two and Malaysia; API checks including 600 mixed requests; and the pages in the browser.
 - Live has a ninth contest since 16 Dec: a blank Draft with no name or bulletin number. It wasn't marked for both, so it stays in PAMB.
 

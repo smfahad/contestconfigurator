@@ -6,10 +6,11 @@ import { moveContests } from './move-contests.ts';
 /*
  * One-off, for databases from before D-089 (npm run db:move-common): contests marked COMMON in the
  * home business move to the market's business for contests that cover every business (the one with
- * no agents setting, such as Malaysia's PAMB_PBTB), with copies of their rules. Then every schema is
- * brought up to date, which removes the scope column and the shared bulletin register.
- * It is a dry run unless --apply is given. Back the database up first: builds from before D-089
- * stop working once it's applied.
+ * no agents setting, such as Malaysia's PAMB_PBTB), with copies of their rules. It is a dry run
+ * unless --apply is given. Back the database up first.
+ * It leaves the other schemas as they are, so a build from before D-089 keeps working until the new
+ * one starts: starting it (or npm run db:migrate) runs 008, which removes the scope column and the
+ * shared bulletin register.
  */
 const apply = process.argv.includes('--apply');
 const target = market.businesses.length > 1 ? market.businesses.find(b => !b.agents) : undefined;
@@ -36,7 +37,7 @@ try {
     console.log(`  with ${out.rules} rules (${out.versions} versions) and ${out.files} files${out.catalogue ? `, and a copy of ${home.code}'s catalogue and lists` : ''}`);
     await c.query(apply ? 'COMMIT' : 'ROLLBACK');
   }
-  if (apply) console.log(`Migrations: ${(await migrate()).join(', ') || 'already up to date'}`);
+  if (apply) console.log('Start the new build, or run npm run db:migrate, to finish: it removes the scope column and the shared register.');
 } catch (e) {
   await c.query('ROLLBACK').catch(() => {});
   throw e;
