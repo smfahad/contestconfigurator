@@ -102,10 +102,10 @@ test('the result also has every rule result, the agent columns the rules read an
   assert.equal(new Set(cols2).size, cols2.length);
 });
 
-test("only a one-business contest filters agents, once, before anything reads them (D-076)", () => {
-  const run = (scope: any, column = true) => {
+test("only a one-business contest filters agents, once, before anything reads them (D-076, D-089)", () => {
+  const run = (business: string, column = true) => {
     const { doc, catalogue } = testContest();
-    doc.contest.scope = scope;
+    doc.contest.business = business;
     if (column) catalogue.tables.find(t => t.role === 'AGENT')!.fields.push({ name: 'BUSINESSUNITNAME', label: 'Business unit', type: 'ENUM', values: [] } as any);
     return contestPy(doc, catalogue, MALAYSIA);
   };
@@ -115,20 +115,19 @@ test("only a one-business contest filters agents, once, before anything reads th
     assert.equal(py.split(filter(s)).length, 2);
     assert.ok(py.indexOf(filter(s)) < py.indexOf('members = agents'));
   }
-  assert.doesNotMatch(run('COMMON'), /agents\.where\(F\.col\("BUSINESSUNITNAME"\)/);
-  assert.match(run(null), /^#   - Who the contest is for .* is not set/m);
-  assert.match(run('PAMB', false), /^#   - The contest is PAMB only, but no agent table in the catalogue has a BUSINESSUNITNAME column/m);
+  assert.doesNotMatch(run('PAMB_PBTB'), /agents\.where\(F\.col\("BUSINESSUNITNAME"\)/);
+  assert.match(run('PAMB_PBTB'), /# PAMB and PBTB contest: agents of every business \(PAMB, PBTB\)/);
+  assert.match(run('PAMB', false), /^#   - The contest is for PAMB only, but no agent table in the catalogue has a BUSINESSUNITNAME column/m);
 });
 
 test("the pipeline filters agents by the market's own column and value, and not at all with one business (D-085)", () => {
-  const run = (market: typeof ONE, scope: string) => {
+  const run = (market: typeof ONE, business: string) => {
     const { doc, catalogue } = testContest();
-    Object.assign(doc.contest, { business: market.businesses[0].code, scope });
+    doc.contest.business = business;
     catalogue.tables.find(t => t.role === 'AGENT')!.fields.push({ name: 'COMPANY', label: 'Company', type: 'ENUM', values: [] } as any);
     return contestPy(doc, catalogue, market);
   };
   assert.match(run(TWO, 'SOUTH'), /# SOUTH only: .*\nagents = agents\.where\(F\.col\("COMPANY"\) == "S01"\)/);
-  assert.match(run(TWO, 'COMMON'), /# NORTH and SOUTH contest: agents of both businesses/);
   assert.doesNotMatch(run(ONE, 'SOLO'), /agents = agents\.where|SOLO only|SOLO contest/);
   for (const m of [ONE, TWO]) assert.doesNotMatch(run(m, m.businesses[0].code), /PAMB|PBTB|BUSINESSUNITNAME/);
 });

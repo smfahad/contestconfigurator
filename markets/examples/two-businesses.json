@@ -6,7 +6,6 @@
       "code": "NORTH",
       "name": "The northern business",
       "schema": "north_contests",
-      "keeps_common": true,
       "agents": { "column": "COMPANY", "value": "N01" }
     },
     {

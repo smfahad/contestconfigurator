@@ -1,5 +1,5 @@
 import type { Catalogue, DependsOn, Issue, PublishedRule, Purpose, RuleDefinition, RuleKind, RulePart, ValueType } from '@cc/rule-engine';
-import type { ContestDoc, ContestScope, FileRef, StatusCode, StepIssue, Tab } from '@cc/contest';
+import type { ContestDoc, FileRef, StatusCode, StepIssue, Tab } from '@cc/contest';
 import { apiUrl } from './business.tsx';
 
 /* Typed calls to the API. Errors come back as ApiError with the server's message. */
@@ -58,7 +58,7 @@ export interface RuleDetail {
 }
 export interface RuleSave { name: string; output_column: string; description: string; purpose: Purpose; definition: RuleDefinition }
 
-export interface ContestListRow { id: string; scope: ContestScope | null; bulletin_number: string | null; name: string; start_date: string | null; end_date: string | null; status: StatusCode; tab: Tab; updated_at: string }
+export interface ContestListRow { id: string; bulletin_number: string | null; name: string; start_date: string | null; end_date: string | null; status: StatusCode; tab: Tab; updated_at: string }
 /** Display details for a pinned rule version */
 export interface RuleInfo {
   rule_version_id: string; rule_id: string; rule_no: number; name: string; output_column: string; version: number;

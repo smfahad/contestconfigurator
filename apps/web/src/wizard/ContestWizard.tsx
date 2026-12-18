@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Link, useNavigate } from '../links.tsx';
-import { COMMON, STEPS, TABS, emptyDoc, normaliseConfig, scopeFor, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
+import { STEPS, TABS, emptyDoc, normaliseConfig, tabFor, validateStep, type ContestDoc, type StatusCode, type StepIssue, type StepKey } from '@cc/contest';
 import { api, ApiIssues, type ContestDetail, type RuleInfo } from '../api.ts';
-import { apiUrl, business, listUrl, scopeText, setupLabel, severalBusinesses, viewOf } from '../business.tsx';
+import { BusinessTag, apiUrl, business, setupLabel, severalBusinesses } from '../business.tsx';
 import { CodePane, Loading, Modal, useConfirm, useLoad, useToast } from '../ui.tsx';
 import { WizardProvider } from './parts.tsx';
 import { ContentStep, EligibilityStep, MetricsStep, OverviewStep, PreviewStep, RewardsStep } from './steps.tsx';
@@ -25,7 +25,7 @@ export function ContestWizard() {
   const confirm = useConfirm();
   const [id, setId] = useState<string | null>(params.id || null);
   const [detail, setDetail] = useState<Omit<ContestDetail, 'doc' | 'rule_info'> | null>(null);
-  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : { ...emptyDoc(), scope: scopeFor(business, search.get('for') === 'both' ? COMMON : null) });
+  const [doc, setDoc] = useState<ContestDoc | null>(params.id ? null : emptyDoc());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [info, setInfo] = useState<Record<string, RuleInfo>>({});
   const [, setTick] = useState(0);
@@ -60,7 +60,7 @@ export function ContestWizard() {
     };
   }, [info, lovs.data]);
 
-  if (loadError) return <div className="error-box">{loadError}{severalBusinesses ? ` in ${business.code}. It may belong to another business, or have been deleted.` : '. It may have been deleted.'} <Link to="/contests">Go to Contest Setup</Link></div>;
+  if (loadError) return <div className="error-box">{loadError}{severalBusinesses ? ` in ${business.label}. It may belong to another business, or have been deleted.` : '. It may have been deleted.'} <Link to="/contests">Go to Contest Setup</Link></div>;
   if (!doc || !lovs.data || !rules.data) return <Loading error={lovs.error || rules.error} />;
 
   const status: StatusCode = detail?.status || 'DRAFT';
@@ -93,7 +93,7 @@ export function ContestWizard() {
       return cid;
     } catch (e: any) { toast(e.message); return null; } finally { setBusy(false); }
   }
-  const list = (tab?: string) => listUrl(viewOf(doc!.scope), tab);
+  const list = (tab?: string) => `/contests${tab ? `?tab=${tab}` : ''}`;
   async function saveExit() {
     if (readOnly) return nav(list(detail?.tab || 'DRAFT'));
     if (await save()) { toast('Saved as a draft'); nav(list('DRAFT')); }
@@ -150,7 +150,6 @@ export function ContestWizard() {
 
   const View = STEP_VIEW[current];
   const tabLabel = TABS.find(t => t[0] === detail?.tab)?.[1];
-  const scope = scopeFor(business, doc.scope);
   const title = id ? doc.name || 'Untitled contest' : 'New Contest';
 
   return (
@@ -158,12 +157,12 @@ export function ContestWizard() {
       doc, changed, readOnly, err: p => shown.get(p), lovs: lovs.data.lists, rules: rules.data, reloadRules: rules.reload,
       info, addInfo: i => setInfo(x => ({ ...x, [i.rule_version_id]: i })),
     }}>
-      <span className="crumbs"><Link to={list()}>{setupLabel(viewOf(doc.scope))}</Link> &gt; <span>{title}</span></span>
+      <span className="crumbs"><Link to={list()}>{setupLabel()}</Link> &gt; <span>{title}</span></span>
       <div className="page-head">
         <div>
           <div className="row" style={{ gap: 12 }}>
             <h1 className="page-title">{title}</h1>
-            {scope && severalBusinesses && <span className="biz-tag">{scopeText(scope).label}</span>}
+            <BusinessTag />
           </div>
           {id && <div className="row"><span className={`badge ${status === 'APPROVED' ? 'ok' : 'warn'}`}>{tabLabel}</span>{dirty && <span className="sub">Unsaved changes</span>}</div>}
         </div>

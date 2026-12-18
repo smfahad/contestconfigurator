@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { computeStages, type DependsOn } from '@cc/rule-engine';
 import {
-  contestPy, derivedColumn, normaliseConfig, routeLabel, ruleRefs, scopeFor, tabFor, validateAll,
+  contestPy, derivedColumn, normaliseConfig, routeLabel, ruleRefs, tabFor, validateAll,
   type BusinessInfo, type ContestConfig, type PipelineDoc, type ContestDoc, type RuleFacts, type ValidationContext,
 } from '@cc/contest';
 import { HttpError, one, q, type Db } from '../db.ts';
@@ -13,7 +13,6 @@ import { engineContext } from '../library.ts';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null);
 const body = z.object({
-  scope: z.string().nullable().default(null),
   bulletin_number: z.string().trim().max(40).default(''),
   name: z.string().trim().max(160).default(''),
   start_date: date,
@@ -27,12 +26,12 @@ const body = z.object({
 
 // The list tabs follow today's date where the business runs (D-018)
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: market.time_zone }).format(new Date());
-const COLUMNS = `id, scope, bulletin_number, name, start_date, end_date, visible_until, submission_different, submission_start_date,
+const COLUMNS = `id, bulletin_number, name, start_date, end_date, visible_until, submission_different, submission_start_date,
   submission_end_date, status, config, submitted_at, approved_at, rejection_comment, created_at, updated_at`;
 
 function toDoc(row: any): ContestDoc {
   return {
-    scope: row.scope, bulletin_number: row.bulletin_number || '', name: row.name || '', start_date: row.start_date, end_date: row.end_date,
+    bulletin_number: row.bulletin_number || '', name: row.name || '', start_date: row.start_date, end_date: row.end_date,
     visible_until: row.visible_until, submission_different: row.submission_different,
     submission_start_date: row.submission_start_date, submission_end_date: row.submission_end_date,
     config: normaliseConfig(row.config),
@@ -66,30 +65,29 @@ async function draftOrFail(db: Db, id: string) {
   return row;
 }
 
-const numberTaken = (n: string, business?: string) =>
-  new HttpError(409, `Bulletin number ${n} is already used by another contest${business ? ` in ${business}` : ''}`);
+// Unique within the business only: another business may use the same number for its own contest (D-089)
+const numberTaken = (n: string, business: BusinessInfo) =>
+  new HttpError(409, `Bulletin number ${n} is already used by another ${business.label} contest`);
 
 async function save(db: Db, business: BusinessInfo, id: string | null, raw: unknown) {
   const b = body.parse(raw);
   const config = normaliseConfig(b.config as Partial<ContestConfig>);
-  // The register covers every business, so a number is only ever used once (D-020, D-077)
-  const clash = b.bulletin_number && await one(db, `SELECT business FROM shared.contest_register
-    WHERE lower(bulletin_number) = lower($1) AND contest_id IS DISTINCT FROM $2`, [b.bulletin_number, id]);
-  if (clash) throw numberTaken(b.bulletin_number, market.businesses.find(m => m.schema === clash.business.toLowerCase())?.code);
+  const clash = b.bulletin_number && await one(db, `SELECT 1 FROM contest
+    WHERE lower(bulletin_number) = lower($1) AND id IS DISTINCT FROM $2`, [b.bulletin_number, id]);
+  if (clash) throw numberTaken(b.bulletin_number, business);
   const vals = [b.bulletin_number, b.name, b.start_date, b.end_date, b.visible_until, b.submission_different,
-    b.submission_different ? b.submission_start_date : null, b.submission_different ? b.submission_end_date : null, JSON.stringify(config),
-    scopeFor(business, b.scope)];
+    b.submission_different ? b.submission_start_date : null, b.submission_different ? b.submission_end_date : null, JSON.stringify(config)];
   let cid = id;
-  // Two people saving the same number at once both pass the check above; the register's index stops the second
-  const taken = (e: any) => { throw e.constraint === 'contest_register_number_key' ? numberTaken(b.bulletin_number) : e; };
+  // Two people saving the same number at once both pass the check above; the index stops the second
+  const taken = (e: any) => { throw e.constraint === 'contest_bulletin_number_key' ? numberTaken(b.bulletin_number, business) : e; };
   if (!cid) {
     cid = (await one(db, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different,
-        submission_start_date, submission_end_date, config, scope) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`, vals).catch(taken)).id;
+        submission_start_date, submission_end_date, config) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, vals).catch(taken)).id;
   } else {
     await draftOrFail(db, cid);
     await q(db, `UPDATE contest SET bulletin_number = $1, name = $2, start_date = $3, end_date = $4, visible_until = $5,
-        submission_different = $6, submission_start_date = $7, submission_end_date = $8, config = $9, scope = $10, updated_at = now()
-      WHERE id = $11`, [...vals, cid]).catch(taken);
+        submission_different = $6, submission_start_date = $7, submission_end_date = $8, config = $9, updated_at = now()
+      WHERE id = $10`, [...vals, cid]).catch(taken);
   }
   // Keep contest_rule in step with config, so the rule library knows what's in use
   await q(db, 'DELETE FROM contest_rule WHERE contest_id = $1', [cid]);
@@ -139,7 +137,7 @@ async function exportDoc(pool: Db, business: BusinessInfo, id: string) {
   return {
     schema_version: 1,
     contest: {
-      id, business: business.code, scope: doc.scope, bulletin_number: doc.bulletin_number, name: doc.name, status: row.status,
+      id, business: business.code, bulletin_number: doc.bulletin_number, name: doc.name, status: row.status,
       start_date: doc.start_date, end_date: doc.end_date, visible_until: doc.visible_until,
       // Equal to the contest period when the submission period isn't different (D-017)
       submission_start_date: effective(doc.submission_start_date, doc.start_date),
@@ -162,7 +160,7 @@ export default async function contestRoutes(app: FastifyInstance) {
   app.get('/contests/:business', async req => {
     const { pool } = req.db;
     const t = today();
-    const rows = await q(pool, `SELECT id, scope, bulletin_number, name, start_date, end_date, status, updated_at FROM contest
+    const rows = await q(pool, `SELECT id, bulletin_number, name, start_date, end_date, status, updated_at FROM contest
       ORDER BY start_date DESC NULLS FIRST, updated_at DESC`);
     return rows.map(r => ({ ...r, tab: tabFor(r.status, r.start_date, r.end_date, t) }));
   });

@@ -1,7 +1,6 @@
 import pg from 'pg';
-import { COMMON, scopeText } from '@cc/contest';
 import { checkMarket, closeDatabases, databases, homeDb, migrate, needsSplit, one, q } from '../db.ts';
-import { home, market } from '../market.ts';
+import { home } from '../market.ts';
 import { copyCatalogue } from './copy-catalogue.ts';
 
 /*
@@ -40,11 +39,6 @@ try {
     console.log(`Migrations: ${(await migrate()).join(', ') || 'already up to date'}`);
     for (const { business, tx } of databases.filter(d => d !== homeDb))
       console.log(await tx(copyCatalogue) ? `${business.code} has a copy of ${home.code}'s catalogue and lists` : `${business.code} already had a catalogue, so it was left alone`);
-    if (home.scopes.length === 1) await q(homeDb.pool, 'UPDATE contest SET scope = $1 WHERE scope IS NULL', [home.code]);
-    else {
-      const unset = await one(homeDb.pool, 'SELECT count(*)::int AS n FROM contest WHERE scope IS NULL');
-      console.log(`${unset.n} ${home.code} contests need someone to choose ${scopeText(market, COMMON).label}, or ${scopeText(market, home.code).label}`);
-    }
   }
 } catch (e) {
   await c.query('ROLLBACK').catch(() => {});

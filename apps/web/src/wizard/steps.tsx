@@ -4,7 +4,6 @@ import {
   type Milestone, type RewardDefinition,
 } from '@cc/contest';
 import { NumInput } from '../rule-editor/Builder.tsx';
-import { business, scopeText, severalBusinesses } from '../business.tsx';
 import { useConfirm } from '../ui.tsx';
 import { F, FileDrop, LovSelect, MultiSelect, PATHS, RuleSelect, SvgIcon, WCard, useWizard, type Option } from './parts.tsx';
 
@@ -32,22 +31,10 @@ const useSegmentOptions = (): Option[] => useWizard().doc.config.segments.map(s 
 export function OverviewStep() {
   const { doc: d, changed, readOnly } = useWizard();
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => { d[k] = v; changed(); };
-  const { scopes } = business;
   return (
     <div className="box">
-      {/* Only the home business has a choice, such as PAMB: PBTB's contests are always PBTB only (D-076) */}
-      {severalBusinesses && <F label="Who is this contest for?" required={scopes.length > 1} path="scope">
-        {scopes.length > 1 ? (
-          <div className="radios" role="radiogroup" aria-label="Who is this contest for?">
-            {scopes.map(v => (
-              <label key={v}><input type="radio" name="scope" checked={d.scope === v} disabled={readOnly} onChange={() => set('scope', v)} />
-                <span>{scopeText(v).label} <span className="muted">({scopeText(v).help})</span></span></label>
-            ))}
-          </div>
-        ) : <p className="fixed-value">{scopeText(scopes[0]).label} <span className="muted">({scopeText(scopes[0]).help})</span></p>}
-      </F>}
       <div className="grid3">
-        <F label="Bulletin Number" required path="bulletin_number" help="Letters, numbers, - and _. Must be unique.">
+        <F label="Bulletin Number" required path="bulletin_number" help="Letters, numbers, - and _. Must be unique in this business.">
           <TextInput label="Bulletin Number" placeholder="Enter Bulletin Number" value={d.bulletin_number} maxLength={40} onChange={v => set('bulletin_number', v)} />
         </F>
         <F label="Contest Name" required path="name">

@@ -6,19 +6,21 @@ The same code runs in every market. Each market has its own deployment and datab
 |---|---|
 | `name` | The market's name. |
 | `time_zone` | Which day counts as "today" for the Scheduled, Ongoing and Ended tabs. |
-| `businesses` | One entry per business. The first one opens by default, unless another has `keeps_common`. |
+| `businesses` | One entry per business, each with its own schema. The first one opens by default. |
 
 Each business has:
 
 | Setting | What it is |
 |---|---|
-| `code` | Short name on screen, what a contest's `scope` saves, and (in lower case) what addresses use: `/contests/pamb`. Capitals, numbers and `_`, and not `COMMON`. Don't change it once there are contests. |
+| `code` | Short name, and (in lower case) what addresses use: `/contests/pamb`. Capitals, numbers and `_`. Don't change it once there are contests. |
+| `label` | Optional. What the switch and page labels show, if not the code: Malaysia's `PAMB_PBTB` shows as Both. |
 | `name` | Full name. |
 | `schema` | Its PostgreSQL schema. Created the first time the app starts. Never sent to the browser. |
-| `keeps_common` | `true` on the one business that keeps contests for every business. Leave it out everywhere if contests are never shared. |
-| `agents` | The agent table column and value that pick out this business's agents. Needed when there is more than one business. |
+| `agents` | The agent table column and value that pick out this business's agents. Leave it out for every agent: with one business, or on one entry for contests that cover every business. |
 
-With one business there is no switch, and nobody is asked who a contest is for.
+With one business there is no switch.
+
+**Contests for several businesses** are a business of their own (D-089). Malaysia lists `PAMB_PBTB` with its own schema and no `agents`, so its contests cover every agent. A market that doesn't want one leaves it out: PLAI could list just its two businesses, and PLUK has one.
 
 **To add a market:** copy a file from `examples/`, fill it in, set `MARKET` and `DATABASE_URL`, and start the app. It creates the schemas. Then load that market's own catalogue, lists and rules.
 

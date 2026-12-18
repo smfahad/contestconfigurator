@@ -19,6 +19,7 @@
     "test": "npm run test --workspaces --if-present",
     "db:refresh": "npm run refresh -w @cc/api --",
     "db:load-contest": "npm run load-contest -w @cc/api --",
+    "db:move-common": "npm run move-common -w @cc/api --",
     "db:split": "npm run split -w @cc/api --"
   },
   "devDependencies": {

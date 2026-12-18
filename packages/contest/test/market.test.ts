@@ -1,35 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { businessFor, homeBusiness, publicMarket, readMarket, scopeFor, scopeText } from '../src/index.ts';
+import { businessFor, homeBusiness, publicMarket, readMarket } from '../src/index.ts';
 import { MALAYSIA, ONE, TWO, rawMarket } from './markets.ts';
 
-test("Malaysia's settings give the businesses, choices and labels it had before they moved out of the code (D-085)", () => {
-  assert.deepEqual(MALAYSIA.businesses.map(b => [b.code, b.schema, b.scopes]), [['PAMB', 'pamb', ['COMMON', 'PAMB']], ['PBTB', 'pbtb', ['PBTB']]]);
-  assert.deepEqual(scopeText(MALAYSIA, 'COMMON'), { label: 'PAMB and PBTB', help: 'agents of both businesses' });
-  assert.deepEqual(scopeText(MALAYSIA, 'PAMB'), { label: 'PAMB only', help: 'PBTB agents are left out' });
+test("Malaysia has one schema per business, and a business of its own for contests that cover both (D-089)", () => {
+  assert.deepEqual(MALAYSIA.businesses.map(b => [b.code, b.label, b.schema, b.agents?.value ?? null]),
+    [['PAMB', 'PAMB', 'pamb', 'PAMB'], ['PBTB', 'PBTB', 'pbtb', 'PBTB'], ['PAMB_PBTB', 'Both', 'pamb_pbtb', null]]);
+  assert.equal(homeBusiness(MALAYSIA).code, 'PAMB');
 });
 
-test('with one business there is nothing to choose, even if it is marked as keeping common contests', () => {
-  assert.equal(scopeFor(ONE.businesses[0], null), 'SOLO');
-  const raw = rawMarket('examples/one-business');
-  raw.businesses[0].keeps_common = true;
-  assert.deepEqual(readMarket(raw).businesses[0].scopes, ['SOLO']);
+test('a market lists only the businesses it has: one, two, or two and a combined one', () => {
+  assert.deepEqual(ONE.businesses.map(b => [b.code, b.agents]), [['SOLO', null]]);
+  assert.deepEqual(TWO.businesses.map(b => b.code), ['NORTH', 'SOUTH']);
+  assert.equal(homeBusiness(TWO).code, 'NORTH');
 });
 
 test("the browser never gets a schema, and an address names a business by its code, not its schema", () => {
   assert.doesNotMatch(JSON.stringify(publicMarket(TWO)), /schema|_contests|time_zone/);
   for (const v of ['south', 'SOUTH']) assert.equal(businessFor(TWO, v)!.code, 'SOUTH');
   for (const v of ['south_contests', 'COMMON', 'both', '', undefined, ['north', 'south']]) assert.equal(businessFor(TWO, v), null);
-});
-
-test('the home business is the one that keeps common contests, or the first', () => {
-  const raw = rawMarket('examples/two-businesses');
-  raw.businesses.reverse();
-  assert.equal(homeBusiness(readMarket(raw)).code, 'NORTH');
-  raw.businesses.forEach((b: any) => { delete b.keeps_common; });
-  const m = readMarket(raw);
-  assert.equal(homeBusiness(m).code, 'SOUTH');
-  assert.ok(m.businesses.every(b => b.scopes.length === 1));
+  assert.equal(businessFor(MALAYSIA, 'pamb_pbtb')!.label, 'Both');
 });
 
 test('settings that would break an address or a query are refused, with the reason', () => {
@@ -40,11 +30,15 @@ test('settings that would break an address or a query are refused, with the reas
   };
   bad(m => { m.businesses[0].schema = 'x; DROP SCHEMA y'; }, /NORTH: schema must be/);
   bad(m => { m.businesses[0].schema = 'shared'; }, /NORTH: schema must be/);
-  bad(m => { m.businesses[0].code = 'COMMON'; }, /COMMON: code must be/);
+  bad(m => { m.businesses[0].code = 'North'; }, /North: code must be/);
   bad(m => { m.businesses[1].schema = m.businesses[0].schema; }, /same schema/);
-  bad(m => { m.businesses[1].keeps_common = true; }, /only one business/);
-  bad(m => { delete m.businesses[1].agents; }, /SOUTH: agents needs/);
+  bad(m => { m.businesses[0].label = ' '; }, /NORTH: label must be/);
+  // One business without agents covers everyone; two would mean a filter was forgotten
+  bad(m => { delete m.businesses[0].agents; delete m.businesses[1].agents; }, /only one business can leave out agents/);
   bad(m => { m.time_zone = 'Nowhere'; }, /time_zone/);
   bad(m => { m.businesses = []; }, /at least one business/);
   assert.throws(() => readMarket(null), /name is missing/);
+  const ok = rawMarket('examples/two-businesses');
+  delete ok.businesses[1].agents;
+  assert.equal(readMarket(ok).businesses[1].agents, null);
 });

@@ -34,7 +34,7 @@ function open(business: BusinessSettings): BusinessDb {
 }
 /** One per business in the market's settings (D-085), in their order */
 export const databases = market.businesses.map(open);
-/** The database of the business the app opens in, which also keeps contests for every business */
+/** The database of the business the app opens in: the first in the settings */
 export const homeDb = databases.find(d => d.business === home)!;
 export const closeDatabases = () => Promise.all(databases.map(d => d.pool.end()));
 
@@ -79,24 +79,39 @@ export async function checkMarket(c: Db) {
 }
 
 /**
- * Brings every schema up to date: the shared one first, then each business from the same files.
+ * Brings each business's schema up to date from the same files (all of them, or just `only`).
  * Each schema keeps its own history, and any failure stops the start, so they never drift apart.
  * It won't touch a database whose tables are still in `public`: moving them is a step to run on
  * purpose (npm run db:split).
  */
-export async function migrate() {
+export async function migrate(only?: BusinessSettings[]) {
+  const list = only ?? market.businesses;
   const c = new pg.Client({ connectionString: DIRECT_URL });
   await c.connect();
+  let needShared: boolean;
   try {
     await checkMarket(c);
     if (await needsSplit(c)) throw new Error('This database has not been split into one schema per business yet. Back it up, then run: npm run db:split -- --apply');
-    for (const s of ['shared', ...market.businesses.map(b => b.schema)]) await c.query(`CREATE SCHEMA IF NOT EXISTS ${s}`);
+    for (const b of list) await c.query(`CREATE SCHEMA IF NOT EXISTS ${b.schema}`);
+    // 006 puts a trigger on contest that writes to shared.contest_register (D-077), and 008 removes
+    // both (D-089). A schema that hasn't had 006 yet, such as a new one, needs that table until then.
+    needShared = false;
+    for (const b of list) if (!(await applied(c, b.schema)).has('006_contest_scope.sql')) needShared = true;
+    if (needShared) await c.query('CREATE SCHEMA IF NOT EXISTS shared');
   } finally {
     await c.end();
   }
-  const applied = await migrateSchema('shared', 'shared/');
-  for (const b of market.businesses) applied.push(...await migrateSchema(b.schema, ''));
-  return applied;
+  const out = needShared ? await migrateSchema('shared', 'shared/') : [];
+  for (const b of list) out.push(...await migrateSchema(b.schema, ''));
+  // Once every business is past 008, nothing uses the register (D-089)
+  if (!only) await q(homeDb.pool, 'DROP SCHEMA IF EXISTS shared CASCADE');
+  return out;
+}
+
+/** The migrations a schema has had, if it has any */
+async function applied(c: Db, schema: string) {
+  const has = await one(c, 'SELECT to_regclass($1) AS t', [`${schema}.schema_migrations`]);
+  return new Set(has.t ? (await q<{ name: string }>(c, `SELECT name FROM ${schema}.schema_migrations`)).map(r => r.name) : []);
 }
 
 /** Applies migrations/<folder>*.sql to one schema in name order, once each */

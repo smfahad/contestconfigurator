@@ -1,6 +1,7 @@
 import { sampleCatalogue, sampleRules } from '@cc/rule-engine';
-import { emptyReward, emptyRoute, newId, ruleRefs, scopeFor, type ContestConfig } from '@cc/contest';
+import { emptyReward, emptyRoute, newId, ruleRefs, type ContestConfig } from '@cc/contest';
 import { checkMarket, closeDatabases, databases, homeDb, migrate, one, q } from '../db.ts';
+import { moveContests } from './move-contests.ts';
 import { home, market, marketId } from '../market.ts';
 import { copyCatalogue } from './copy-catalogue.ts';
 import { publishRule, refreshCombined } from '../library.ts';
@@ -15,8 +16,9 @@ import { loadTopAchievers } from './contests/top-achievers-2026.ts';
  * Loads example data: the catalogue, lists of values, the rules from Contest Column.xlsx (each
  * complete, D-066), and an MDRT 2026 contest filled in through every wizard step. In
  * Malaysia, then the contests built from its user stories (scripts/contests), with their catalogue
- * additions and rules. All of that goes to the home business. Any other business starts with a copy
- * of the catalogue and lists, and no rules or contests (D-076).
+ * additions and rules. All of that goes to the home business, except the contests for both businesses,
+ * which move to the business for both with copies of their rules (D-089). Any other business starts
+ * with a copy of the catalogue and lists, and no rules or contests (D-076).
  *   npm run db:seed    only when the database is empty
  *   npm run db:reset   wipes everything first
  */
@@ -136,8 +138,8 @@ await tx(async c => {
     total_rewards: 'HIGHEST',
     content: { logo: null, brochure: null, notes: 'Example contest built from Contest Column.xlsx.' },
   };
-  const contest = await one(c, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different, config, scope)
-    VALUES ('765', 'MDRT 2026', '2026-01-01', '2026-12-31', '2027-03-31', false, $1, $2) RETURNING id`, [JSON.stringify(config), scopeFor(home, null)]);
+  const contest = await one(c, `INSERT INTO contest (bulletin_number, name, start_date, end_date, visible_until, submission_different, config)
+    VALUES ('765', 'MDRT 2026', '2026-01-01', '2026-12-31', '2027-03-31', false, $1) RETURNING id`, [JSON.stringify(config)]);
   for (const { usage, ref: r } of ruleRefs(config))
     await q(c, 'INSERT INTO contest_rule (contest_id, usage, rule_id, rule_version_id) VALUES ($1, $2, $3, $4)', [contest.id, usage, r.rule_id, r.rule_version_id]);
 
@@ -152,8 +154,10 @@ await tx(async c => {
     await loadPresidentsClub(c);
     // Their catalogue additions change how earlier rules' combined code reads the agent tables
     await refreshCombined(c);
-    // Their stories cover PAMB and PBTB agents. The others stay unset: it's the contest team's call (open question 30).
-    await q(c, "UPDATE contest SET scope = 'COMMON' WHERE bulletin_number IN ('PRUMDA_2027', 'PWP_2027', 'PC_2027')");
+    // Their stories cover PAMB and PBTB agents, so they go to the business for both, with their rules (D-089)
+    const both = market.businesses.find(b => !b.agents && b !== home);
+    const ids = (await q(c, "SELECT id FROM contest WHERE bulletin_number IN ('PRUMDA_2027', 'PWP_2027', 'PC_2027')")).map(r => r.id);
+    if (both) await moveContests(c, home.schema, both.schema, ids);
   }
 });
 const others = databases.filter(d => d !== homeDb);

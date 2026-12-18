@@ -6,7 +6,6 @@
       "code": "PAMB",
       "name": "Prudential Assurance Malaysia Berhad",
       "schema": "pamb",
-      "keeps_common": true,
       "agents": { "column": "BUSINESSUNITNAME", "value": "PAMB" }
     },
     {
@@ -14,6 +13,12 @@
       "name": "Prudential BSN Takaful Berhad",
       "schema": "pbtb",
       "agents": { "column": "BUSINESSUNITNAME", "value": "PBTB" }
+    },
+    {
+      "code": "PAMB_PBTB",
+      "label": "Both",
+      "name": "PAMB and PBTB",
+      "schema": "pamb_pbtb"
     }
   ]
 }

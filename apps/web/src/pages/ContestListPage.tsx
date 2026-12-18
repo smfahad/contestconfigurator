@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Link, useNavigate } from '../links.tsx';
+import { useNavigate } from '../links.tsx';
 import { TABS, type Tab } from '@cc/contest';
 import { api, type ContestListRow } from '../api.ts';
-import { BusinessSwitch, viewFor, viewOf } from '../business.tsx';
+import { BusinessSwitch, aboutBusiness } from '../business.tsx';
 import { Loading, useLoad } from '../ui.tsx';
 
 /** DD/MM/YYYY, as the screens show dates */
@@ -12,16 +12,14 @@ export const ddmmyyyy = (iso: string | null) => (iso ? iso.split('-').reverse().
 export function ContestListPage() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const view = viewFor(params.get('for') === 'both');
   const tab = (params.get('tab') as Tab) || 'DRAFT';
   const [q, setQ] = useState(params.get('q') || '');
   const contests = useLoad(() => api.contests(), []);
   const matches = (c: ContestListRow) => !q || `${c.bulletin_number} ${c.name}`.toLowerCase().includes(q.toLowerCase());
-  const mine = useMemo(() => (contests.data || []).filter(c => viewOf(c.scope) === view), [contests.data, view]);
-  const counts = useMemo(() => Object.fromEntries(TABS.map(([t]) => [t, mine.filter(c => c.tab === t).length])), [mine]);
-  const list = mine.filter(c => c.tab === tab).filter(matches);
-  // The home business and Both share one list, so a search that finds nothing in one can point to the other
-  const elsewhere = q ? (contests.data || []).find(c => viewOf(c.scope) !== view && matches(c)) : undefined;
+  const all = contests.data || [];
+  const counts = useMemo(() => Object.fromEntries(TABS.map(([t]) => [t, all.filter(c => c.tab === t).length])), [all]);
+  const list = all.filter(c => c.tab === tab).filter(matches);
+  const about = aboutBusiness();
 
   return (
     <>
@@ -29,15 +27,15 @@ export function ContestListPage() {
         <div>
           <div className="row" style={{ gap: 16 }}>
             <h1 className="page-title">Contest Setup</h1>
-            <BusinessSwitch view={view} />
+            <BusinessSwitch />
           </div>
-          {view.about && <p className="muted">{view.about}</p>}
+          {about && <p className="muted">{about}</p>}
         </div>
         <div className="row" style={{ gap: 12 }}>
           <button className="btn text" onClick={() => nav('/lovs')}>Lists of values</button>
           <button className="btn text" onClick={() => nav('/catalogue')}>Catalogue</button>
           <button className="btn outline lg" onClick={() => nav('/rules')}>Rule Library</button>
-          <button className="btn primary lg" onClick={() => nav(`/contests/new${view.both ? '?for=both' : ''}`)}>+&nbsp; New Contest</button>
+          <button className="btn primary lg" onClick={() => nav('/contests/new')}>+&nbsp; New Contest</button>
         </div>
       </div>
       <section className="panel">
@@ -59,15 +57,14 @@ export function ContestListPage() {
                 {list.map(c => (
                   <tr key={c.id} onClick={() => nav(`/contests/${c.id}`)}>
                     <td>{c.bulletin_number || <span className="muted">Not set</span>}</td>
-                    <td>{c.name || <span className="muted">Untitled contest</span>}{!c.scope && <> <span className="badge warn">Choose who it's for</span></>}</td>
+                    <td>{c.name || <span className="muted">Untitled contest</span>}</td>
                     <td>{ddmmyyyy(c.start_date)}</td>
                     <td>{ddmmyyyy(c.end_date)}</td>
                     <td><span className="chev" aria-hidden="true">›</span><span className="sr-only">Open {c.name}</span></td>
                   </tr>
                 ))}
                 {list.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', cursor: 'default' }}>
-                  {q ? 'No contests match your search.' : 'No contests here.'}
-                  {elsewhere && <> <Link to={`/contests/${elsewhere.id}`}>{elsewhere.name || elsewhere.bulletin_number}</Link> is under {viewOf(elsewhere.scope).label}.</>}</td></tr>}
+                  {q ? 'No contests match your search.' : 'No contests here.'}</td></tr>}
               </tbody>
             </table>
           </div>

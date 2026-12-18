@@ -1,4 +1,4 @@
-import { COMMON, businessFor, homeBusiness, scopeText as textFor, type BusinessInfo, type ContestScope, type Market } from '@cc/contest';
+import { businessFor, homeBusiness, type BusinessInfo, type Market } from '@cc/contest';
 
 /*
  * The market's businesses come from the API when the app loads (D-085), so the same build works in
@@ -33,42 +33,25 @@ export const withBusiness = (path: string, b: BusinessInfo = business) =>
 export const apiUrl = (path: string) => `/api${withBusiness(path)}`;
 
 if (!named) window.history.replaceState(null, '', withBusiness('/contests'));
-export const scopeText = (scope: ContestScope) => textFor(market, scope);
 
-/*
- * What the Contest Setup list can show (D-082). Contests for every business are kept with the home
- * business's, so Both is its list with only those contests, and its own option leaves them out.
- */
-interface View { label: string; business: BusinessInfo; both: boolean; about: string }
-const VIEWS: View[] = [
-  ...market.businesses.map(b => ({ label: b.code, business: b, both: false, about: severalBusinesses ? `Contests for ${b.code} agents only.` : '' })),
-  ...market.businesses.filter(b => b.scopes.includes(COMMON)).map(b => ({
-    label: market.businesses.length > 2 ? 'All' : 'Both', business: b, both: true, about: `Contests for ${scopeText(COMMON).label} agents.`,
-  })),
-];
-export const viewFor = (both: boolean): View =>
-  VIEWS.find(v => v.business === business && v.both === both) ?? VIEWS.find(v => v.business === business)!;
-export const viewOf = (scope: ContestScope | null): View => viewFor(scope === COMMON);
-/** "Contest Setup", with the list or business it's for when there's more than one */
-export const setupLabel = (view?: View) => `Contest Setup${severalBusinesses ? ` (${view?.label ?? business.code})` : ''}`;
+/** "Contest Setup", with the business when there's more than one */
+export const setupLabel = () => `Contest Setup${severalBusinesses ? ` (${business.label})` : ''}`;
+/** One line on whose agents a business's contests are for, shown under the switch */
+export const aboutBusiness = (b: BusinessInfo = business) => !severalBusinesses ? ''
+  : b.agents ? `Contests for ${b.label} agents only.`
+  : `Contests for agents of every business: ${market.businesses.filter(x => x.agents).map(x => x.label).join(' and ')}.`;
 
-/** The list a contest is in, so leaving a contest goes back to where it can be seen */
-export function listUrl(view: View, tab?: string) {
-  const p = new URLSearchParams({ ...(view.both && { for: 'both' }), ...(tab && { tab }) }).toString();
-  return `/contests${p && `?${p}`}`;
-}
-
-/** Sits by the Contest Setup heading. Switching loads the page from the start, so nothing from one business stays on screen in the other. */
-export function BusinessSwitch({ view }: { view: View }) {
-  if (VIEWS.length < 2) return null;
+/** Sits by the Contest Setup heading, one option per business (D-089). Switching loads the page from the start, so nothing from one business stays on screen in the other. */
+export function BusinessSwitch() {
+  if (!severalBusinesses) return null;
   return (
     <nav className="biz-switch" aria-label="Show contests for">
-      {VIEWS.map(v => v === view
-        ? <span key={v.label} className="on" aria-current="true" title={v.about}>{v.label}</span>
-        : <a key={v.label} href={withBusiness(listUrl(v), v.business)} title={v.about}>{v.label}</a>)}
+      {market.businesses.map(b => b === business
+        ? <span key={b.code} className="on" aria-current="true" title={b.name}>{b.label}</span>
+        : <a key={b.code} href={withBusiness('/contests', b)} title={b.name}>{b.label}</a>)}
     </nav>
   );
 }
 
-/** Says whose library, catalogue or lists these are, on pages without the switch */
-export const BusinessTag = () => (severalBusinesses ? <span className="biz-tag" title={business.name}>{business.code}</span> : null);
+/** Says whose contest, library, catalogue or lists these are, on pages without the switch */
+export const BusinessTag = () => (severalBusinesses ? <span className="biz-tag" title={business.name}>{business.label}</span> : null);

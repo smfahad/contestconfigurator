@@ -1,5 +1,5 @@
 import { readsInOrder, refsOf, ruleCode, usesWindow, type Catalogue, type RulePart } from '@cc/rule-engine';
-import { COMMON, scopeText, type ContestScope, type Market } from './business.ts';
+import type { Market } from './business.ts';
 import type { Gate, Metric, Milestone, Reward, Route, Segment } from './index.ts';
 
 /*
@@ -21,7 +21,7 @@ export type ExportMilestone = Omit<Milestone, 'routes'> & { routes: ExportRoute[
 /** The parts of the export document (GET /api/contests/:id/export) the script needs */
 export interface PipelineDoc {
   contest: {
-    business: string; scope: ContestScope | null;
+    business: string;
     bulletin_number: string; name: string; start_date: string | null; end_date: string | null;
     submission_start_date: string | null; submission_end_date: string | null;
   };
@@ -73,7 +73,6 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, market: Market
     '# ---- Contest settings ----',
     'CONTEST = {',
     `    "business": ${py(c.business)},`,
-    `    "scope": ${py(c.scope)},`,
     `    "bulletin_number": ${py(c.bulletin_number)},`,
     `    "start_date": ${py(c.start_date)},`,
     `    "end_date": ${py(c.end_date)},`,
@@ -132,20 +131,19 @@ export function contestPy(doc: PipelineDoc, catalogue: Catalogue, market: Market
     agentTables.length
       ? `agents = (\n    ${sel(agentTables[0])}${agentTables.slice(1).map(t => `\n    .join(${sel(t)}, "AGENT_CODE", "left")`).join('')}\n)`
       : 'agents = spark.table("«no agent table in the catalogue»")');
-  // Filtered here once, so every segment, team total and rank only sees the contest's own agents (D-076)
-  // With one business, every agent is the contest's, so there is nothing to filter (D-085)
+  // Filtered here once, so every segment, team total and rank only sees the contest's own business's agents (D-076).
+  // A business without an agent filter has every agent: the only one in its market (D-085), or the one for
+  // contests that cover every business (D-089).
   if (market.businesses.length > 1) {
-    const agentsOf = market.businesses.find(b => b.code === c.scope)?.agents;
-    const { label, help } = c.scope ? scopeText(market, c.scope) : { label: '', help: '' };
-    if (!c.scope) todo.push(`Who the contest is for (${scopeText(market, COMMON).label}, or one of them) is not set, so agents of every business are included.`);
-    else if (c.scope === COMMON) out(`# ${label} contest: ${help}`);
-    else if (agentsOf && agentTables.some(t => t.cols.includes(agentsOf.column)))
-      out(`# ${label}: agents of any other business, or with no business, are left out`,
-        `agents = agents.where(F.col(${py(agentsOf.column)}) == ${py(agentsOf.value)})`);
+    const b = market.businesses.find(x => x.code === c.business);
+    const others = market.businesses.filter(x => x !== b && x.agents).map(x => x.label);
+    if (!b?.agents) out(`# ${b?.name ?? c.business} contest: agents of every business (${others.join(', ')})`);
+    else if (agentTables.some(t => t.cols.includes(b.agents!.column)))
+      out(`# ${b.label} only: agents of any other business, or with no business, are left out`,
+        `agents = agents.where(F.col(${py(b.agents.column)}) == ${py(b.agents.value)})`);
     else {
-      const column = agentsOf?.column ?? 'business';
-      out(`# «${column} is not in the catalogue, so agents are not filtered to ${c.scope}»`);
-      todo.push(`The contest is ${label}, but no agent table in the catalogue has a ${column} column to filter on.`);
+      out(`# «${b.agents.column} is not in the catalogue, so agents are not filtered to ${b.label}»`);
+      todo.push(`The contest is for ${b.label} only, but no agent table in the catalogue has a ${b.agents.column} column to filter on.`);
     }
   }
 

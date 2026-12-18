@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "refresh": "tsx src/scripts/refresh.ts",
     "load-contest": "tsx src/scripts/load-contest.ts",
-    "split": "tsx src/scripts/split.ts"
+    "split": "tsx src/scripts/split.ts",
+    "move-common": "tsx src/scripts/move-common.ts"
   },
   "dependencies": {
     "@cc/rule-engine": "*",
